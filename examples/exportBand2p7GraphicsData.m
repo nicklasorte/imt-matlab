@@ -112,6 +112,7 @@ function exportBand2p7GraphicsData(outFile)
     enc = @(M) sprintf('%02X', min(255, max(0, round((M(:)' + 20) * 2))));
     encD = @(M) sprintf('%02X', min(255, max(0, round(M(:)' * 20))));
     num = @(v) strtrim(sprintf('%.1f ', v));
+    pyList = @(v) ['[' strjoin(compose('%g', v(:)'), ',') ']'];
     outDir = fileparts(outFile);
     if ~isempty(outDir) && ~isfolder(outDir), mkdir(outDir); end
     fid = fopen(outFile, 'w');
@@ -123,11 +124,11 @@ function exportBand2p7GraphicsData(outFile)
     fprintf(fid, 'SM10 = "%s"\n', enc(pick(10)));
     fprintf(fid, 'SM100 = "%s"\n', enc(pick(100)));
     fprintf(fid, 'SM500 = "%s"\n', enc(pick(500)));
-    fprintf(fid, 'CONV_N = %s\n', mat2str(ns(2:end)));
-    fprintf(fid, 'CONV_MAX = %s\n', mat2str(round(cMax, 2)));
-    fprintf(fid, 'CONV_MEAN = %s\n', mat2str(round(cMean, 3)));
-    fprintf(fid, 'AZ_COUNTS = %s\n', mat2str(azCounts));
-    fprintf(fid, 'EL_COUNTS = %s\n', mat2str(elCounts(:)'));
+    fprintf(fid, 'CONV_N = %s\n', pyList(ns(2:end)));
+    fprintf(fid, 'CONV_MAX = %s\n', pyList(round(cMax, 2)));
+    fprintf(fid, 'CONV_MEAN = %s\n', pyList(round(cMean, 3)));
+    fprintf(fid, 'AZ_COUNTS = %s\n', pyList(azCounts));
+    fprintf(fid, 'EL_COUNTS = %s\n', pyList(elCounts));
     fprintf(fid, 'CDF_Q = {"A": [%s], "B": [%s], "C": [%s]}\n', ...
         strjoin(strsplit(num(q(1, :))), ', '), strjoin(strsplit(num(q(2, :))), ', '), ...
         strjoin(strsplit(num(q(3, :))), ', '));
