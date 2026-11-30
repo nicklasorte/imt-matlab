@@ -12,6 +12,8 @@ The objective of this analysis is to develop an independent Federal model of the
 
 The analysis applies the same ITU AAS modeling framework and Monte Carlo method used in the 7 GHz IMT-AAS Heatmap Working Paper. The 2.7 GHz case changes the parameter set, not the antenna equations: the antenna model works in wavelengths, so carrier frequency enters only as metadata.[^plan-summary] The implemented case uses a 4 × 8 AAS configuration from the ITU-R Working Party 5D (WP 5D) table for 1 710-4 990 MHz (Table 9 of Annex 4.4 to Document 5D/716)[^itu716] and a sector peak EIRP of 85.0 dBm per 100 MHz (derived) from an EIRP density of 65 dBm/MHz. That density is a study assumption by analogy to the 47 CFR 27.50 base-station limit for counties with 100 or fewer persons per square mile (3280 W/MHz, 65.16 dBm/MHz, rounded). Part 27 doesn't cover 2700-2800 MHz.[^band-power]
 
+**Note:** CTIA will provide an update to its 2.7 GHz heatmap. When that update is available, this paper will remove its references to the 7 GHz study, including the 7 GHz comparison tables. References to 7 GHz in this draft are interim and are marked with a footnote.
+
 ### Approach
 
 The analysis consists of two components.
@@ -25,7 +27,7 @@ Second, the analysis evaluates two sensitivities to the baseline:
 
 A separate narrowband output reports per-subband EIRP density in dBm/MHz, which shows the density a narrowband receiver sees. Its peak equals the assumed density by construction; it isn't a check of compliance with any rule.
 
-Three randomized UE locations per sector determine the base-station beam-steering directions. Monte Carlo iterations of UE placement and AAS beam direction produce the heatmap grid in the same form as the 7 GHz study.
+Three randomized UE locations per sector determine the base-station beam-steering directions. Monte Carlo iterations of UE placement and AAS beam direction produce the heatmap grid in the same form as the 7 GHz study.[^ctia-7ghz]
 
 Code: <https://github.com/nicklasorte/imt-matlab> (model code at commit `2a52aad`; Figures 1 through 5 from `examples/makeBand2p7WorkingPaperFigures.m`, see Appendix A).
 
@@ -43,13 +45,13 @@ Code: <https://github.com/nicklasorte/imt-matlab> (model code at commit `2a52aad
 | Cell radius, urban / suburban | 0.4 km / 0.8 km | 0.4 km / 0.8 km |
 | Approximate main-beam width, horizontal × vertical (derived) | 12.7° × 6.0° | 6.3° × 3.0° |
 
-: Table 1: 2.7 GHz and 7 GHz model inputs
+: Table 1: 2.7 GHz and 7 GHz model inputs[^ctia-7ghz]
 
-The 2.7 GHz panel has one quarter of the elements of the 7 GHz panel, so its main beam is about twice as wide in each plane and its peak gain is about 6 dB lower. The assumed power basis more than offsets the lower gain: the 2.7 GHz sector peak EIRP is 6.7 dB above the 7 GHz ITU baseline.
+The 2.7 GHz panel has one quarter of the elements of the 7 GHz panel, so its main beam is about twice as wide in each plane and its peak gain is about 6 dB lower. The assumed power basis more than offsets the lower gain: the 2.7 GHz sector peak EIRP is 6.7 dB above the 7 GHz ITU baseline.[^ctia-7ghz]
 
 ## Monte Carlo simulation parameters
 
-This section describes the Monte Carlo parameters and modeling assumptions that generate the EIRP distribution for a single base-station sector at each azimuth and elevation. Each step uses the same implementation as the 7 GHz study; only the parameter values differ. For a full list of inputs, see Tables 3 through 6.
+This section describes the Monte Carlo parameters and modeling assumptions that generate the EIRP distribution for a single base-station sector at each azimuth and elevation. Each step uses the same implementation as the 7 GHz study; only the parameter values differ. For a full list of inputs, see Tables 3 through 6.[^ctia-7ghz]
 
 ### 1. UE randomization
 
@@ -60,13 +62,13 @@ For each Monte Carlo iteration, the model places three UEs uniformly in area acr
 - The minimum distance from the base station to a UE is 35 m.[^r23-deploy]
 - The UE height is 1.5 m.[^r23-ue]
 
-Only the base-station height and the cell radius come from the ITU 2-3 GHz deployment table. The model inherits every other deployment field, including the minimum UE distance, sector width, and three sectors per site, from the 7 GHz defaults.[^band-deploy]
+Only the base-station height and the cell radius come from the ITU 2-3 GHz deployment table. The model inherits every other deployment field, including the minimum UE distance, sector width, and three sectors per site, from the 7 GHz defaults[^ctia-7ghz].[^band-deploy]
 
 ### 2. AAS azimuth and elevation pointing angles
 
-After the UEs are placed, the model calculates the azimuth and elevation from the base station to each UE.[^ue-angles] The model then limits the steering azimuth to ±60° and the steering elevation to −10° through 0° (global theta 90° through 100°, derived) for macro deployments.[^beam-limits][^r23-coverage]
+After the UEs are placed, the model calculates the azimuth and elevation from the base station to each UE.[^ue-angles] The model then limits the steering azimuth to ±60°[^r23-deploy] and the steering elevation to −10° through 0°[^r23-coverage] (global theta 90° through 100°, derived) for macro deployments.[^beam-limits]
 
-The taller 2.7 GHz base station steers beams further below the horizon than the 7 GHz base station does. Table 2 shows the geometric consequences.
+The taller 2.7 GHz base station steers beams further below the horizon than the 7 GHz base station does. Table 2 shows the geometric consequences.[^ctia-7ghz]
 
 | Quantity (derived) | 2.7 GHz urban | 2.7 GHz suburban | 7 GHz urban | 7 GHz suburban |
 | --- | --- | --- | --- | --- |
@@ -76,13 +78,13 @@ The taller 2.7 GHz base station steers beams further below the horizon than the 
 | Ground range below which the −10° limit applies | 104.9 m | 133.3 m | 93.6 m | 104.9 m |
 | Share of UEs steered to the −10° limit | 6.2% | 2.6% | 4.7% | 1.5% |
 
-: Table 2: Steering geometry by band and environment (derived from heights, radii, the 35 m minimum distance, and uniform-in-area placement)
+: Table 2: Steering geometry by band and environment (derived from heights, radii, the 35 m minimum distance, and uniform-in-area placement)[^ctia-7ghz]
 
-UEs closer than the limit range are served by the lower edge of the electrical beam, consistent with the ITU note quoted in the 7 GHz working paper.
+UEs closer than the limit range are served by the lower edge of the electrical beam, consistent with the ITU note quoted in the 7 GHz working paper.[^ctia-7ghz]
 
 ### 3. AAS composite gain pattern
 
-The model calculates the composite gain of the 4 × 8 sub-array panel with the ITU extended AAS model: the single-element pattern, plus the sub-array factor of three vertically stacked elements with a 3° pre-set electrical downtilt, plus the 4 × 8 array factor steered toward the UE, all in the panel frame after a 6° mechanical downtilt.[^array-factor][^preset]
+The model calculates the composite gain of the 4 × 8 sub-array panel with the ITU extended AAS model: the single-element pattern, plus the sub-array factor of three vertically stacked elements with a 3° pre-set electrical downtilt,[^preset] plus the 4 × 8 array factor steered toward the UE, all in the panel frame after a 6° mechanical downtilt.[^array-factor]
 
 | Parameter | 2.7 GHz ITU-based case |
 | --- | --- |
@@ -99,7 +101,7 @@ The model calculates the composite gain of the 4 × 8 sub-array panel with the I
 
 : Table 3: Model inputs, 2.7 GHz AAS
 
-The vertical sub-array spacing is the same 2.1λ used at 7 GHz, so the array-factor grating lobe sits about 28° from the steered beam in both bands (derived from arcsin(1/2.1)). In the model's full pattern the lobe appears 30.5° above the beam peak, 14.1 dB below it (Figure 2), because the sub-array and element patterns shape it. With half as many rows, the 2.7 GHz vertical main beam is about twice as wide. At 2750 MHz the wavelength is 0.109 m, so the radiating aperture is about 0.92 m tall by 0.44 m wide (derived).
+The vertical sub-array spacing is the same 2.1λ used at 7 GHz, so the array-factor grating lobe sits about 28° from the steered beam in both bands (derived from arcsin(1/2.1)). In the model's full pattern the lobe appears 30.5° above the beam peak, 14.1 dB below it (Figure 2), because the sub-array and element patterns shape it. With half as many rows, the 2.7 GHz vertical main beam is about twice as wide. At 2750 MHz the wavelength is 0.109 m, so the radiating aperture is about 0.92 m tall by 0.44 m wide (derived).[^ctia-7ghz]
 
 Figures 1 and 2 show cuts through one beam steered to azimuth 0°, elevation −2°, a typical UE direction (Table 2). Both use the global frame, so elevation is measured from the horizon. The measured 3 dB widths, 12.7° by 6.0°, match the approximation in Table 1.
 
@@ -126,7 +128,7 @@ Where:
 - *G_b(az, el)* is the composite antenna gain of steered beam *b* toward that direction, in dBi.
 - *max G_b* is the peak of that beam's composite gain over the observation grid, in dBi.[^eirp-grid]
 
-Each beam is normalized to its own peak, so every beam reaches 80.23 dBm in its peak direction wherever it is steered. This neglects scan loss: a beam steered off boresight has a lower peak gain than 26.22 dBi in the physical array, but the model doesn't reduce its EIRP. The assumption is conservative (it overstates EIRP for off-axis beams), and it is the same assumption the 7 GHz model makes.
+Each beam is normalized to its own peak, so every beam reaches 80.23 dBm in its peak direction wherever it is steered. This neglects scan loss: a beam steered off boresight has a lower peak gain than 26.22 dBi in the physical array, but the model doesn't reduce its EIRP. The assumption is conservative (it overstates EIRP for off-axis beams), and it is the same assumption the 7 GHz model makes.[^ctia-7ghz]
 
 ### 5. Single-iteration EIRP: combining the N simultaneous beams
 
@@ -147,16 +149,16 @@ Figure 3 shows the four steps for the rev 34 configuration. The heatmaps use the
 
 ## Monte Carlo snapshot reference
 
-The snapshot definition is unchanged from the 7 GHz study. Each Monte Carlo iteration is an independent static realization of UE locations and beam-pointing directions, with no physical duration. The baseline does not model slots or frames, UE motion or persistence, or temporal correlation between realizations. Successive realizations aren't consecutive time intervals, and the baseline results can't be averaged over 10 ms, 1 second, 1 minute, or 15 minutes without added assumptions about scheduling, traffic activity, UE mobility, and temporal correlation.
+The snapshot definition is unchanged from the 7 GHz study. Each Monte Carlo iteration is an independent static realization of UE locations and beam-pointing directions, with no physical duration. The baseline does not model slots or frames, UE motion or persistence, or temporal correlation between realizations. Successive realizations aren't consecutive time intervals, and the baseline results can't be averaged over 10 ms, 1 second, 1 minute, or 15 minutes without added assumptions about scheduling, traffic activity, UE mobility, and temporal correlation.[^ctia-7ghz]
 
 ### TDD and network loading
 
-The 2.7 GHz parameter set keeps the 7 GHz values: a time division duplex (TDD) activity factor of 0.75 and a network loading factor of 0.20.[^tdd] These values are carried as reference metadata and aren't applied in the baseline EIRP grid. Either of the two options described in the 7 GHz working paper applies unchanged:
+The 2.7 GHz parameter set keeps the 7 GHz values: a time division duplex (TDD) activity factor of 0.75 and a network loading factor of 0.20.[^tdd] These values are carried as reference metadata and aren't applied in the baseline EIRP grid. Either of the two options described in the 7 GHz working paper applies unchanged:[^ctia-7ghz]
 
 - **Option 1, average-power scaling:** shifts each realization down by 10·log10(p), where p = 0.75 × 0.20 = 0.15, a reduction of 8.24 dB (derived).
 - **Option 2, activity-weighted probability:** keeps the active EIRP values and assigns the inactive fraction (85% of the time at p = 0.15, derived) to the off state.
 
-The 7 GHz working paper's examples use a 25% loading factor (p = 0.1875). The 2.7 GHz paper uses 20%, the ITU first loading option.
+The 7 GHz working paper's examples use a 25% loading factor (p = 0.1875). The 2.7 GHz paper uses 20%, the ITU first loading option.[^ctia-7ghz]
 
 ## Bandwidth and resource allocation per beam
 
@@ -177,7 +179,7 @@ The per-subband result is a frequency-division worst case, not a scheduling resu
 
 ## 5G NR signal modeling
 
-The baseline 2.7 GHz heatmap, like the 7 GHz heatmap, models antenna-face EIRP from simultaneously served UE-directed downlink beams. It doesn't simulate a full 5G NR waveform. SSB broadcast beams, per-resource-element offsets (DM-RS, PT-RS, CSI-RS), PRB weighting, and MU-MIMO layering are optional layers that are off in the baseline. The 2.7 GHz-specific defaults for the SSB beam count and the DFT codebook port layout aren't implemented yet; see "Open items."
+The baseline 2.7 GHz heatmap, like the 7 GHz heatmap, models antenna-face EIRP from simultaneously served UE-directed downlink beams. It doesn't simulate a full 5G NR waveform. SSB broadcast beams, per-resource-element offsets (DM-RS, PT-RS, CSI-RS), PRB weighting, and MU-MIMO layering are optional layers that are off in the baseline. The 2.7 GHz-specific defaults for the SSB beam count and the DFT codebook port layout aren't implemented yet; see "Open items."[^ctia-7ghz]
 
 | Model attribute | Value or approach used | Source |
 | --- | --- | --- |
@@ -193,7 +195,7 @@ The baseline 2.7 GHz heatmap, like the 7 GHz heatmap, models antenna-face EIRP f
 | Narrowband density | Optional separate per-subband output | NTIA implementation |
 | SSB, DM-RS, PT-RS, CSI-RS | Optional layers, off in baseline | NTIA implementation |
 
-: Table 4: Sources of principal modeling assumptions
+: Table 4: Sources of principal modeling assumptions[^ctia-7ghz]
 
 ## Antenna gain heatmap
 
@@ -207,7 +209,7 @@ The gain heatmap reports the peak gain envelope across the three beams in each c
 
 ## Runs
 
-The entry script defines seven 2.7 GHz configurations. All seven use a 2° azimuth by 1° elevation grid over the full sphere, 0.1 dB histogram bins, 2,000 Monte Carlo iterations, and the panel output frame.[^runs] The rev 34 configuration was run by `examples/makeBand2p7WorkingPaperFigures.m` to produce Figures 3 through 5. Runs 35 through 40 haven't been executed; the entry script's active configuration is still the 7 GHz rev 33 case.
+The entry script defines seven 2.7 GHz configurations. All seven use a 2° azimuth by 1° elevation grid over the full sphere, 0.1 dB histogram bins, 2,000 Monte Carlo iterations, and the panel output frame.[^runs] The rev 34 configuration was run by `examples/makeBand2p7WorkingPaperFigures.m` to produce Figures 3 through 5. Runs 35 through 40 haven't been executed; the entry script's active configuration is still the 7 GHz rev 33 case.[^ctia-7ghz]
 
 | Rev | Configuration | Purpose |
 | --- | --- | --- |
@@ -237,7 +239,7 @@ The suburban, narrowband, ITU-density, and non-rural sensitivities (runs 35 thro
 
 These points concern how the heatmap feeds a receiver analysis. They are method observations, not results.
 
-- **Above-horizon cells.** With 6° mechanical downtilt and beams steered at or below the horizon, a receiver near the horizon sits in the upper sidelobes. The vertical grating lobe is about 28° from the steered beam, and the main beam is twice as wide as at 7 GHz. Percentile maps for elevations from 0° to about +30° warrant separate reporting.
+- **Above-horizon cells.** With 6° mechanical downtilt and beams steered at or below the horizon, a receiver near the horizon sits in the upper sidelobes. The vertical grating lobe is about 28° from the steered beam, and the main beam is twice as wide as at 7 GHz.[^ctia-7ghz] Percentile maps for elevations from 0° to about +30° warrant separate reporting.
 - **Narrowband density.** When a receiver bandwidth is narrow compared with 100 MHz, the band-integrated EIRP understates the density in that receiver's band. The per-subband output bounds it at the tier density, 65 dBm/MHz by default.
 - **Handoff format.** The per-angle percentile table exporter writes one row per azimuth and elevation with percentile columns. The column layout that the aggregate Monte Carlo expects for its base-station EIRP input needs confirmation before export.
 
@@ -385,6 +387,7 @@ graph TD
   run --> hist[update_eirp_histograms]
 ```
 
+[^ctia-7ghz]: Interim reference. CTIA will provide an update to its 2.7 GHz heatmap; when it is available, the references to 7 GHz will be removed from this paper.
 [^plan-summary]: Band plan, summary: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/docs/PLAN_2p7GHz_band_option.md#L17-L22>
 [^band-power]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/imtBandDefaultParams.m#L104-L144>
 [^band-deploy]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/imtBandDefaultParams.m#L106-L134>
