@@ -2,7 +2,9 @@ DRAFT//PRE-DECISIONAL
 
 # 2.7 GHz IMT AAS EIRP heatmap working paper
 
-Revision 1 (draft), November 30, 2026. Updated the same day: power basis and ITU comparison corrected after the red team review, and Figures 1 through 5 added.
+Revision 1 (draft), November 30, 2026. Updated the same day: power basis corrected after the red team review, Figures 1 through 5 added, every EIRP restated in dBm/MHz, and the analysis limited to the two power tiers assumed by analogy to 47 CFR Part 27.
+
+**Units:** This paper states every EIRP in dBm/MHz. The model computes EIRP per 100 MHz channel; the paper subtracts 10·log10(100) = 20 dB, an exact offset. Conducted power is also stated per MHz.
 
 ## Study objective and approach
 
@@ -10,7 +12,7 @@ Revision 1 (draft), November 30, 2026. Updated the same day: power basis and ITU
 
 The objective of this analysis is to develop an independent Federal model of the azimuth- and elevation-dependent radiation characteristics of a 2.7 GHz International Mobile Telecommunications (IMT) Advanced Antenna System (AAS) base station operating in the 2700-2800 MHz band. The model produces antenna gain and Equivalent Isotropically Radiated Power (EIRP) distributions for a single base-station sector, for use as the base-station input to downstream sharing analyses in the band.
 
-The analysis applies the same ITU AAS modeling framework and Monte Carlo method used in the 7 GHz IMT-AAS Heatmap Working Paper. The 2.7 GHz case changes the parameter set, not the antenna equations: the antenna model works in wavelengths, so carrier frequency enters only as metadata.[^plan-summary] The implemented case uses a 4 × 8 AAS configuration from the ITU-R Working Party 5D (WP 5D) table for 1 710-4 990 MHz (Table 9 of Annex 4.4 to Document 5D/716)[^itu716] and a sector peak EIRP of 85.0 dBm per 100 MHz (derived) from an EIRP density of 65 dBm/MHz. That density is a study assumption by analogy to the 47 CFR 27.50 base-station limit for counties with 100 or fewer persons per square mile (3280 W/MHz, 65.16 dBm/MHz, rounded). Part 27 doesn't cover 2700-2800 MHz.[^band-power]
+The analysis applies the same ITU AAS modeling framework and Monte Carlo method used in the 7 GHz IMT-AAS Heatmap Working Paper. The 2.7 GHz case changes the parameter set, not the antenna equations: the antenna model works in wavelengths, so carrier frequency enters only as metadata.[^plan-summary] The implemented case uses a 4 × 8 AAS configuration from the ITU-R Working Party 5D (WP 5D) table for 1 710-4 990 MHz (Table 9 of Annex 4.4 to Document 5D/716)[^itu716] and a sector peak EIRP of 65 dBm/MHz. That value is a study assumption by analogy to the 47 CFR 27.50 base-station limit for counties with 100 or fewer persons per square mile (3280 W/MHz, 65.16 dBm/MHz, rounded). A second case uses the 27.50 limit for all other counties, 1640 W/MHz (62.15 dBm/MHz). Part 27 doesn't cover 2700-2800 MHz, so both are study assumptions.[^band-power]
 
 **Note:** CTIA will provide an update to its 2.7 GHz heatmap. When that update is available, this paper will remove its references to the 7 GHz study, including the 7 GHz comparison tables. References to 7 GHz in this draft are interim and are marked with a footnote.
 
@@ -22,14 +24,14 @@ First, a 2.7 GHz AAS reference model is built from the ITU WP 5D antenna paramet
 
 Second, the analysis evaluates two sensitivities to the baseline:
 
-1. **Power basis.** The baseline uses the rural-tier density by analogy to Part 27 (65 dBm/MHz, 85.0 dBm per 100 MHz), an upper bound for the urban and suburban cases. Comparison cases on the same antenna use the non-rural tier by analogy to Part 27 (1640 W/MHz, 62.15 dBm/MHz, 82.15 dBm per 100 MHz) and the ITU table density (72.28 dBm over the 10 or 20 MHz typical channel of the ITU deployment table, 62.28 or 59.27 dBm/MHz, 82.28 or 79.27 dBm per 100 MHz).[^itu716] On a density basis the baseline is 2.7 to 5.7 dB above the ITU table.
+1. **Power basis.** The baseline uses the rural tier by analogy to Part 27, 65 dBm/MHz, an upper bound for the urban and suburban cases. A comparison case on the same antenna uses the non-rural tier by analogy to Part 27, 62.15 dBm/MHz (1640 W/MHz), 2.85 dB lower. The paper doesn't use the ITU table power.
 2. **Deployment environment.** The baseline is urban macro (20 m base-station height, 0.4 km cell radius). A comparison case uses suburban macro (25 m, 0.8 km).
 
-A separate narrowband output reports per-subband EIRP density in dBm/MHz, which shows the density a narrowband receiver sees. Its peak equals the assumed density by construction; it isn't a check of compliance with any rule.
+A separate narrowband output reports per-subband EIRP, which shows the EIRP a narrowband receiver sees in its own band. Its peak equals the sector peak EIRP by construction; it isn't a check of compliance with any rule.
 
 Three randomized UE locations per sector determine the base-station beam-steering directions. Monte Carlo iterations of UE placement and AAS beam direction produce the heatmap grid in the same form as the 7 GHz study.[^ctia-7ghz]
 
-Code: <https://github.com/nicklasorte/imt-matlab> (model code at commit `2a52aad`; Figures 1 through 5 from `examples/makeBand2p7WorkingPaperFigures.m`, see Appendix A).
+Code: <https://github.com/nicklasorte/imt-matlab> (model code at commit `2a52aad`; Figures 1 through 5 from `examples/makeBand2p7WorkingPaperFigures.m`; the baseline heatmap in dBm/MHz from `examples/runBand2p7MacroBaseline.m`; see Appendix A).
 
 ### Key differences from the 7 GHz case
 
@@ -39,8 +41,8 @@ Code: <https://github.com/nicklasorte/imt-matlab> (model code at commit `2a52aad
 | Radiating sub-arrays (rows × columns) | 4 × 8 | 8 × 16 |
 | Physical elements, both polarizations | 192 | 768 |
 | Peak antenna gain | 26.22 dBi | 32.2 dBi |
-| Sector peak EIRP | 85.0 dBm/100 MHz (rural tier, by analogy to Part 27) | 78.3 dBm/100 MHz (ITU table) |
-| Conducted power, both polarizations | 58.78 dBm/100 MHz | 46.1 dBm/100 MHz |
+| Sector peak EIRP | 65 dBm/MHz (rural tier, by analogy to Part 27) | 58.3 dBm/MHz (ITU table) |
+| Conducted power, both polarizations | 38.78 dBm/MHz | 26.1 dBm/MHz |
 | Base-station height, urban / suburban | 20 m / 25 m | 18 m / 20 m |
 | Cell radius, urban / suburban | 0.4 km / 0.8 km | 0.4 km / 0.8 km |
 | Approximate main-beam width, horizontal × vertical (derived) | 12.7° × 6.0° | 6.3° × 3.0° |
@@ -97,7 +99,7 @@ The model calculates the composite gain of the 4 × 8 sub-array panel with the I
 | Mechanical downtilt | 6° |
 | Element gain (includes 2 dB ohmic loss) | 6.4 dBi |
 | Peak antenna gain | 26.22 dBi |
-| Sector peak EIRP | 85.0 dBm/100 MHz |
+| Sector peak EIRP | 65 dBm/MHz (rural tier); 62.15 dBm/MHz (non-rural tier) |
 
 : Table 3: Model inputs, 2.7 GHz AAS
 
@@ -113,22 +115,22 @@ Figures 1 and 2 show cuts through one beam steered to azimuth 0°, elevation −
 
 Steps 1 through 3 produce, for each Monte Carlo iteration, N = 3 composite gain patterns, one beam steered toward each UE. Step 4 converts each beam's gain pattern into an EIRP pattern.
 
-The conducted power follows from the sector peak EIRP and the peak gain: 85.0 dBm − 26.22 dBi = 58.78 dBm per 100 MHz across both polarizations, or 40.72 dBm per sub-array per polarization (derived).[^band-power]
+The conducted power follows from the sector peak EIRP and the peak gain: 65 dBm/MHz − 26.22 dBi = 38.78 dBm/MHz across both polarizations, or 20.72 dBm/MHz per sub-array per polarization (derived). For the non-rural tier the values are 35.93 dBm/MHz and 17.86 dBm/MHz (derived).[^band-power]
 
-The N = 3 co-scheduled UEs share the channel bandwidth equally, and the base station beamforms toward each UE with the entire array, so each beam carries one third of the power. The per-beam peak EIRP is 85.0 dBm − 10·log10(3) = 80.23 dBm (derived).[^per-beam]
+The N = 3 co-scheduled UEs share the channel bandwidth equally, and the base station beamforms toward each UE with the entire array, so each beam carries one third of the power. The per-beam peak EIRP is 65 dBm/MHz − 10·log10(3) = 60.23 dBm/MHz (derived), or 57.38 dBm/MHz for the non-rural tier.[^per-beam]
 
 Each beam's EIRP pattern over the observation grid is then:
 
-| EIRP_beam(az, el) = 80.23 dBm + G_b(az, el) − max G_b | (1) |
+| EIRP_beam(az, el) = 60.23 dBm/MHz + G_b(az, el) − max G_b | (1) |
 | --- | --- |
 
 Where:
 
-- *EIRP_beam(az, el)* is the EIRP of one beam toward the observation direction, in dBm/100 MHz.
+- *EIRP_beam(az, el)* is the EIRP of one beam toward the observation direction, in dBm/MHz (rural tier shown).
 - *G_b(az, el)* is the composite antenna gain of steered beam *b* toward that direction, in dBi.
 - *max G_b* is the peak of that beam's composite gain over the observation grid, in dBi.[^eirp-grid]
 
-Each beam is normalized to its own peak, so every beam reaches 80.23 dBm in its peak direction wherever it is steered. This neglects scan loss: a beam steered off boresight has a lower peak gain than 26.22 dBi in the physical array, but the model doesn't reduce its EIRP. The assumption is conservative (it overstates EIRP for off-axis beams), and it is the same assumption the 7 GHz model makes.[^ctia-7ghz]
+Each beam is normalized to its own peak, so every beam reaches 60.23 dBm/MHz in its peak direction wherever it is steered. This neglects scan loss: a beam steered off boresight has a lower peak gain than 26.22 dBi in the physical array, but the model doesn't reduce its EIRP. The assumption is conservative (it overstates EIRP for off-axis beams), and it is the same assumption the 7 GHz model makes.[^ctia-7ghz]
 
 ### 5. Single-iteration EIRP: combining the N simultaneous beams
 
@@ -137,7 +139,7 @@ Within each Monte Carlo iteration, all three beams transmit simultaneously. At e
 | EIRP_snapshot(az, el) = 10·log10( Σ_{i=1..3} 10^(EIRP_beam,i(az, el)/10) ) | (2) |
 | --- | --- |
 
-The result is the aggregate EIRP for one Monte Carlo snapshot of the simultaneously scheduled beams. Because the beams are summed in power rather than as complex fields, the snapshot value is an expected (symbol-averaged) EIRP, not an instantaneous coherent sum. The model performs no time averaging across snapshots. The full sector peak of 85.0 dBm is reached only when all three beams point at the same grid cell; in a typical snapshot the observed peak is lower.
+The result is the aggregate EIRP for one Monte Carlo snapshot of the simultaneously scheduled beams. Because the beams are summed in power rather than as complex fields, the snapshot value is an expected (symbol-averaged) EIRP, not an instantaneous coherent sum. The model performs no time averaging across snapshots. The full sector peak of 65 dBm/MHz is reached only when all three beams point at the same grid cell; in a typical snapshot the observed peak is lower.
 
 ### 6. EIRP distribution and percentile heatmap
 
@@ -145,7 +147,7 @@ The model repeats steps 1 through 5 for the configured number of Monte Carlo ite
 
 Figure 3 shows the four steps for the rev 34 configuration. The heatmaps use the panel frame, so elevation is measured from the panel boresight, which points 6° below the horizon.
 
-![Figure 3: Three beams per snapshot and 2,000 snapshots turn one beam's pattern into the 50th-percentile EIRP heatmap. Urban macro, 85.0 dBm/100 MHz, N = 3, panel frame. Panels 1 to 3 show one demonstration snapshot with UEs at 60, 150, and 380 m; x marks the beam peaks. Source: NTIA analysis with imt-matlab (2026).](figures/2p7ghz/fig3_eirp_heatmap_steps.png){width=6.5in fig-alt="Four heatmaps of azimuth against elevation in a two by two grid: the gain of one beam, the same beam as EIRP peaking at 80.23 dBm, the power sum of three beams in one snapshot, and the 50th-percentile EIRP over 2,000 snapshots, concentrated along the panel boresight row."}
+![Figure 3: Three beams per snapshot and 2,000 snapshots turn one beam's pattern into the 50th-percentile EIRP heatmap. Urban macro, 65 dBm/MHz rural tier, N = 3, panel frame. Panels 1 to 3 show one demonstration snapshot with UEs at 60, 150, and 380 m; x marks the beam peaks. Source: NTIA analysis with imt-matlab (2026).](figures/2p7ghz/fig3_eirp_heatmap_steps.png){width=6.5in fig-alt="Four heatmaps of azimuth against elevation in a two by two grid: the gain of one beam, the same beam as EIRP peaking at 60.23 dBm/MHz, the power sum of three beams in one snapshot, and the 50th-percentile EIRP over 2,000 snapshots, concentrated along the panel boresight row."}
 
 ## Monte Carlo snapshot reference
 
@@ -162,18 +164,18 @@ The 7 GHz working paper's examples use a 25% loading factor (p = 0.1875). The 2.
 
 ## Bandwidth and resource allocation per beam
 
-The 2.7 GHz case uses a 100 MHz TDD channel, 2700-2800 MHz.[^band-power] Because the channel is 100 MHz, the "per 100 MHz" quantities in the model apply without rescaling. The sector peak EIRP is divided equally among the N = 3 beams, a 4.77 dB reduction per beam, and the beams are summed in linear power to form each snapshot.
+The 2.7 GHz case uses a 100 MHz TDD channel, 2700-2800 MHz.[^band-power] The model computes EIRP per 100 MHz channel, and the paper converts every EIRP to dBm/MHz by subtracting 20 dB. The conversion assumes the power is spread evenly across the channel, which matches the model's equal-bandwidth assumption. The sector peak EIRP is divided equally among the N = 3 beams, a 4.77 dB reduction per beam, and the beams are summed in linear power to form each snapshot.
 
-## Narrowband EIRP density
+## Narrowband EIRP
 
-The band-integrated heatmap spreads each beam's power across one third of the channel. A narrowband receiver can instead see a sub-band occupied by a single UE's beam at the full conducted-power density. The model's optional per-subband output reports this worst case in dBm/MHz as a separate result; it doesn't change the band-integrated heatmap.[^subband]
+The band-integrated heatmap spreads each beam's power across one third of the channel. A narrowband receiver can instead see a sub-band occupied by a single UE's beam at the full conducted-power density. The model's optional per-subband output reports this worst case as a separate result; it doesn't change the band-integrated heatmap.[^subband]
 
-At a beam center, the per-subband peak density is the sector peak EIRP divided by the channel bandwidth:
+At a beam center, the per-subband peak EIRP equals the sector peak EIRP:
 
-| Peak density = 85.0 dBm − 10·log10(100 MHz) = 65.0 dBm/MHz | (3) |
+| Per-subband peak EIRP = sector peak EIRP = 65 dBm/MHz (rural tier) or 62.15 dBm/MHz (non-rural tier) | (3) |
 | --- | --- |
 
-This equals the assumed tier density by construction (65 dBm/MHz for the rural tier, 62.15 dBm/MHz for the non-rural tier). It's an identity of the model, not a check of compliance with a rule. The band-integrated density at a single beam center is 80.23 dBm − 20 dB = 60.23 dBm/MHz (derived), about 4.8 dB lower. The repo's test suite checks the identity to within 1e-9 dB and checks that the per-subband maximum over the grid lies between 64.5 and 65 dBm/MHz, so a power value carried over from the 7 GHz case would fail.[^test-band]
+This is an identity of the model, not a check of compliance with a rule. The band-integrated EIRP at a single beam center is 60.23 dBm/MHz (derived), 4.77 dB lower, because each beam carries one third of the channel's power. The repo's test suite checks the identity to within 1e-9 dB and checks that the per-subband maximum over the grid lies between 64.5 and 65 dBm/MHz, so a power value carried over from the 7 GHz case would fail.[^test-band]
 
 The per-subband result is a frequency-division worst case, not a scheduling result. Analyses of narrowband receivers should state which of the two views they use.
 
@@ -184,7 +186,7 @@ The baseline 2.7 GHz heatmap, like the 7 GHz heatmap, models antenna-face EIRP f
 | Model attribute | Value or approach used | Source |
 | --- | --- | --- |
 | Antenna array and element pattern | 4 × 8 sub-arrays of 1 × 3 elements, extended AAS model | ITU-R WP 5D (1 710-4 990 MHz table) / NTIA |
-| Sector peak EIRP | 85.0 dBm/100 MHz (65 dBm/MHz) | Assumed by analogy to 47 CFR 27.50, rural tier / NTIA |
+| Sector peak EIRP | 65 dBm/MHz (rural tier); 62.15 dBm/MHz (non-rural tier) | Assumed by analogy to 47 CFR 27.50 / NTIA |
 | Base-station height and cell radius | 20 m and 0.4 km urban; 25 m and 0.8 km suburban | ITU-R WP 5D (2-3 GHz deployment table) |
 | Other deployment fields | Inherited from the 7 GHz parameter set | NTIA implementation |
 | Number of simultaneous UE beams | 3 | ITU-R / NTIA implementation |
@@ -192,7 +194,7 @@ The baseline 2.7 GHz heatmap, like the 7 GHz heatmap, models antenna-face EIRP f
 | Sector power allocation | Equal division among simultaneous beams | NTIA implementation |
 | UE spatial distribution | Uniform in area, 35 m minimum distance | NTIA implementation |
 | Traffic-beam EIRP aggregation | Linear power sum of simultaneous beams | NTIA implementation |
-| Narrowband density | Optional separate per-subband output | NTIA implementation |
+| Narrowband EIRP | Optional separate per-subband output | NTIA implementation |
 | SSB, DM-RS, PT-RS, CSI-RS | Optional layers, off in baseline | NTIA implementation |
 
 : Table 4: Sources of principal modeling assumptions[^ctia-7ghz]
@@ -209,38 +211,37 @@ The gain heatmap reports the peak gain envelope across the three beams in each c
 
 ## Runs
 
-The entry script defines seven 2.7 GHz configurations. All seven use a 2° azimuth by 1° elevation grid over the full sphere, 0.1 dB histogram bins, 2,000 Monte Carlo iterations, and the panel output frame.[^runs] The rev 34 configuration was run by `examples/makeBand2p7WorkingPaperFigures.m` to produce Figures 3 through 5. Runs 35 through 40 haven't been executed; the entry script's active configuration is still the 7 GHz rev 33 case.[^ctia-7ghz]
+This paper uses four 2.7 GHz configurations, all at the two power tiers assumed by analogy to Part 27. All four use a 2° azimuth by 1° elevation grid over the full sphere, 0.1 dB histogram bins, 2,000 Monte Carlo iterations, and the panel output frame.[^runs] The rev 34 configuration was run by `examples/makeBand2p7WorkingPaperFigures.m` to produce Figures 3 through 5. `examples/runBand2p7MacroBaseline.m` runs the same baseline at either tier and writes every EIRP output in dBm/MHz. Runs 35, 36, and 39 haven't been executed. The entry script also defines ITU-power runs (37, 38, and 40), which this paper doesn't use; its active configuration is still the 7 GHz rev 33 case.[^ctia-7ghz]
 
 | Rev | Configuration | Purpose |
 | --- | --- | --- |
-| 34 | Urban, 85.0 dBm, EIRP and gain, pointing histogram | 2.7 GHz baseline (run for Figures 3-5) |
-| 35 | Suburban, 85.0 dBm | Deployment sensitivity (25 m, 0.8 km) |
-| 36 | Urban, 85.0 dBm, 1 MHz per-subband output | Narrowband density (per-MHz identity) |
-| 37 | Urban, 72.28 dBm over 100 MHz (52.28 dBm/MHz) | ITU total power spread over 100 MHz; 7 to 10 dB below the ITU density |
-| 38 | Urban, `powerTier = 'itu10mhz'`, 82.28 dBm (62.28 dBm/MHz) | ITU table density, 10 MHz channel |
-| 39 | Urban, `powerTier = 'nonrural'`, 82.15 dBm (62.15 dBm/MHz) | Non-rural tier by analogy to Part 27 |
-| 40 | Urban, `powerTier = 'itu20mhz'`, 79.27 dBm (59.27 dBm/MHz) | ITU table density, 20 MHz channel |
+| 34 | Urban, 65 dBm/MHz, EIRP and gain, pointing histogram | 2.7 GHz baseline (run for Figures 3-5) |
+| 35 | Suburban, 65 dBm/MHz | Deployment sensitivity (25 m, 0.8 km) |
+| 36 | Urban, 65 dBm/MHz, 1 MHz per-subband output | Narrowband EIRP (identity check) |
+| 39 | Urban, `powerTier = 'nonrural'`, 62.15 dBm/MHz | Non-rural tier by analogy to Part 27 |
 
 : Table 5: 2.7 GHz runs
 
 ## Results
 
-The results below describe one configuration, rev 34: urban macro, 85.0 dBm/100 MHz rural-tier power, 2,000 snapshots, panel frame, 2° × 1° grid. Every number in the bullets comes from `docs/figures/2p7ghz/figure_numbers.json`, written by the figure script. The last bullet describes one deterministic beam in the global frame, not the 2,000-snapshot distribution.
+The results below describe one configuration, rev 34: urban macro, 65 dBm/MHz rural tier, 2,000 snapshots, panel frame, 2° × 1° grid. Every number in the bullets comes from `docs/figures/2p7ghz/figure_numbers.json`, written by the figure script; EIRP values are the file's per-100 MHz values less 20 dB. The last bullet describes one deterministic beam in the global frame, not the 2,000-snapshot distribution.
 
-- The maximum EIRP at any grid cell over the 2,000 snapshots is 84.91 dBm/100 MHz, below the 85.0 dBm sector peak. The power self-check status is "pass".
-- The 50th-percentile EIRP map peaks at 73.25 dBm/100 MHz, at azimuth 44° and elevation 0° (panel frame).
+- The maximum EIRP at any grid cell over the 2,000 snapshots is 64.91 dBm/MHz, below the 65 dBm/MHz sector peak. The power self-check status is "pass".
+- The 50th-percentile EIRP map peaks at 53.25 dBm/MHz, at azimuth 44° and elevation 0° (panel frame).
 - The 50th-percentile gain envelope peaks at 15.65 dBi, below the calculated peak gain of 26.22 dBi.
 - At the panel boresight cell, the gain envelope's median is 12.4 dBi and its 95th percentile is 24.9 dBi. At azimuth 0°, elevation +30° (panel frame), the median is −4.9 dBi and the 95th percentile is 7.8 dBi.
 - One beam's measured 3 dB widths are 12.7° by 6.0° (global frame), consistent with Table 1.
 
-The suburban, narrowband, ITU-density, and non-rural sensitivities (runs 35 through 40) are pending. Outside these results, the repo also holds a regression anchor; its numbers come from `artifacts/golden/band2p7_urban_small_grid_v1/selfcheck.json`, not from the figure run: a 20-snapshot urban run on a coarse 7 × 6 grid (azimuth −60° to 60° in 20° steps, elevation −10° to 0° in 2° steps). Its maximum observed EIRP is 84.10 dBm, below the 85.0 dBm sector peak, and its power self-check passes.[^golden] It's sized to detect code regressions, not to characterize the distribution, so the paper doesn't report findings from it.
+The non-rural tier (run 39) uses the same seed and differs only in sector power, and EIRP scales directly with sector power. Its EIRP results should therefore equal the rural-tier results less 2.85 dB, to within the 0.1 dB histogram bin width (derived, not yet run). Its gain results are identical. The suburban and narrowband runs (35 and 36) are pending.
+
+Outside these results, the repo also holds a regression anchor; its numbers come from `artifacts/golden/band2p7_urban_small_grid_v1/selfcheck.json`, not from the figure run: a 20-snapshot urban run on a coarse 7 × 6 grid (azimuth −60° to 60° in 20° steps, elevation −10° to 0° in 2° steps). Its maximum observed EIRP is 64.10 dBm/MHz, below the 65 dBm/MHz sector peak, and its power self-check passes.[^golden] It's sized to detect code regressions, not to characterize the distribution, so the paper doesn't report findings from it.
 
 ## Considerations for downstream radar analyses
 
 These points concern how the heatmap feeds a receiver analysis. They are method observations, not results.
 
 - **Above-horizon cells.** With 6° mechanical downtilt and beams steered at or below the horizon, a receiver near the horizon sits in the upper sidelobes. The vertical grating lobe is about 28° from the steered beam in the array factor and 30.5° above the beam peak in the full pattern (Figure 2), and the main beam is twice as wide as at 7 GHz.[^ctia-7ghz] Percentile maps for elevations from 0° to about +30° warrant separate reporting.
-- **Narrowband density.** When a receiver bandwidth is narrow compared with 100 MHz, the band-integrated EIRP understates the density in that receiver's band. The per-subband output bounds it at the tier density, 65 dBm/MHz by default.
+- **Narrowband density.** When a receiver bandwidth is narrow compared with 100 MHz, the band-integrated EIRP understates the EIRP in that receiver's band. The per-subband output bounds it at the sector peak EIRP, 65 dBm/MHz by default.
 - **Handoff format.** The per-angle percentile table exporter writes one row per azimuth and elevation with percentile columns. The column layout that the aggregate Monte Carlo expects for its base-station EIRP input needs confirmation before export.
 
 ## Parameter tables
@@ -285,39 +286,38 @@ These points concern how the heatmap feeds a receiver analysis. They are method 
 | 1.7b | Vertical element separation in sub-array | 0.7λ |
 | 1.7c | Pre-set sub-array downtilt | 3° |
 | 1.8 | Array ohmic loss | 2 dB |
-| 1.9 | Conducted power per sub-array, per polarization | 40.72 dBm (rural tier); 28 dBm over 10 or 20 MHz (ITU) |
+| 1.9 | Conducted power per sub-array, per polarization | 20.72 dBm/MHz (rural tier); 17.86 dBm/MHz (non-rural tier) |
 | 1.10 | Horizontal coverage range | ±60° |
 | 1.11 | Vertical coverage range (global theta) | 90°-100° |
 | 1.12 | Mechanical downtilt | 6° |
-| 1.13 | Sector peak EIRP | 85.0 dBm per 100 MHz (rural tier); 72.28 dBm per 10 or 20 MHz (ITU) |
+| 1.13 | Sector peak EIRP | 65 dBm/MHz (rural tier); 62.15 dBm/MHz (non-rural tier) |
 
 : Table 8: Beamforming antenna characteristics
 
-Every row matches Table 9 of Annex 4.4 to Document 5D/716, urban and suburban macro columns, checked against the document on November 30, 2026.[^itu716] The table applies the row 1.9 power to the typical channel bandwidth in Table 5-1 (Note 6), which is 10 or 20 MHz for 1-3 GHz, so the ITU density is 62.28 or 59.27 dBm/MHz.
+Every row except 1.9 and 1.13 matches Table 9 of Annex 4.4 to Document 5D/716, urban and suburban macro columns, checked against the document on November 30, 2026.[^itu716] Rows 1.9 and 1.13 replace the ITU power with the two tiers assumed by analogy to Part 27.
 
 ### AAS antenna gain and power calculation
 
-| Quantity | Equation | Rural tier (default) | Non-rural tier | ITU density, 10 MHz | ITU density, 20 MHz | ITU total over 100 MHz |
-| --- | --- | --- | --- | --- | --- | --- |
-| EIRP density | Assumed | 65.00 dBm/MHz | 62.15 dBm/MHz | 62.28 dBm/MHz | 59.27 dBm/MHz | 52.28 dBm/MHz |
-| Sub-array gain | 10·log10(3) | 4.77 dB | 4.77 dB | 4.77 dB | 4.77 dB | 4.77 dB |
-| Array gain | 10·log10(4 × 8) | 15.05 dB | 15.05 dB | 15.05 dB | 15.05 dB | 15.05 dB |
-| Peak antenna gain | 6.4 + 4.77 + 15.05 | 26.22 dBi | 26.22 dBi | 26.22 dBi | 26.22 dBi | 26.22 dBi |
-| Sector peak EIRP per 100 MHz | Density + 10·log10(100) | 85.00 dBm | 82.15 dBm | 82.28 dBm | 79.27 dBm | 72.28 dBm |
-| Conducted power, both polarizations | EIRP − peak gain | 58.78 dBm (755 W) | 55.93 dBm (391 W) | 56.06 dBm (403 W) | 53.05 dBm (202 W) | 46.06 dBm (40 W) |
-| Conducted power per sub-array, per polarization | Conducted − 10·log10(4 × 8 × 2) | 40.72 dBm | 37.86 dBm | 38.00 dBm | 34.99 dBm | 28.00 dBm |
-| Per-beam peak EIRP (N = 3) | EIRP − 10·log10(3) | 80.23 dBm | 77.38 dBm | 77.51 dBm | 74.50 dBm | 67.51 dBm |
+| Quantity | Equation | Rural tier (default) | Non-rural tier |
+| --- | --- | --- | --- |
+| Sector peak EIRP | Assumed | 65.00 dBm/MHz | 62.15 dBm/MHz |
+| Sub-array gain | 10·log10(3) | 4.77 dB | 4.77 dB |
+| Array gain | 10·log10(4 × 8) | 15.05 dB | 15.05 dB |
+| Peak antenna gain | 6.4 + 4.77 + 15.05 | 26.22 dBi | 26.22 dBi |
+| Conducted power, both polarizations | EIRP − peak gain | 38.78 dBm/MHz (755 W over 100 MHz) | 35.93 dBm/MHz (391 W over 100 MHz) |
+| Conducted power per sub-array, per polarization | Conducted − 10·log10(4 × 8 × 2) | 20.72 dBm/MHz | 17.86 dBm/MHz |
+| Per-beam peak EIRP (N = 3) | EIRP − 10·log10(3) | 60.23 dBm/MHz | 57.38 dBm/MHz |
 
 : Table 9: AAS antenna gain and power calculation (derived; matches the code values to 0.01 dB)
 
 ## Open items
 
-1. **Power basis (decided).** The default is 65 dBm/MHz EIRP, by analogy to the 47 CFR 27.50 rural-county tier (3280 W/MHz, 65.16 dBm/MHz, rounded), kept as an upper bound for the urban and suburban cases. The non-rural tier (1640 W/MHz, 62.15 dBm/MHz, 82.15 dBm/100 MHz) is available as `powerTier = 'nonrural'` (run 39). Part 27 doesn't cover 2700-2800 MHz, so both are study assumptions. The ITU table density is 62.28 or 59.27 dBm/MHz for a 10 or 20 MHz channel (runs 38 and 40, `powerTier = 'itu10mhz'` or `'itu20mhz'`); run 37 (72.28 dBm over 100 MHz) is 7 to 10 dB below it and isn't the ITU case.
-2. **ITU source tables (resolved).** The antenna rows match Table 9 and the deployment rows match Table 5-1 of Annex 4.4 to Document 5D/716, checked against the document on November 30, 2026.[^itu716] The values were first read from public secondary copies (5D/TEMP/628(Rev.2) and ECC Report 348); one correction followed: Table 5-1 gives the typical 1-3 GHz channel as 10 or 20 MHz, not 10 MHz only.
-3. **Mixed assumption.** The ITU panel was sized for 72.28 dBm over 10 or 20 MHz. Reaching 85.0 dBm over 100 MHz takes 12.7 dB more total conducted power (2.7 to 5.7 dB more per MHz): 58.78 dBm, about 755 W, or 40.72 dBm (about 11.8 W) per sub-array per polarization (derived). Because every beam is held at the sector EIRP at its own peak, wide steering angles imply more. The run metadata carries this note as `powerAssumptionNote`. Confirm this is acceptable or document it as a bounding case.
+1. **Power basis (decided).** The default is 65 dBm/MHz EIRP, by analogy to the 47 CFR 27.50 rural-county tier (3280 W/MHz, 65.16 dBm/MHz, rounded), kept as an upper bound for the urban and suburban cases. The non-rural tier (1640 W/MHz, 62.15 dBm/MHz) is available as `powerTier = 'nonrural'` (run 39). Part 27 doesn't cover 2700-2800 MHz, so both are study assumptions. The paper doesn't use the ITU table power.
+2. **ITU source tables (resolved).** The antenna geometry rows match Table 9 and the deployment rows match Table 5-1 of Annex 4.4 to Document 5D/716, checked against the document on November 30, 2026.[^itu716] The values were first read from public secondary copies (5D/TEMP/628(Rev.2) and ECC Report 348); one correction followed: Table 5-1 gives the typical 1-3 GHz channel as 10 or 20 MHz, not 10 MHz only.
+3. **Mixed assumption.** The ITU table pairs this panel with a lower power than either tier used here. At 65 dBm/MHz the panel needs 38.78 dBm/MHz of total conducted power, about 755 W over the 100 MHz channel, or 20.72 dBm/MHz (about 11.8 W over 100 MHz) per sub-array per polarization (derived). Because every beam is held at the sector EIRP at its own peak, wide steering angles imply more. The run metadata carries this note as `powerAssumptionNote`. Confirm this is acceptable or document it as a bounding case.
 4. **Rev-number collision.** Rev numbers 34-37 are also used by the July 2026 permutation-sweep blocks later in the entry script, and the script loads a saved `sim_results_<rev>.mat` when one exists (`tf_recalc_eirp = 0`). A stale file from an earlier 7 GHz run would be loaded silently. Before producing 2.7 GHz figures, set `tf_recalc_eirp = 1` or renumber, and check that `result.metadata.frequencyMHz` equals 2750.
 5. **Deferred plan items.** The SSB sweep re-tiling for the wider 2.7 GHz beams, a check of the codebook port layout against TS 38.214, and the optional Phased Array System Toolbox cross-check are deferred (see the plan's "Delivered and deferred" table). The assumptions-table rows are delivered. No independent in-repo check of the 4 × 8 pattern has run: the pycraf strict gate skips where numpy is missing.
-6. **Figures and results.** Figures 1 through 5 and the rev 34 results are in. Runs 35 through 40 are pending. Figures 1 and 2 use the global frame and Figures 3 through 5 the panel frame; a downstream radar analysis needs the global frame, which the runner provides with `outputFrame = 'global'`.
+6. **Figures and results.** Figures 1 through 5 and the rev 34 results are in. Runs 35, 36, and 39 are pending. The Figure 3 image file still labels EIRP in dBm/100 MHz until the figure script is rerun; the script now plots dBm/MHz. Figures 1 and 2 use the global frame and Figures 3 through 5 the panel frame; a downstream radar analysis needs the global frame, which the runner provides with `outputFrame = 'global'`.
 7. **Superseded function links in the 7 GHz paper.** The 7 GHz working paper links `compute_beam_angles_bs_to_ue.m`, `clamp_beam_to_r23_coverage.m`, and `imt2020_composite_pattern_extended.m`. The runner's call path uses `imtAasUeToBeamAngles.m`, `imtAasApplyBeamLimits.m`, and `imtAasArrayFactor.m` instead. The clamp logic is the same in both families, but this paper cites the functions on the active path.
 
 ## Appendix A: code traceability
@@ -326,7 +326,7 @@ Every row matches Table 9 of Annex 4.4 to Document 5D/716, urban and suburban ma
 
 - Repository: `nicklasorte/imt-matlab`, branch `main`. Model code cited at commit `2a52aad90e2939a3211b7e191658d879ab9d5827` (the red team fixes). Figures: `examples/makeBand2p7WorkingPaperFigures.m`, output in `docs/figures/2p7ghz/` with `figure_numbers.json`. The JSON records commit `9961ca9`, a local commit that isn't on GitHub; the figure script and figures were pushed in commit `ae200ad`. The figures depend on code newer than `2a52aad`: Figure 4's CDFs use the `eirp_cdf_at_angle` fix in `ae200ad`. Regenerating the figures at `ae200ad` or later would tie them to a published commit.
 - ITU source: Annex 4.4 to Document 5D/716-E (WP 5D Chairman's Report; source Document 5D/TEMP/422(Rev.2)), Tables 5-1, 5-2, and 9.
-- Entry point: `init_run_imt_matlab_rev4.m`. Active configuration: rev 33 (7 GHz, 90.8 dBm). The 2.7 GHz configurations (rev 34-40) are commented out; the figure script runs the rev 34 configuration directly.
+- Entry point: `init_run_imt_matlab_rev4.m`. Active configuration: rev 33 (7 GHz). The 2.7 GHz configurations (rev 34-40) are commented out; the figure script runs the rev 34 configuration directly.
 - External boundary: `persistent_var_exist_with_corruption` (cache check) and `plasma` (colormap), both from `Basic_Functions`, which isn't part of this trace.
 - Test status: `run_all_tests` in MATLAB R2025b Update 4 on November 30, 2026: 77 tests, 75 passed, 0 failed, 2 skipped (pycraf; Python lacks numpy), including the band tests and `test_eirp_cdf_at_angle`.[^readiness] The two skipped pycraf tests didn't run and aren't evidence for this paper.
 
@@ -336,8 +336,8 @@ Line numbers refer to commit `2a52aad`, the same commit as the footnote links.
 
 | Report claim | Implementation | Configuration | Evidence level |
 | --- | --- | --- | --- |
-| 2.7 GHz parameters (4 × 8, 26.22 dBi, 85.0 dBm, 2750 MHz, 20/25 m) | `matlab/imtBandDefaultParams.m:64-184` | `opts.band = '2p7ghz'` | Static inspection; unit test passes |
-| Power tiers (Part 27 analogy and ITU 10 or 20 MHz) and power basis wording | `matlab/imtBandPowerTier.m`, `matlab/imtBandDefaultParams.m:104,169-176` | `powerTier` | Unit test passes |
+| 2.7 GHz parameters (4 × 8, 26.22 dBi, 65 dBm/MHz, 2750 MHz, 20/25 m) | `matlab/imtBandDefaultParams.m:64-184` | `opts.band = '2p7ghz'` | Static inspection; unit test passes |
+| Power tiers (Part 27 analogy) and power basis wording | `matlab/imtBandPowerTier.m`, `matlab/imtBandDefaultParams.m:104,169-176` | `powerTier` | Unit test passes |
 | 4 × 8 geometry preset and gain calculation | `matlab/aasGeometryPreset.m:213-232, 279-284` | Default preset for the band | Static inspection |
 | Band selects the parameter set in the runner; band and nested-params mismatch fails closed | `matlab/runR23AasEirpCdfGrid.m:2305-2448` | `opts.band` present | Static inspection; tests pass |
 | Power provenance metadata (`powerSource`, `powerOverridden`, identity residual) | `matlab/runR23AasEirpCdfGrid.m:1756-1818` | Band runs | Tests pass |
@@ -348,9 +348,10 @@ Line numbers refer to commit `2a52aad`, the same commit as the footnote links.
 | Array and sub-array factor | `matlab/imtAasArrayFactor.m:167-185` | All runs | Static inspection |
 | Per-beam peak normalization (scan loss neglected) | `matlab/imtAasEirpGrid.m:62, 69` | All runs | Static inspection |
 | Per-beam power split and linear sum | `matlab/imtAasSectorEirpGridFromBeams.m:255, 279` | `splitSectorPower = true` | Static inspection |
-| Narrowband peak equals the tier density (identity) | `matlab/test_runR23AasEirpCdfGrid_band2p7.m:105-116` | `opts.subband` on | Test passes |
-| Golden reference: 84.10 dBm maximum | `artifacts/golden/band2p7_urban_small_grid_v1/selfcheck.json` | 20 snapshots, coarse grid, commit `e9677fb` | Supplied result; regression anchor only |
-| Runs 34-40 | `init_run_imt_matlab_rev4.m` (2.7 GHz block) | Commented out | Rev 34 run by the figure script; 35-40 not executed |
+| Narrowband peak equals the sector peak EIRP (identity) | `matlab/test_runR23AasEirpCdfGrid_band2p7.m:105-116` | `opts.subband` on | Test passes |
+| Golden reference: 64.10 dBm/MHz maximum | `artifacts/golden/band2p7_urban_small_grid_v1/selfcheck.json` | 20 snapshots, coarse grid, commit `e9677fb` | Supplied result; regression anchor only |
+| Runs 34, 35, 36, and 39 | `init_run_imt_matlab_rev4.m` (2.7 GHz block) | Commented out | Rev 34 run by the figure script; 35, 36, and 39 not executed |
+| Baseline heatmap in dBm/MHz | `examples/runBand2p7MacroBaseline.m` | Rural or non-rural tier | Asserts the tier and the self-check on every run |
 | Figures 1-5 and results numbers | `examples/makeBand2p7WorkingPaperFigures.m` | Rev 34 | Script asserts and run log |
 
 ### In-scope functions

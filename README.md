@@ -14,6 +14,13 @@ Two pattern paths are supported:
   `imt_r23_aas_defaults.m` + `imt_r23_aas_eirp_grid.m`) for the macro
   base-station configuration described below.
 
+The streaming runner `runR23AasEirpCdfGrid` also has a **2.7 GHz band
+option** (2700-2800 MHz, ITU 1 710-4 990 MHz 4 x 8 AAS, EIRP assumed by
+analogy to 47 CFR 27.50). See
+[2.7 GHz band option](#27-ghz-band-option-optsband--2p7ghz) for the
+parameters, `examples/runBand2p7MacroBaseline.m` for the baseline macro-cell
+heatmap in dBm/MHz, and `docs/` for the 2.7 GHz working paper.
+
 ## Layout
 
 ```
@@ -55,7 +62,19 @@ matlab/
 ├── test_r23_mvp_runtime_memory_guardrails.m self tests for the R23 MVP cube guard
 ├── test_runR23AasEirpCdfGrid.m        self tests for the R23 EIRP CDF-grid MVP
 ├── test_r23DefaultParams.m            self tests for the centralized parameter builder
-└── test_r23_parameterized_run.m       self tests for parameterized run / pointing heatmaps
+├── test_r23_parameterized_run.m       self tests for parameterized run / pointing heatmaps
+├── imtBandName.m                      canonical band key ('7ghz' default, '2p7ghz')
+├── imtBandDefaultParams.m             nested params for a band and environment
+├── imtBandPowerTier.m                 2.7 GHz EIRP tiers in dBm/MHz
+└── test_runR23AasEirpCdfGrid_band2p7.m self tests for the 2.7 GHz band option
+examples/
+├── runBand2p7MacroBaseline.m          2.7 GHz macro baseline heatmap, all EIRP in dBm/MHz
+└── makeBand2p7WorkingPaperFigures.m   Figures 1-5 and figure_numbers.json for the working paper
+docs/
+├── 2p7GHz_IMT_AAS_Heatmap_Working_Paper_Rev1.md (.docx)  2.7 GHz working paper
+├── 2p7GHz_Working_Paper_Graphics_Ideas.md (.docx)        10 proposed explanatory graphics
+├── PLAN_2p7GHz_band_option.md         band-option plan, delivered and deferred items
+└── figures/2p7ghz/                    working-paper figures and figure_numbers.json
 ```
 
 ## What was ported from pycraf
@@ -713,6 +732,37 @@ has run (the pycraf gate skips without numpy, and the planned Phased Array
 cross-check is deferred). See `docs/PLAN_2p7GHz_band_option.md`,
 `test_runR23AasEirpCdfGrid_band2p7`, and
 `test_runR23AasEirpCdfGrid_band2p7_overrides`.
+
+### Baseline macro-cell heatmap in dBm/MHz
+
+`examples/runBand2p7MacroBaseline.m` runs the 2.7 GHz macro baseline (the
+rev 34 settings: 2,000 snapshots, 2 x 1 deg full-sphere grid, panel frame)
+at one of the two Part 27-analogy tiers and writes every EIRP output in
+dBm/MHz. It accepts only `'rural'` (65 dBm/MHz) and `'nonrural'`
+(62.15 dBm/MHz), and it asserts the sector peak and the power self-check on
+every run.
+
+```matlab
+addpath('matlab', 'examples');
+s = runBand2p7MacroBaseline();                            % urban, 65 dBm/MHz
+s = runBand2p7MacroBaseline('powerTier', 'nonrural');     % 62.15 dBm/MHz
+s = runBand2p7MacroBaseline('environment', 'suburban');   % 25 m, 800 m
+% smoke test, about a minute:
+s = runBand2p7MacroBaseline('numMc', 50, 'azGridDeg', -60:4:60, ...
+    'elGridDeg', -20:2:10, 'makePlots', false);
+```
+
+It writes `summary.json`, a per-cell percentile CSV (P5, P50, P95, P99 in
+dBm/MHz), and a figure to `examples/output/band2p7_baseline_<tier>_<env>/`.
+The runner computes EIRP per 100 MHz channel; the script subtracts
+10·log10(100) = 20 dB, an exact offset.
+
+### Working paper
+
+`docs/2p7GHz_IMT_AAS_Heatmap_Working_Paper_Rev1.md` (and `.docx`) states
+every EIRP in dBm/MHz and uses only the two Part 27-analogy tiers.
+`docs/2p7GHz_Working_Paper_Graphics_Ideas.md` proposes 10 graphics that
+explain how the simulation works.
 
 The working paper's Figures 1 through 5 and the numbers its results
 section quotes come from one script:

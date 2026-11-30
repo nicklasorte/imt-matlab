@@ -6,7 +6,7 @@ function figs = makeBand2p7WorkingPaperFigures(opts)
 %
 %   Builds the figures in docs/2p7GHz_IMT_AAS_Heatmap_Working_Paper_Rev1.md
 %   from the rev 34 configuration of init_run_imt_matlab_rev4.m (2.7 GHz
-%   urban baseline: band '2p7ghz', 85 dBm / 100 MHz rural-tier power,
+%   urban baseline: band '2p7ghz', 65 dBm/MHz rural-tier power,
 %   2,000 snapshots, 2 x 1 deg full-sphere grid, panel frame, EIRP and gain
 %   domains), and writes the numbers the paper quotes to
 %   figure_numbers.json, so no number in the paper's results is typed by
@@ -116,6 +116,12 @@ function figs = makeBand2p7WorkingPaperFigures(opts)
     nums.calculatedAntennaGainDbi = calcGain;
     nums.observedMaxGridEirpDbm   = obsMax;
     nums.selfCheckStatus          = result.selfCheck.powerSemantics.status;
+    % EIRP in dBm/MHz for the working paper (exact offset of 10*log10(BW)).
+    bwOff = 10 * log10(md.bandwidthMHz);
+    nums.bandwidthMHz                     = md.bandwidthMHz;
+    nums.sectorEirp_dBmPerMHz             = md.sectorEirpDbm - bwOff;
+    nums.perBeamPeakEirp_dBmPerMHz        = md.perBeamPeakEirpDbm - bwOff;
+    nums.observedMaxGridEirp_dBmPerMHz    = obsMax - bwOff;
 
     params = result.params;
     figs = struct();
@@ -231,16 +237,20 @@ function figs = makeBand2p7WorkingPaperFigures(opts)
     nums.fig3.demoSteerElDeg  = elDemo.';
     nums.fig3.demoSnapshotPeakEirpDbm = fb.peakAggregateEirpDbm;
     nums.fig3.p50MaxEirpDbm   = p50Max;
+    nums.fig3.demoSnapshotPeakEirp_dBmPerMHz = fb.peakAggregateEirpDbm - bwOff;
+    nums.fig3.p50MaxEirp_dBmPerMHz           = p50Max - bwOff;
     nums.fig3.p50MaxAzDeg     = azGrid(iaz);
     nums.fig3.p50MaxElDeg     = elGrid(iel);
     nums.fig3.frame           = 'panel';
 
     f3 = newFig(sty, [6.5 5.0]);
     tl = tiledlayout(f3, 2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
-    pans  = {fb.perBeamGainDbi(:, :, 2), fb.perBeamEirpDbm(:, :, 2), fb.aggregateEirpDbm, p50};
-    clims = {[-15 30], [25 85], [25 85], [25 85]};
+    % EIRP panels in dBm/MHz (dBm per channel minus 10*log10(BW)).
+    pans  = {fb.perBeamGainDbi(:, :, 2), fb.perBeamEirpDbm(:, :, 2) - bwOff, ...
+             fb.aggregateEirpDbm - bwOff, p50 - bwOff};
+    clims = {[-15 30], [5 65], [5 65], [5 65]};
     ttl = {'(1) Gain of one beam (dBi)', ...
-           sprintf('(2) Same beam as EIRP, peak %.2f dBm', pBeam), ...
+           sprintf('(2) Same beam as EIRP, peak %.2f dBm/MHz', pBeam - bwOff), ...
            '(3) One snapshot: power sum of 3 beams', ...
            sprintf('(4) 50th percentile over %s snapshots', addComma(md.numMc))};
     for i = 1:4
@@ -257,7 +267,7 @@ function figs = makeBand2p7WorkingPaperFigures(opts)
         if mod(i, 2) == 1, ylabel(ax, 'Elevation (deg, panel frame)'); end
         cb = colorbar(ax);
         cb.FontName = sty.font; cb.FontSize = 7.5; cb.Color = sty.darkBlue;
-        if i == 1, cb.Label.String = 'dBi'; else, cb.Label.String = 'dBm/100 MHz'; end
+        if i == 1, cb.Label.String = 'dBi'; else, cb.Label.String = 'dBm/MHz'; end
         hold(ax, 'on');
         if i <= 2
             ks = 2;
@@ -344,9 +354,9 @@ function figs = makeBand2p7WorkingPaperFigures(opts)
     figs.numbers = nums;
     figs.numbersPath = jsonPath;
 
-    fprintf(['figures: %s\nobserved max %.2f dBm; P50 EIRP max %.2f dBm; ' ...
-        'HPBW %.2f x %.2f deg; grating lobe +%.1f deg at %.1f dB\n'], outDir, obsMax, ...
-        p50Max, hbw, vbw, nums.cut.gratingLobeOffsetDeg, nums.cut.gratingLobeRelDb);
+    fprintf(['figures: %s\nobserved max %.2f dBm/MHz; P50 EIRP max %.2f dBm/MHz; ' ...
+        'HPBW %.2f x %.2f deg; grating lobe +%.1f deg at %.1f dB\n'], outDir, obsMax - bwOff, ...
+        p50Max - bwOff, hbw, vbw, nums.cut.gratingLobeOffsetDeg, nums.cut.gratingLobeRelDb);
     close([f1 f2 f3 f4 f5]);
 end
 
