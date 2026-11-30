@@ -411,14 +411,16 @@ the band picks the default geometry preset (`'2p7ghz'` ->
   `r23DefaultParams` / `r23_1x3_default` path, and no band metadata fields
   are added (`test_runR23AasEirpCdfGrid_band2p7` T1 checks band absent ==
   `'7ghz'`).
-- **2.7 GHz sources.** Antenna: ITU-R 5D/716 Annex 4.4 1 710-4 990 MHz AAS
-  table (4x8, 26.22 dBi). Power: a study assumption **by analogy** to 47 CFR
+- **2.7 GHz sources.** Antenna: Table 9 (1 710-4 990 MHz, urban/suburban
+  macro) of Annex 4.4 to ITU-R WP 5D Doc. 5D/716 (4x8, 26.22 dBi); checked
+  against the document 2026-11-30. Power: a study assumption **by analogy** to 47 CFR
   27.50 (Part 27 does NOT cover 2700-2800 MHz). `powerTier` 'rural'
   (default; 3280 W/MHz rural-county tier, rounded to 65 dBm/MHz = 85 dBm /
   100 MHz, an upper bound for urban/suburban) or 'nonrural' (1640 W/MHz =
-  62.15 dBm/MHz = 82.15 dBm). ITU table density is 62.28 dBm/MHz (72.28 dBm
-  over its 10 MHz channel), not 52.28. Deployment: only BS height and cell
-  radius from the ITU 2-3 GHz table (urban 20 m / 400 m, suburban 25 m /
+  62.15 dBm/MHz = 82.15 dBm), or the ITU density 'itu10mhz' / 'itu20mhz'
+  (72.28 dBm over the Table 5-1 channel of 10 or 20 MHz = 62.28 / 59.27
+  dBm/MHz), not 52.28. Deployment: only BS height and cell radius from
+  Table 5-1 (2-3 GHz rows) (urban 20 m / 400 m, suburban 25 m /
   800 m); everything else inherited. 2750 MHz, 100 MHz, TDD.
 - **Per-MHz ceiling identity, not compliance.** `opts.subband` headline
   peak == tier density by construction.

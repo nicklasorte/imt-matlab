@@ -12,7 +12,10 @@ function [cdf, edges] = eirp_cdf_at_angle(stats, az_deg, el_deg)
 
     [iAz, iEl] = locateCell(stats, az_deg, el_deg);
 
-    h     = squeeze(stats.counts(iAz, iEl, :));
+    % double(): stats.counts is uint32 in the streaming aggregator, and
+    % cumsum(uint32) ./ uint32 is integer division, which rounds every CDF
+    % value to 0 or 1.
+    h     = double(squeeze(stats.counts(iAz, iEl, :)));
     total = sum(h);
     if total <= 0
         edges = stats.binEdges;

@@ -28,7 +28,8 @@ the base-station EIRP distribution for a 2.7 GHz IMT deployment in
   fewer persons per square mile). Part 27 doesn't cover 2700-2800 MHz, and
   the non-rural tier is 1640 W/MHz = 62.15 dBm/MHz (82.15 dBm per 100 MHz),
   now available as `powerTier = 'nonrural'`. On a density basis 65 dBm/MHz
-  is **2.7 dB** above the ITU table (62.28 dBm/MHz), not 12.7 dB; the
+  is **2.7 to 5.7 dB** above the ITU table (62.28 or 59.27 dBm/MHz for the
+  10 or 20 MHz typical channel of Table 5-1), not 12.7 dB; the
   12.7 dB figure compared totals over different bandwidths. The extra power
   goes into conducted power; the antenna geometry stays the ITU geometry.
 - **Band:** TDD, 2700-2800 MHz, center frequency 2 750 MHz, 100 MHz channel.
@@ -64,8 +65,8 @@ rest of this plan stands.
 Source: ITU-R WP 5D, Document 5D/716, Annex 4.4, table "Beamforming antenna
 characteristics for IMT in 1 710-4 990 MHz." The values were read from a
 public WP 5D working document that reproduces the table (5D/TEMP/628(Rev.2),
-Table 5). Confirm them against your copy of 5D/716 Annex 4.4 before the
-preset is frozen.
+Table 5). **Checked 2026-11-30 against Annex 4.4 to Document 5D/716-E,
+Table 9 (urban and suburban macro): every row matches.**
 
 | Row | Parameter | 2.7 GHz preset | 7 GHz (`r23_1x3_default`) |
 | --- | --- | --- | --- |
@@ -87,8 +88,8 @@ preset is frozen.
 
 | Quantity | 2.7 GHz preset | ITU table value (reference only) | 7 GHz |
 | --- | --- | --- | --- |
-| Peak EIRP density | **65.0 dBm/MHz** | 62.28 dBm/MHz (72.28 dBm over the ITU 10 MHz typical channel; **corrected 2026-11-30**, was 52.28) | 58.3 dBm/MHz |
-| Sector peak EIRP per 100 MHz | **85.0 dBm** | 72.28 dBm per 10 MHz; 82.28 dBm per 100 MHz at the ITU density | 78.3 dBm |
+| Peak EIRP density | **65.0 dBm/MHz** | 62.28 or 59.27 dBm/MHz (72.28 dBm over the 10 or 20 MHz typical channel of Table 5-1; **corrected 2026-11-30**, was 52.28) | 58.3 dBm/MHz |
+| Sector peak EIRP per 100 MHz | **85.0 dBm** | 72.28 dBm per 10 or 20 MHz; 82.28 or 79.27 dBm per 100 MHz at the ITU density | 78.3 dBm |
 | Peak gain | 26.22 dBi | 26.22 dBi | 32.2 dBi |
 | Conducted power per 100 MHz | **58.78 dBm** | 46.06 dBm | 46.1 dBm |
 | Conducted power per sub-array | 40.72 dBm | 28 dBm | 22 dBm |
@@ -133,7 +134,9 @@ Source: ITU-R WP 5D, Document 5D/716, Annex 4.4, table "Deployment-related
 parameters for bands between 1 and 3 GHz," urban/suburban macro column,
 rows for bands between 2 and 3 GHz (values drawn from Report ITU-R M.2292).
 The values were read from ECC Report 348 (Annex 1, Table 6), which
-reproduces the table. Confirm them against your copy of 5D/716.
+reproduces the table. **Checked 2026-11-30 against Table 5-1 of Annex 4.4
+to Document 5D/716-E: both rows match.** Table 5-1 gives the typical channel
+bandwidth for 1-3 GHz as 10 or 20 MHz.
 
 | Field | 2.7 GHz urban | 2.7 GHz suburban | 7 GHz urban (current) | 7 GHz suburban (current) |
 | --- | --- | --- | --- | --- |
@@ -386,7 +389,7 @@ Status as of 2026-11-30.
 | `imtAasSubbandEnvelope` fallback | No code change needed (the runner always passes the sector EIRP); now guarded by a lower bound in `test_runR23AasEirpCdfGrid_band2p7` T4 |
 | `imtAasAssumptionsTable` band rows | Delivered 2026-11-30 ("Band & power basis" group) |
 | Optional layers tested at 2.7 GHz | Delivered 2026-11-30 (`test_runR23AasEirpCdfGrid_band2p7_overrides` O8: ssb, epre, subband, layering, prbWeighting, codebook) |
-| Power tier (`powerTier`) | Added 2026-11-30 (not in the original plan) |
+| Power tier (`powerTier`) | Added 2026-11-30 (not in the original plan): `rural`, `nonrural`, `itu10mhz`, `itu20mhz` |
 | Fail closed on band / nested params mismatch | Added 2026-11-30 |
 | Entry-script runs 34-37 | Written, commented out, not run. Runs 38 (ITU density) and 39 (non-rural tier) added 2026-11-30 |
 | SSB sweep re-tiling for 12.7 x 6.0 degree beams | **Deferred.** The SSB layer runs at 2.7 GHz with the 7 GHz tiling (8 beams, tiers 6 / 0 / -3 degrees); power values are band-neutral |
@@ -394,4 +397,5 @@ Status as of 2026-11-30.
 | Codebook port layout vs. TS 38.214 Table 5.2.2.2.1-2 | **Deferred, not verified.** The codebook runs at 2.7 GHz; whether it snaps on (8, 2) or the full 8 x 4 grid hasn't been checked against the plan |
 | `test_band2p7_phased_crosscheck` (Phased Array cross-check) | **Deferred.** No independent in-repo check of the 4 x 8 pattern has run; the pycraf strict gate skips where numpy is missing |
 | Snake_case Monte Carlo and single-sector MVP families | Out of scope, as planned |
+| Working-paper Figures 1-5 | Delivered 2026-11-30: `examples/makeBand2p7WorkingPaperFigures.m` runs the rev 34 configuration and writes `docs/figures/2p7ghz/` with `figure_numbers.json` |
 

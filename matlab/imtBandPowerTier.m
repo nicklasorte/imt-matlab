@@ -13,10 +13,17 @@ function [tier, density_dBmPerMHz, basis] = imtBandPowerTier(tier)
 %       'nonrural' | 'non-rural'      -> 10*log10(1640e3) = 62.15 dBm/MHz
 %           By analogy to the 1640 W/MHz limit that applies everywhere else
 %           (paragraphs (d)(2), (j)(2), (k)(2)).
+%       'itu10mhz'                    -> 72.28 - 10*log10(10) = 62.28 dBm/MHz
+%       'itu20mhz'                    -> 72.28 - 10*log10(20) = 59.27 dBm/MHz
+%           ITU-R WP 5D, Annex 4.4 to Doc. 5D/716, Table 9 row 1.13
+%           (72.28 dBm sector e.i.r.p., macro) applied to the typical
+%           channel bandwidth of Table 5-1 for 1-3 GHz, "10 or 20 MHz"
+%           (Table 9 Note 6).
 %
-%   Part 27 doesn't cover 2700-2800 MHz. Both tiers are study assumptions
-%   by analogy to the Part 27 mid-band rules, not a limit that applies to
-%   this band.
+%   Part 27 doesn't cover 2700-2800 MHz. The two Part 27 tiers are study
+%   assumptions by analogy to the Part 27 mid-band rules, not a limit that
+%   applies to this band. The two ITU tiers are the ITU sharing-study
+%   density.
 %
 %   Errors with imtBandPowerTier:unknownTier for anything else.
 %
@@ -46,9 +53,22 @@ function [tier, density_dBmPerMHz, basis] = imtBandPowerTier(tier)
             basis = ['Assumed by analogy to 47 CFR 27.50 non-rural tier ' ...
                 '(1640 W/MHz EIRP = 62.15 dBm/MHz); Part 27 does not ' ...
                 'cover 2700-2800 MHz'];
+        case {'itu10mhz', 'itu10', 'itu_10mhz'}
+            tier = 'itu10mhz';
+            density_dBmPerMHz = 72.28 - 10 * log10(10);
+            basis = ['ITU-R 5D/716 Annex 4.4 Table 9 row 1.13 (72.28 dBm, ' ...
+                'macro) over the 10 MHz typical channel of Table 5-1 ' ...
+                '(Note 6) = 62.28 dBm/MHz'];
+        case {'itu20mhz', 'itu20', 'itu_20mhz'}
+            tier = 'itu20mhz';
+            density_dBmPerMHz = 72.28 - 10 * log10(20);
+            basis = ['ITU-R 5D/716 Annex 4.4 Table 9 row 1.13 (72.28 dBm, ' ...
+                'macro) over the 20 MHz typical channel of Table 5-1 ' ...
+                '(Note 6) = 59.27 dBm/MHz'];
         otherwise
             error('imtBandPowerTier:unknownTier', ...
                 ['Unknown power tier "%s". Supported: ''rural'' ' ...
-                 '(default, 65 dBm/MHz), ''nonrural'' (62.15 dBm/MHz).'], tier);
+                 '(default, 65 dBm/MHz), ''nonrural'' (62.15 dBm/MHz), ' ...
+                 '''itu10mhz'' (62.28 dBm/MHz), ''itu20mhz'' (59.27 dBm/MHz).'], tier);
     end
 end

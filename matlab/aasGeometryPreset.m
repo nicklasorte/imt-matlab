@@ -76,7 +76,8 @@ function geom = aasGeometryPreset(presetName, varargin)
 %     "itu_2p7ghz_4x8"
 %         2.7 GHz (2700-2800 MHz, TDD) macro AAS. Antenna geometry from
 %         the ITU-R WP 5D table "Beamforming antenna characteristics for
-%         IMT in 1 710-4 990 MHz" (Doc. 5D/716 Annex 4.4): 4x8 sub-arrays
+%         IMT in 1 710-4 990 MHz" (Table 9 of Annex 4.4 to Doc. 5D/716,
+%         urban/suburban macro): 4x8 sub-arrays
 %         per polarization with 3 elements per sub-array. Sector EIRP is
 %         set to the 47 CFR Part 27 base-station limit of 65 dBm/MHz over
 %         a 100 MHz channel (= 85 dBm / 100 MHz), NOT the ITU table value

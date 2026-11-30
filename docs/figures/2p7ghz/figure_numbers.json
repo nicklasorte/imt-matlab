@@ -1,0 +1,72 @@
+{
+  "generator": "examples/makeBand2p7WorkingPaperFigures.m",
+  "repoCommitSha": "9961ca984dccedc8b67973ee6a4e9a1b9382fd63",
+  "createdAtIso": "2026-11-30T18:26:52Z",
+  "matlabVersion": "25.2.0.3150157 (R2025b) Update 4 (R2025b)",
+  "configuration": "rev 34: band 2p7ghz, urban, panel frame, 2 x 1 deg grid, 0.1 dB bins",
+  "numMc": 2000,
+  "seed": 34,
+  "sectorEirpDbm": 85,
+  "powerTier": "rural",
+  "perBeamPeakEirpDbm": 80.228787452803374,
+  "calculatedAntennaGainDbi": 26.222712330395687,
+  "observedMaxGridEirpDbm": 84.9070968134047,
+  "selfCheckStatus": "pass",
+  "cut": {
+    "steerAzDeg": 0,
+    "steerElDeg": -2,
+    "frame": "global",
+    "peakGainDbi": 25.321443357882877,
+    "horizontalHpbwDeg": 12.689955731419172,
+    "verticalHpbwDeg": 5.996858444220222,
+    "verticalPeakElDeg": -2.4499999999999886,
+    "gratingLobeElDeg": 28.099999999999994,
+    "gratingLobeOffsetDeg": 30.549999999999983,
+    "gratingLobeRelDb": -14.096303630428759
+  },
+  "fig3": {
+    "demoUeRangesM": [
+      60,
+      150,
+      380
+    ],
+    "demoUeAzDeg": [
+      -35,
+      8,
+      44
+    ],
+    "demoSteerElDeg": [
+      -10,
+      -7.0309732991517571,
+      -2.7871991532521618
+    ],
+    "demoSnapshotPeakEirpDbm": 80.297500071079753,
+    "p50MaxEirpDbm": 73.25,
+    "p50MaxAzDeg": 44,
+    "p50MaxElDeg": 0,
+    "frame": "panel"
+  },
+  "fig4": {
+    "frame": "panel",
+    "cell": [
+      {
+        "azDeg": 0,
+        "elDeg": 0,
+        "medianGainDbi": 12.399999999999999,
+        "p95GainDbi": 24.9
+      },
+      {
+        "azDeg": 0,
+        "elDeg": 30,
+        "medianGainDbi": -4.9000000000000057,
+        "p95GainDbi": 7.7999999999999972
+      }
+    ]
+  },
+  "fig5": {
+    "p50MaxGainDbi": 15.649999999999999,
+    "p50MaxAzDeg": 44,
+    "p50MaxElDeg": -1,
+    "frame": "panel"
+  }
+}

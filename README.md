@@ -663,10 +663,11 @@ result = runR23AasEirpCdfGrid(r23ScenarioPreset('2p7ghz-urban'));
 | Item | 2.7 GHz value | Source |
 | --- | --- | --- |
 | Band | 2700-2800 MHz, TDD, centre 2750 MHz, 100 MHz channel | Study assumption |
-| Antenna | 4 x 8 sub-arrays, 3 elements each, 0.5 / 2.1 / 0.7 lambda, 3 deg sub-array tilt, 6 deg mechanical tilt, 6.4 dBi element; 26.22 dBi peak gain (`aasGeometryPreset('itu_2p7ghz_4x8')`) | ITU-R 5D/716 Annex 4.4, 1 710-4 990 MHz AAS table |
+| Antenna | 4 x 8 sub-arrays, 3 elements each, 0.5 / 2.1 / 0.7 lambda, 3 deg sub-array tilt, 6 deg mechanical tilt, 6.4 dBi element; 26.22 dBi peak gain (`aasGeometryPreset('itu_2p7ghz_4x8')`) | ITU-R WP 5D, Annex 4.4 to Doc. 5D/716, Table 9 (1 710-4 990 MHz), urban/suburban macro |
 | Power, default (`powerTier = 'rural'`) | 65 dBm/MHz EIRP = 85 dBm / 100 MHz sector peak; conducted 58.78 dBm | Study assumption by analogy to the 47 CFR 27.50 **rural-county** tier (3280 W/MHz = 65.16 dBm/MHz, rounded), used for both environments as an upper bound |
 | Power, `powerTier = 'nonrural'` | 62.15 dBm/MHz = 82.15 dBm / 100 MHz; conducted 55.93 dBm | Study assumption by analogy to the 47 CFR 27.50 non-rural tier (1640 W/MHz) |
-| BS height / cell radius | Urban 20 m / 400 m; suburban 25 m / 800 m | ITU-R 5D/716 Annex 4.4, 2-3 GHz deployment table |
+| BS height / cell radius | Urban 20 m / 400 m; suburban 25 m / 800 m | Annex 4.4 to Doc. 5D/716, Table 5-1 (2-3 GHz rows) |
+| Power, `powerTier = 'itu10mhz'` / `'itu20mhz'` | 62.28 / 59.27 dBm/MHz = 82.28 / 79.27 dBm / 100 MHz | Table 9 row 1.13 (72.28 dBm) over the Table 5-1 typical channel, 10 or 20 MHz (Note 6) |
 | Other deployment, TDD activity, loading | Inherited from `r23DefaultParams` | Unchanged |
 
 **Power basis.** Part 27 doesn't cover 2700-2800 MHz. Both tiers are study
@@ -677,14 +678,17 @@ an upper bound. `metadata.powerBasis`, `metadata.powerTier`, and
 `metadata.powerSource` record which basis a run used; any override is stamped
 `User override (...)` with `metadata.powerOverridden = true`.
 
-**ITU comparison.** The ITU table gives 72.28 dBm over its 10 MHz typical
-channel for 1-3 GHz macro (Note 6), which is **62.28 dBm/MHz**. On a density
-basis the default tier is 2.7 dB above ITU, not 12.7 dB. For the ITU density
-over 100 MHz, run with `sectorEirpDbm = 82.28` and
-`conductedPowerDbm = 56.06`. `sectorEirpDbm = 72.28` is the ITU *total*
-power spread over 100 MHz (52.28 dBm/MHz), 10 dB below the ITU density.
+**ITU comparison.** Table 9 gives 72.28 dBm over the Table 5-1 typical
+channel for 1-3 GHz, "10 or 20 MHz" (Note 6), which is **62.28 or
+59.27 dBm/MHz**. On a density basis the default tier is 2.7 to 5.7 dB above
+ITU, not 12.7 dB. For the ITU density over 100 MHz, run with
+`powerTier = 'itu10mhz'` (82.28 dBm) or `'itu20mhz'` (79.27 dBm).
+`sectorEirpDbm = 72.28` is the ITU *total* power spread over 100 MHz
+(52.28 dBm/MHz), 7 to 10 dB below the ITU density. The parameter values
+were checked against Annex 4.4 to Doc. 5D/716 on 2026-11-30; every antenna
+and deployment row the code uses matches.
 
-**Mixed assumption.** The ITU 4 x 8 panel was sized for 72.28 dBm / 10 MHz.
+**Mixed assumption.** The ITU 4 x 8 panel was sized for 72.28 dBm over 10 or 20 MHz.
 At 85 dBm it needs about 755 W conducted at boresight, and more at wide
 steering angles, because every beam is held at the sector EIRP at its own
 peak (`metadata.powerAssumptionNote`).
@@ -709,6 +713,16 @@ has run (the pycraf gate skips without numpy, and the planned Phased Array
 cross-check is deferred). See `docs/PLAN_2p7GHz_band_option.md`,
 `test_runR23AasEirpCdfGrid_band2p7`, and
 `test_runR23AasEirpCdfGrid_band2p7_overrides`.
+
+The working paper's Figures 1 through 5 and the numbers its results
+section quotes come from one script:
+
+```matlab
+addpath('matlab', 'examples');
+makeBand2p7WorkingPaperFigures();   % rev 34 run, about 3 minutes
+```
+
+It writes the PNGs and `figure_numbers.json` to `docs/figures/2p7ghz/`.
 
 ## R23 7/8 GHz Extended AAS EIRP CDF-grid MVP
 

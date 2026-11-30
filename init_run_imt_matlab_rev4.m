@@ -491,7 +491,7 @@ opts.gainBinEdgesDbi=[-60:0.1:40];     % finer than default -100:0.5:40
 % opts.subband=struct('subbandMHz',1);   %%%%see result.subband
 % % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % rev_num=37 %%%%%%2.7 GHz urban, ITU TOTAL power (72.28 dBm) spread over 100 MHz = 52.28 dBm/MHz
-% %%%%%%NOT the ITU density: the ITU table applies 72.28 dBm to a 10 MHz channel (62.28 dBm/MHz); see rev 38
+% %%%%%%NOT the ITU density: ITU 5D/716 Annex 4.4 Table 9 applies 72.28 dBm to the Table 5-1 channel, 10 or 20 MHz (62.28 or 59.27 dBm/MHz); see revs 38 and 40
 % opts=struct();
 % opts.band='2p7ghz';
 % opts.environment='urban';
@@ -506,7 +506,7 @@ opts.gainBinEdgesDbi=[-60:0.1:40];     % finer than default -100:0.5:40
 % opts.conductedPowerDbm=72.28-26.2227;
 % opts.maxEirpPerSector_dBm=72.28;
 % % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% rev_num=38 %%%%%%2.7 GHz urban at the ITU table DENSITY (62.28 dBm/MHz = 82.28 dBm/100 MHz)
+% rev_num=38 %%%%%%2.7 GHz urban at the ITU table DENSITY, 10 MHz channel (62.28 dBm/MHz = 82.28 dBm/100 MHz)
 % opts=struct();
 % opts.band='2p7ghz';
 % opts.environment='urban';
@@ -517,13 +517,25 @@ opts.gainBinEdgesDbi=[-60:0.1:40];     % finer than default -100:0.5:40
 % opts.binEdgesDbm=[-100:0.1:120];
 % opts.percentiles=unique(sort(horzcat([1:1:99],[0.1:0.1:1],[99:0.1:99.9],0.01, 99.99)));
 % opts.outputFrame='panel';
-% opts.sectorEirpDbm=82.28;
-% opts.conductedPowerDbm=82.28-26.2227;
+% opts.powerTier='itu10mhz';
 % % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % rev_num=39 %%%%%%2.7 GHz urban, NON-RURAL tier by analogy (1640 W/MHz = 62.15 dBm/MHz = 82.15 dBm/100 MHz)
 % opts=struct();
 % opts.band='2p7ghz';
 % opts.powerTier='nonrural';
+% opts.environment='urban';
+% opts.numMc=2000;
+% opts.seed=rev_num;
+% opts.azGridDeg=-180:2:180;
+% opts.elGridDeg=-90:1:90;
+% opts.binEdgesDbm=[-100:0.1:120];
+% opts.percentiles=unique(sort(horzcat([1:1:99],[0.1:0.1:1],[99:0.1:99.9],0.01, 99.99)));
+% opts.outputFrame='panel';
+% % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% rev_num=40 %%%%%%2.7 GHz urban at the ITU table DENSITY, 20 MHz channel (59.27 dBm/MHz = 79.27 dBm/100 MHz)
+% opts=struct();
+% opts.band='2p7ghz';
+% opts.powerTier='itu20mhz';
 % opts.environment='urban';
 % opts.numMc=2000;
 % opts.seed=rev_num;
