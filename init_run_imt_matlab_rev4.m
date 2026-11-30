@@ -442,7 +442,9 @@ opts.gainBinEdgesDbi=[-60:0.1:40];     % finer than default -100:0.5:40
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%2.7 GHz band option (11-17-2026)
-%%%%%%%%%ITU 1710-4990 MHz 4x8 AAS (26.22 dBi), Part 27 65 dBm/MHz = 85 dBm/100 MHz,
+%%%%%%%%%ITU 1710-4990 MHz 4x8 AAS (26.22 dBi), 65 dBm/MHz = 85 dBm/100 MHz
+%%%%%%%%%(assumed by analogy to the 47 CFR 27.50 RURAL-county tier, 3280 W/MHz;
+%%%%%%%%%Part 27 does not cover 2700-2800 MHz; use opts.powerTier='nonrural' for 1640 W/MHz),
 %%%%%%%%%2750 MHz TDD, ITU 2-3 GHz BS height/cell radius (urban 20 m/400 m, suburban 25 m/800 m)
 % % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % rev_num=34 %%%%%%2.7 GHz urban baseline, EIRP + gain + pointing histogram
@@ -475,7 +477,7 @@ opts.gainBinEdgesDbi=[-60:0.1:40];     % finer than default -100:0.5:40
 % opts.outputDomain='both';
 % opts.gainBinEdgesDbi=[-60:0.1:40];
 % % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% rev_num=36 %%%%%%2.7 GHz urban + narrowband density (Part 27 check: peak = 65 dBm/MHz)
+% rev_num=36 %%%%%%2.7 GHz urban + narrowband density (per-MHz ceiling identity: peak = 65 dBm/MHz)
 % opts=struct();
 % opts.band='2p7ghz';
 % opts.environment='urban';
@@ -488,7 +490,8 @@ opts.gainBinEdgesDbi=[-60:0.1:40];     % finer than default -100:0.5:40
 % opts.outputFrame='panel';
 % opts.subband=struct('subbandMHz',1);   %%%%see result.subband
 % % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% rev_num=37 %%%%%%2.7 GHz urban at the ITU table power (72.28 dBm) for comparison
+% rev_num=37 %%%%%%2.7 GHz urban, ITU TOTAL power (72.28 dBm) spread over 100 MHz = 52.28 dBm/MHz
+% %%%%%%NOT the ITU density: the ITU table applies 72.28 dBm to a 10 MHz channel (62.28 dBm/MHz); see rev 38
 % opts=struct();
 % opts.band='2p7ghz';
 % opts.environment='urban';
@@ -502,6 +505,33 @@ opts.gainBinEdgesDbi=[-60:0.1:40];     % finer than default -100:0.5:40
 % opts.sectorEirpDbm=72.28;
 % opts.conductedPowerDbm=72.28-26.2227;
 % opts.maxEirpPerSector_dBm=72.28;
+% % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% rev_num=38 %%%%%%2.7 GHz urban at the ITU table DENSITY (62.28 dBm/MHz = 82.28 dBm/100 MHz)
+% opts=struct();
+% opts.band='2p7ghz';
+% opts.environment='urban';
+% opts.numMc=2000;
+% opts.seed=rev_num;
+% opts.azGridDeg=-180:2:180;
+% opts.elGridDeg=-90:1:90;
+% opts.binEdgesDbm=[-100:0.1:120];
+% opts.percentiles=unique(sort(horzcat([1:1:99],[0.1:0.1:1],[99:0.1:99.9],0.01, 99.99)));
+% opts.outputFrame='panel';
+% opts.sectorEirpDbm=82.28;
+% opts.conductedPowerDbm=82.28-26.2227;
+% % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% rev_num=39 %%%%%%2.7 GHz urban, NON-RURAL tier by analogy (1640 W/MHz = 62.15 dBm/MHz = 82.15 dBm/100 MHz)
+% opts=struct();
+% opts.band='2p7ghz';
+% opts.powerTier='nonrural';
+% opts.environment='urban';
+% opts.numMc=2000;
+% opts.seed=rev_num;
+% opts.azGridDeg=-180:2:180;
+% opts.elGridDeg=-90:1:90;
+% opts.binEdgesDbm=[-100:0.1:120];
+% opts.percentiles=unique(sort(horzcat([1:1:99],[0.1:0.1:1],[99:0.1:99.9],0.01, 99.99)));
+% opts.outputFrame='panel';
 % % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 

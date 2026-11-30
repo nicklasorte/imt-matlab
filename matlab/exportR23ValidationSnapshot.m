@@ -208,8 +208,14 @@ function writeValidationSummary(path, out)
     end
     cleanup = onCleanup(@() fclose(fid)); %#ok<NASGU>
 
-    fprintf(fid, 'R23 AAS EIRP Validation Snapshot\n');
-    fprintf(fid, '================================\n\n');
+    if strcmp(imtAasModelLabel(md), 'R23 Extended AAS')
+        fprintf(fid, 'R23 AAS EIRP Validation Snapshot\n');
+        fprintf(fid, '================================\n\n');
+    else
+        fprintf(fid, '2.7 GHz AAS EIRP Validation Snapshot\n');
+        fprintf(fid, '====================================\n\n');
+        fprintf(fid, 'Regression anchor only, not a physical result.\n\n');
+    end
 
     fprintf(fid, 'Provenance\n');
     fprintf(fid, '  matlabVersion          : %s\n', strRepr(getOrDefault(md, 'matlabVersion', 'unknown')));

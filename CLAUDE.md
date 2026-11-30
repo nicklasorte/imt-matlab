@@ -412,12 +412,25 @@ the band picks the default geometry preset (`'2p7ghz'` ->
   are added (`test_runR23AasEirpCdfGrid_band2p7` T1 checks band absent ==
   `'7ghz'`).
 - **2.7 GHz sources.** Antenna: ITU-R 5D/716 Annex 4.4 1 710-4 990 MHz AAS
-  table (4x8, 26.22 dBi). Power: 47 CFR Part 27, 65 dBm/MHz in both
-  environments = 85 dBm / 100 MHz (NOT the ITU 72.28 dBm). Deployment:
-  only BS height and cell radius from the ITU 2-3 GHz table (urban 20 m /
-  400 m, suburban 25 m / 800 m); everything else inherited. 2750 MHz,
-  100 MHz, TDD.
-- **Part 27 check.** `opts.subband` headline peak == 65 dBm/MHz.
+  table (4x8, 26.22 dBi). Power: a study assumption **by analogy** to 47 CFR
+  27.50 (Part 27 does NOT cover 2700-2800 MHz). `powerTier` 'rural'
+  (default; 3280 W/MHz rural-county tier, rounded to 65 dBm/MHz = 85 dBm /
+  100 MHz, an upper bound for urban/suburban) or 'nonrural' (1640 W/MHz =
+  62.15 dBm/MHz = 82.15 dBm). ITU table density is 62.28 dBm/MHz (72.28 dBm
+  over its 10 MHz channel), not 52.28. Deployment: only BS height and cell
+  radius from the ITU 2-3 GHz table (urban 20 m / 400 m, suburban 25 m /
+  800 m); everything else inherited. 2750 MHz, 100 MHz, TDD.
+- **Per-MHz ceiling identity, not compliance.** `opts.subband` headline
+  peak == tier density by construction.
+- **Power precedence.** flat `maxEirpPerSector_dBm` > `sectorEirpDbm` /
+  `conductedPowerDbm` geometry override > nested `bs.*` (with the band's
+  default preset) > a non-default preset's own power. Band runs stamp
+  `powerSource`, `powerOverridden`, `powerTier`, `powerIdentityResidual_dB`,
+  and `eirpDensityExceedsLimit`; overrides rewrite `powerBasis` as
+  `User override (...)`. Default runs are byte-identical.
+- **Fail closed.** Explicit band vs supplied nested params mismatch ->
+  `runR23AasEirpCdfGrid:bandParamsMismatch`; `powerTier` without band
+  `'2p7ghz'` or against nested params with another tier -> error.
 - Only `runR23AasEirpCdfGrid` (camelCase family) is band-aware. The
   snake_case Monte Carlo and single-sector MVP families stay 7 GHz.
 

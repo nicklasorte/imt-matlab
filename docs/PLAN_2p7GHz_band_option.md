@@ -1,9 +1,14 @@
 # Plan: add a 2.7 GHz band option
 
-**Status:** DRAFT // PRE-DECISIONAL. Plan only. No code has changed and no
-MATLAB tests have run for this plan.
+**Status:** DRAFT // PRE-DECISIONAL. **Implemented** on 2026-11-17
+(`opts.band = '2p7ghz'`) and corrected on 2026-11-30 after a red team review
+(`reviews/red-team/2026-11-30-band-2p7ghz.md`). See
+[Delivered and deferred](#delivered-and-deferred) for what shipped. The text
+below is the original plan, with corrections marked **Corrected
+2026-11-30**.
 
-**Date:** 2026-11-17 (rev 3: ITU BS height and cell radius added)
+**Date:** 2026-11-17 (rev 3: ITU BS height and cell radius added);
+2026-11-30 (rev 4: power basis, ITU density, and status corrected)
 
 **Goal:** Let `runR23AasEirpCdfGrid` and `init_run_imt_matlab_rev4.m` produce
 the base-station EIRP distribution for a 2.7 GHz IMT deployment in
@@ -17,10 +22,15 @@ the base-station EIRP distribution for a 2.7 GHz IMT deployment in
   not new antenna math, and the pycraf strict gate isn't affected.
 - **Antenna:** the ITU-R WP 5D AAS table for 1 710-4 990 MHz: a 4 x 8
   sub-array panel with **26.22 dBi** peak gain.
-- **Power:** the FCC Part 27 base-station limit of **65 dBm/MHz EIRP**, which
-  is **85.0 dBm per 100 MHz** sector peak. That is 12.7 dB above the ITU
-  table's 72.28 dBm. The extra power goes into conducted power; the antenna
-  geometry stays the ITU geometry.
+- **Power:** **65 dBm/MHz EIRP**, which is **85.0 dBm per 100 MHz** sector
+  peak. **Corrected 2026-11-30:** this is a study assumption by analogy to
+  the 47 CFR 27.50 *rural-county* tier (3280 W/MHz, counties with 100 or
+  fewer persons per square mile). Part 27 doesn't cover 2700-2800 MHz, and
+  the non-rural tier is 1640 W/MHz = 62.15 dBm/MHz (82.15 dBm per 100 MHz),
+  now available as `powerTier = 'nonrural'`. On a density basis 65 dBm/MHz
+  is **2.7 dB** above the ITU table (62.28 dBm/MHz), not 12.7 dB; the
+  12.7 dB figure compared totals over different bandwidths. The extra power
+  goes into conducted power; the antenna geometry stays the ITU geometry.
 - **Band:** TDD, 2700-2800 MHz, center frequency 2 750 MHz, 100 MHz channel.
 - **Deployment:** BS height and cell radius from the ITU deployment table
   for bands between 2 and 3 GHz: 20 m and 0.4 km urban, 25 m and 0.8 km
@@ -77,8 +87,8 @@ preset is frozen.
 
 | Quantity | 2.7 GHz preset | ITU table value (reference only) | 7 GHz |
 | --- | --- | --- | --- |
-| Peak EIRP density | **65.0 dBm/MHz** | 52.28 dBm/MHz | 58.3 dBm/MHz |
-| Sector peak EIRP per 100 MHz | **85.0 dBm** | 72.28 dBm | 78.3 dBm |
+| Peak EIRP density | **65.0 dBm/MHz** | 62.28 dBm/MHz (72.28 dBm over the ITU 10 MHz typical channel; **corrected 2026-11-30**, was 52.28) | 58.3 dBm/MHz |
+| Sector peak EIRP per 100 MHz | **85.0 dBm** | 72.28 dBm per 10 MHz; 82.28 dBm per 100 MHz at the ITU density | 78.3 dBm |
 | Peak gain | 26.22 dBi | 26.22 dBi | 32.2 dBi |
 | Conducted power per 100 MHz | **58.78 dBm** | 46.06 dBm | 46.1 dBm |
 | Conducted power per sub-array | 40.72 dBm | 28 dBm | 22 dBm |
@@ -263,7 +273,8 @@ Each phase follows the MATLAB execution rule in `CLAUDE.md`: run
 3. **Power identity.** Conducted power plus peak gain equals 85.0 dBm within
    0.01 dB, and `max(stats.max_dBm(:))` is at most 85.0 dBm. The existing
    power self-check passes.
-4. **Part 27 compliance.** With `opts.subband` on, the per-subband density
+4. **Per-MHz ceiling identity** (**corrected 2026-11-30**: this is an
+   identity of the model, not a Part 27 compliance check). With `opts.subband` on, the per-subband density
    never exceeds 65.0 dBm/MHz in any cell, and the headline peak equals
    65.0 within 1e-9.
 5. **Single-beam peak.** One UE at the nominal boresight direction reaches
@@ -279,8 +290,9 @@ Each phase follows the MATLAB execution rule in `CLAUDE.md`: run
    `imtAasCompositeGain` on the main lobe and first sidelobes for three
    steering directions. Test-only dependency; the core path stays
    toolbox-free.
-9. **Pycraf strict gate.** Unchanged and still passing, because no antenna
-   math files are edited.
+9. **Pycraf strict gate.** No antenna math files are edited. **Corrected
+   2026-11-30:** the gate skips where numpy is missing (as in the readiness
+   report), so it is not evidence for the 2.7 GHz change.
 
 ## Entry-script runs
 
@@ -330,7 +342,7 @@ snake_case Monte Carlo API families.
 | Risk | Mitigation |
 | --- | --- |
 | The 65 dBm figure is misread (per MHz versus per sector). | Confirm in phase 0; stamp `powerBasis` in metadata; acceptance test 4 checks the per-MHz ceiling directly. |
-| Part 27 power on an ITU-sized panel is a mixed assumption: the ITU panel was sized for 72.28 dBm, so reaching 85.0 dBm takes 12.7 dB more conducted power per sub-array. | State it in metadata and the README; keep run 36 as the ITU-power comparison. |
+| Part 27 power on an ITU-sized panel is a mixed assumption: the ITU panel was sized for 72.28 dBm over 10 MHz, so reaching 85.0 dBm over 100 MHz takes 12.7 dB more total conducted power (2.7 dB more density). | Stated in the README and `metadata.powerAssumptionNote`. **Corrected 2026-11-30:** the ITU-density comparison is run 38 (82.28 dBm); run 37 (72.28 dBm over 100 MHz) is the ITU total power, 10 dB below the ITU density. |
 | The ITU 2-3 GHz deployment values are generic IMT sharing-study values, not US 2.7 GHz deployments. | Stamp `deploymentSource`; `bsHeight_m` and `cellRadius_m` stay overridable. |
 | A hidden 7 GHz constant leaks into a 2.7 GHz result. | The audit above, plus a test that runs every optional layer with `band = '2p7ghz'` and checks no power-conserving output exceeds 85.0 dBm. |
 | A 7 GHz regression. | Byte-identical tests and the three existing goldens. |
@@ -359,3 +371,27 @@ snake_case Monte Carlo API families.
   3280 W/MHz).
 - Recommendation ITU-R M.2101-0, Annex 1, section 5.
 - 3GPP TS 38.213 clause 4.1 and TS 38.214 Table 5.2.2.2.1-2.
+
+## Delivered and deferred
+
+Status as of 2026-11-30.
+
+| Plan item | Status |
+| --- | --- |
+| `imtBandDefaultParams`, `imtBandName`, `itu_2p7ghz_4x8` preset | Delivered |
+| `opts.band` in `runR23AasEirpCdfGrid`, metadata stamping | Delivered |
+| `r23ScenarioPreset` `2p7ghz-urban` / `2p7ghz-suburban` | Delivered |
+| Golden `band2p7-urban-small-grid-v1` | Delivered (frozen 2026-11-17 before the phase 0 power sign-off; the default power is unchanged, so it stays valid) |
+| `imtAasApplyEpreEnvelope` note string | Delivered |
+| `imtAasSubbandEnvelope` fallback | No code change needed (the runner always passes the sector EIRP); now guarded by a lower bound in `test_runR23AasEirpCdfGrid_band2p7` T4 |
+| `imtAasAssumptionsTable` band rows | Delivered 2026-11-30 ("Band & power basis" group) |
+| Optional layers tested at 2.7 GHz | Delivered 2026-11-30 (`test_runR23AasEirpCdfGrid_band2p7_overrides` O8: ssb, epre, subband, layering, prbWeighting, codebook) |
+| Power tier (`powerTier`) | Added 2026-11-30 (not in the original plan) |
+| Fail closed on band / nested params mismatch | Added 2026-11-30 |
+| Entry-script runs 34-37 | Written, commented out, not run. Runs 38 (ITU density) and 39 (non-rural tier) added 2026-11-30 |
+| SSB sweep re-tiling for 12.7 x 6.0 degree beams | **Deferred.** The SSB layer runs at 2.7 GHz with the 7 GHz tiling (8 beams, tiers 6 / 0 / -3 degrees); power values are band-neutral |
+| SSB band defaults in `imtAasDlFrameTimeBudget` | **Deferred.** The 30 kHz, 8-beam defaults already match the plan |
+| Codebook port layout vs. TS 38.214 Table 5.2.2.2.1-2 | **Deferred, not verified.** The codebook runs at 2.7 GHz; whether it snaps on (8, 2) or the full 8 x 4 grid hasn't been checked against the plan |
+| `test_band2p7_phased_crosscheck` (Phased Array cross-check) | **Deferred.** No independent in-repo check of the 4 x 8 pattern has run; the pycraf strict gate skips where numpy is missing |
+| Snake_case Monte Carlo and single-sector MVP families | Out of scope, as planned |
+

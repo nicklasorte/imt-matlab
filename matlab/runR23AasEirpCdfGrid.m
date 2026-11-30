@@ -697,14 +697,15 @@ function out = runR23AasEirpCdfGrid(varargin)
 %             plotR23AasPointingWeightedMap, imtAasPointingHistogram.
 
     % ---- argument resolution ----------------------------------------
-    [opts, nestedParams, geom] = resolveInputs(varargin);
+    [opts, nestedParams, geom, resolveInfo] = resolveInputs(varargin);
 
     % ---- apply AAS geometry preset to nested params -----------------
     % The preset selects the radiating-subarray geometry (R23 1x3 default
     % or CTIA 7 GHz 1x6) and the corresponding sector EIRP / conducted
     % power. It is purely a transmit-side antenna change: no propagation,
     % no clutter, no receiver, no laydown is touched.
-    nestedParams = applyGeometryPresetToNested(nestedParams, geom);
+    [nestedParams, powerSource] = applyGeometryPresetToNested( ...
+        nestedParams, geom, resolveInfo);
 
     params = r23ToImtAasParams(nestedParams);
 
@@ -756,6 +757,9 @@ function out = runR23AasEirpCdfGrid(varargin)
     % ---- resolve opts with defaults ----------------------------------
     if ~isfield(opts, 'maxEirpPerSector_dBm') || isempty(opts.maxEirpPerSector_dBm)
         opts.maxEirpPerSector_dBm = nestedParams.bs.maxEirpPerSector_dBm;
+    else
+        % Explicit flat sector-EIRP override: highest precedence.
+        powerSource = 'flatOverride';
     end
 
     % numBeams is the legacy alias for numUesPerSector. Resolution rules:
@@ -1749,6 +1753,67 @@ function out = runR23AasEirpCdfGrid(varargin)
             getFieldOr(bsb, 'eirpDensityLimit_dBmPerMHz', []);
         metadata.peakEirpDensity_dBmPerMHz = params.sectorEirpDbm - ...
             10 * log10(params.bandwidthMHz);
+
+        % ---- power provenance (band runs only) ----------------------
+        % powerSource: 'bandDefault' (nested band params / band default
+        % preset), 'preset' (a non-default geometry preset's own power),
+        % 'nestedOverride' (edited nested bs.maxEirpPerSector_dBm),
+        % 'geometryOverride' (sectorEirpDbm geometry override), or
+        % 'flatOverride' (opts.maxEirpPerSector_dBm).
+        metadata.powerSource    = powerSource;
+        metadata.powerOverridden = any(strcmp(powerSource, ...
+            {'nestedOverride', 'geometryOverride', 'flatOverride'}));
+        metadata.powerTier      = getFieldOr(nmb, 'powerTier', '');
+        bandBasis = metadata.powerBasis;
+        if metadata.powerOverridden
+            metadata.powerBasis = sprintf(['User override (%s): %.4g dBm ' ...
+                '/ %g MHz sector EIRP = %.4g dBm/MHz. Not the band default ' ...
+                '(band default basis: %s)'], powerSource, ...
+                params.sectorEirpDbm, params.bandwidthMHz, ...
+                metadata.peakEirpDensity_dBmPerMHz, bandBasis);
+        elseif strcmp(powerSource, 'preset')
+            metadata.powerBasis = sprintf(['Geometry preset %s sector EIRP ' ...
+                '%.4g dBm / %g MHz. Not the band default (band default ' ...
+                'basis: %s)'], geom.presetName, params.sectorEirpDbm, ...
+                params.bandwidthMHz, bandBasis);
+        end
+        if isfield(nmb, 'powerAssumptionNote') && ~metadata.powerOverridden && ...
+                ~strcmp(powerSource, 'preset')
+            metadata.powerAssumptionNote = nmb.powerAssumptionNote;
+        end
+
+        % Power accounting: report the calculated antenna gain, and derive
+        % conducted power from EIRP when only the EIRP was overridden, so
+        % conducted + gain == EIRP holds in the metadata. Metadata only:
+        % EIRP grids are renormalized to the sector EIRP at the beam peak.
+        calcGain = double(geom.calculatedAntennaGainDbi);
+        metadata.peakGainDbi = calcGain;
+        conductedGiven = any(strcmp(resolveInfo.geomOverrideNames, 'conductedPowerDbm'));
+        if (strcmp(powerSource, 'flatOverride') || ...
+                strcmp(powerSource, 'geometryOverride')) && ~conductedGiven
+            metadata.txPowerDbmPer100MHz = params.sectorEirpDbm - calcGain;
+        end
+        metadata.powerIdentityResidual_dB = metadata.txPowerDbmPer100MHz + ...
+            calcGain - params.sectorEirpDbm;
+        % Geometry metadata reports the resolved power, not the preset
+        % table value, and lists any geometry overrides (a 'custom' preset
+        % or overridden fields can't be checked by bandPresetMismatch).
+        metadata.aasGeometry.sectorEirpDbm          = params.sectorEirpDbm;
+        metadata.aasGeometry.totalConductedPowerDbm = metadata.txPowerDbmPer100MHz;
+        metadata.geometryOverrides = resolveInfo.geomOverrideNames;
+
+        % Density above the band's assumed limit (e.g. a narrower channel
+        % with the 100 MHz sector EIRP, or a 7 GHz preset at 2.7 GHz).
+        lim = metadata.eirpDensityLimit_dBmPerMHz;
+        metadata.eirpDensityExceedsLimit = ~isempty(lim) && ...
+            metadata.peakEirpDensity_dBmPerMHz > double(lim) + 1e-9;
+        if metadata.eirpDensityExceedsLimit
+            warning('runR23AasEirpCdfGrid:eirpDensityExceedsLimit', ...
+                ['Peak EIRP density %.4g dBm/MHz (%.4g dBm / %g MHz) ' ...
+                 'exceeds the band''s assumed limit of %.4g dBm/MHz.'], ...
+                metadata.peakEirpDensity_dBmPerMHz, params.sectorEirpDbm, ...
+                params.bandwidthMHz, double(lim));
+        end
     end
 
     metadata.includesPathLoss              = false;
@@ -1758,7 +1823,7 @@ function out = runR23AasEirpCdfGrid(varargin)
     metadata.includesPropagation           = false;
     metadata.includesCoordinationDistance  = false;
     metadata.includesMultiSiteAggregation  = false;
-    metadata.notes = ['R23 Extended AAS antenna-face EIRP CDF-grid only. ', ...
+    metadata.notes = [imtAasModelLabel(metadata), ' antenna-face EIRP CDF-grid only. ', ...
         'No path loss, no receiver antenna gain, no I / N, ', ...
         'no propagation, no coordination distance, no 19-site laydown. ', ...
         'CDF/percentiles describe Monte Carlo source-side snapshots over ', ...
@@ -2198,11 +2263,18 @@ end
 
 % =====================================================================
 
-function [opts, nestedParams, geom] = resolveInputs(args)
+function [opts, nestedParams, geom, info] = resolveInputs(args)
 %RESOLVEINPUTS Normalize varargin to (flat opts, nested params, geometry).
+%
+%   INFO carries resolution facts the power-provenance logic needs:
+%       .nestedSupplied     caller passed nested params (not built here)
+%       .geomOverrideNames  geometry override field names (cellstr)
+%       .bandDefaultPreset  the default geometry preset of the resolved band
 
     nestedParams = [];
     opts = struct();
+    info = struct('nestedSupplied', false, 'geomOverrideNames', {{}}, ...
+        'bandDefaultPreset', 'r23_1x3_default');
 
     if isempty(args)
         nestedParams = r23DefaultParams();
@@ -2216,6 +2288,7 @@ function [opts, nestedParams, geom] = resolveInputs(args)
     if isstruct(first)
         if looksLikeNestedParams(first)
             nestedParams = first;
+            info.nestedSupplied = true;
         else
             opts = first;
         end
@@ -2243,6 +2316,19 @@ function [opts, nestedParams, geom] = resolveInputs(args)
     if ~isempty(bandRaw)
         bandKey = imtBandName(bandRaw);
     end
+    explicitBandKey = bandKey;
+
+    % Power tier (2.7 GHz only). Applied when this function builds the
+    % nested params; checked against supplied nested params below.
+    tierRaw = peekNameValue(rest, 'powerTier');
+    if isempty(tierRaw) && isstruct(opts) && isfield(opts, 'powerTier') && ...
+            ~isempty(opts.powerTier)
+        tierRaw = opts.powerTier;
+    end
+    tierArgs = {};
+    if ~isempty(tierRaw)
+        tierArgs = {'powerTier', imtBandPowerTier(tierRaw)};
+    end
 
     % If no nested params yet and an "environment" hint may be in the
     % name-value pairs, peek ahead so we can use the right preset.
@@ -2256,7 +2342,7 @@ function [opts, nestedParams, geom] = resolveInputs(args)
                 envFromOpts = opts.deployment;
             end
             if ~isempty(bandKey)
-                nestedParams = imtBandDefaultParams(bandKey, envFromOpts);
+                nestedParams = imtBandDefaultParams(bandKey, envFromOpts, tierArgs{:});
             elseif ~isempty(envFromOpts)
                 nestedParams = r23DefaultParams(envFromOpts);
             else
@@ -2264,7 +2350,7 @@ function [opts, nestedParams, geom] = resolveInputs(args)
             end
         else
             if ~isempty(bandKey)
-                nestedParams = imtBandDefaultParams(bandKey, env);
+                nestedParams = imtBandDefaultParams(bandKey, env, tierArgs{:});
             else
                 nestedParams = r23DefaultParams(env);
             end
@@ -2303,6 +2389,45 @@ function [opts, nestedParams, geom] = resolveInputs(args)
             looksLikeNestedParams(opts.params)
         nestedParams = opts.params;
         opts = rmfield(opts, 'params');
+        info.nestedSupplied = true;
+    end
+
+    % Fail closed when an explicit band disagrees with supplied nested
+    % params (nested params without metadata.band are 7 GHz R23 params).
+    % Otherwise the band would pick the geometry while frequency, BS
+    % height, and provenance came from the other band.
+    nestedBand = '7ghz';
+    if isstruct(nestedParams) && isfield(nestedParams, 'metadata') && ...
+            isstruct(nestedParams.metadata) && isfield(nestedParams.metadata, 'band') && ...
+            ~isempty(nestedParams.metadata.band)
+        nestedBand = imtBandName(nestedParams.metadata.band);
+    end
+    if info.nestedSupplied && ~isempty(explicitBandKey) && ...
+            ~strcmp(explicitBandKey, nestedBand)
+        error('runR23AasEirpCdfGrid:bandParamsMismatch', ...
+            ['Explicit band ''%s'' disagrees with the supplied nested ' ...
+             'params (band ''%s''). Build the nested params for the same ' ...
+             'band (imtBandDefaultParams / r23ScenarioPreset) or drop ' ...
+             'the band option.'], explicitBandKey, nestedBand);
+    end
+    if ~isempty(tierArgs)
+        if ~strcmp(nestedBand, '2p7ghz')
+            error('runR23AasEirpCdfGrid:powerTierRequiresBand', ...
+                '''powerTier'' applies only to band ''2p7ghz''.');
+        end
+        if info.nestedSupplied
+            nestedTier = 'rural';
+            if isfield(nestedParams.metadata, 'powerTier') && ...
+                    ~isempty(nestedParams.metadata.powerTier)
+                nestedTier = imtBandPowerTier(nestedParams.metadata.powerTier);
+            end
+            if ~strcmp(nestedTier, tierArgs{2})
+                error('runR23AasEirpCdfGrid:powerTierParamsMismatch', ...
+                    ['powerTier ''%s'' disagrees with the supplied nested ' ...
+                     'params (tier ''%s''). Build the nested params with ' ...
+                     'the same tier.'], tierArgs{2}, nestedTier);
+            end
+        end
     end
 
     % Band carried by nested params (imtBandDefaultParams /
@@ -2313,15 +2438,30 @@ function [opts, nestedParams, geom] = resolveInputs(args)
         bandKey = imtBandName(nestedParams.metadata.band);
     end
 
+    if strcmp(bandKey, '2p7ghz')
+        info.bandDefaultPreset = 'itu_2p7ghz_4x8';
+    end
     if isempty(geomPresetName)
-        if strcmp(bandKey, '2p7ghz')
-            geomPresetName = 'itu_2p7ghz_4x8';
-        else
-            geomPresetName = 'r23_1x3_default';
-        end
+        geomPresetName = info.bandDefaultPreset;
     end
     geomOverrideArgs = structToNameValueCell(geomOverrides);
     geom = aasGeometryPreset(geomPresetName, geomOverrideArgs{:});
+    if isstruct(geomOverrides)
+        info.geomOverrideNames = fieldnames(geomOverrides).';
+    end
+
+    % Flat names that look like run inputs but are nested-params fields:
+    % the runner never reads them, so say so instead of ignoring silently.
+    ignoredNames = {'bandwidthMHz', 'channelBandwidth_MHz', 'frequencyMHz', ...
+        'frequency_MHz', 'bsHeight_m', 'cellRadius_m'};
+    present = ignoredNames(isfield(opts, ignoredNames));
+    if ~isempty(present)
+        warning('runR23AasEirpCdfGrid:ignoredFlatOption', ...
+            ['Flat option(s) %s are not read by runR23AasEirpCdfGrid and ' ...
+             'are ignored. Set them on the nested params ' ...
+             '(r23DefaultParams / imtBandDefaultParams / r23ScenarioPreset).'], ...
+            strjoin(present, ', '));
+    end
 
     % Record the resolved band on opts ONLY when a band was resolved, so
     % the historical (band-absent) opts / metadata field sets are unchanged.
@@ -2432,13 +2572,30 @@ function args = structToNameValueCell(s)
     end
 end
 
-function nestedParams = applyGeometryPresetToNested(nestedParams, geom)
+function [nestedParams, powerSource] = applyGeometryPresetToNested(nestedParams, geom, info)
 %APPLYGEOMETRYPRESETTONESTED Push resolved geometry into nestedParams.aas/bs.
 %
 %   Only writes fields that the geometry preset has resolved. The nested
 %   params struct is the single source of truth; downstream conversion
 %   (r23ToImtAasParams) reads it.
+%
+%   Sector EIRP / conducted power precedence:
+%     1. A sectorEirpDbm / conductedPowerDbm GEOMETRY OVERRIDE wins.
+%     2. When the preset is the band's default preset, the nested params
+%        are authoritative for power (they already carry the band default,
+%        a power tier, or a caller edit such as a r23ScenarioPreset
+%        maxEirpPerSector_dBm override). For every default construction
+%        the nested and preset values are identical, so default runs are
+%        unchanged.
+%     3. Otherwise (a non-default preset, e.g. ctia_7ghz_1x6), the preset's
+%        own power applies, as before.
+%   POWERSOURCE reports which rule set the sector EIRP.
 
+    powerSource = 'bandDefault';
+    if nargin < 3 || ~isstruct(info)
+        info = struct('geomOverrideNames', {{}}, ...
+            'bandDefaultPreset', 'r23_1x3_default');
+    end
     if ~isstruct(nestedParams) || ~isfield(nestedParams, 'aas') || ...
             ~isstruct(nestedParams.aas)
         return;
@@ -2465,15 +2622,71 @@ function nestedParams = applyGeometryPresetToNested(nestedParams, geom)
     % out.metadata.aasGeometry.calculatedAntennaGainDbi.
     if isfield(nestedParams, 'bs') && isstruct(nestedParams.bs)
         b = nestedParams.bs;
-        if isfield(geom, 'sectorEirpDbm') && ~isempty(geom.sectorEirpDbm) && ...
-                isfinite(geom.sectorEirpDbm)
-            b.maxEirpPerSector_dBm = double(geom.sectorEirpDbm);
-        end
-        if isfield(geom, 'conductedPowerDbm') && ~isempty(geom.conductedPowerDbm) && ...
-                isfinite(geom.conductedPowerDbm)
-            b.conductedPower_dBm = double(geom.conductedPowerDbm);
+        ovr = info.geomOverrideNames;
+        isDefaultPreset = strcmp(geom.presetName, info.bandDefaultPreset);
+        hasGeomEirp = isfield(geom, 'sectorEirpDbm') && ~isempty(geom.sectorEirpDbm) && ...
+            isfinite(geom.sectorEirpDbm);
+        hasGeomCond = isfield(geom, 'conductedPowerDbm') && ~isempty(geom.conductedPowerDbm) && ...
+            isfinite(geom.conductedPowerDbm);
+        eirpOverridden = any(strcmp(ovr, 'sectorEirpDbm'));
+        condOverridden = any(strcmp(ovr, 'conductedPowerDbm'));
+
+        if eirpOverridden || condOverridden
+            if eirpOverridden
+                powerSource = 'geometryOverride';
+            end
+            if hasGeomEirp, b.maxEirpPerSector_dBm = double(geom.sectorEirpDbm); end
+            if hasGeomCond, b.conductedPower_dBm   = double(geom.conductedPowerDbm); end
+        elseif isDefaultPreset
+            % Nested params carry the power. Detect a caller edit against
+            % the band default for the same environment / tier so the
+            % provenance is honest; keep conducted + gain == EIRP when only
+            % the EIRP was edited.
+            if hasGeomEirp && isfield(b, 'maxEirpPerSector_dBm') && ...
+                    abs(double(b.maxEirpPerSector_dBm) - double(geom.sectorEirpDbm)) > 1e-9
+                ref = nestedBandDefault(nestedParams);
+                if isempty(ref) || abs(double(b.maxEirpPerSector_dBm) - ...
+                        double(ref.bs.maxEirpPerSector_dBm)) > 1e-9
+                    powerSource = 'nestedOverride';
+                end
+                condUnchanged = isfield(b, 'conductedPower_dBm') && ...
+                    (isempty(ref) || abs(double(b.conductedPower_dBm) - ...
+                    double(ref.bs.conductedPower_dBm)) <= 1e-9);
+                if condUnchanged && isfield(b, 'peakGain_dBi') && ...
+                        ~isempty(ref) && strcmp(powerSource, 'nestedOverride')
+                    b.conductedPower_dBm = double(b.maxEirpPerSector_dBm) - ...
+                        double(b.peakGain_dBi);
+                end
+            end
+        else
+            powerSource = 'preset';
+            if hasGeomEirp, b.maxEirpPerSector_dBm = double(geom.sectorEirpDbm); end
+            if hasGeomCond, b.conductedPower_dBm   = double(geom.conductedPowerDbm); end
         end
         nestedParams.bs = b;
+    end
+end
+
+function ref = nestedBandDefault(nestedParams)
+%NESTEDBANDDEFAULT Default nested params for the same band / environment /
+%   power tier as NESTEDPARAMS, or [] when they can't be rebuilt.
+    ref = [];
+    try
+        band = '7ghz';
+        tierArgs = {};
+        md = struct();
+        if isfield(nestedParams, 'metadata') && isstruct(nestedParams.metadata)
+            md = nestedParams.metadata;
+        end
+        if isfield(md, 'band') && ~isempty(md.band)
+            band = imtBandName(md.band);
+        end
+        if strcmp(band, '2p7ghz') && isfield(md, 'powerTier') && ~isempty(md.powerTier)
+            tierArgs = {'powerTier', md.powerTier};
+        end
+        ref = imtBandDefaultParams(band, nestedParams.deployment.environment, tierArgs{:});
+    catch
+        ref = [];
     end
 end
 

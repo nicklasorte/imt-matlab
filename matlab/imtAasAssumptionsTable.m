@@ -119,6 +119,27 @@ function T = imtAasAssumptionsTable(result, opts)
         'dBm/100MHz', 'conducted BS power');
 
     % =================================================================
+    % 2b) Band & power basis (band-option runs only; absent otherwise so
+    %     band-absent tables are unchanged)
+    % =================================================================
+    if isfield(md, 'band') && ~isempty(md.band)
+        g = 'Band & power basis';
+        R = addRow(R, g, 'band',             getf(md, 'band', ''), '', ...
+            getf(md, 'bandLabel', ''));
+        R = addRow(R, g, 'powerBasis',       getf(md, 'powerBasis', ''), '', '');
+        R = addRow(R, g, 'powerTier',        getf(md, 'powerTier', ''), '', ...
+            'rural | nonrural (2.7 GHz)');
+        R = addRow(R, g, 'powerSource',      getf(md, 'powerSource', ''), '', ...
+            'bandDefault | preset | nestedOverride | geometryOverride | flatOverride');
+        R = addRow(R, g, 'peakEirpDensity',  getf(md, 'peakEirpDensity_dBmPerMHz', []), ...
+            'dBm/MHz', 'sector EIRP / channel bandwidth');
+        R = addRow(R, g, 'eirpDensityLimit', getf(md, 'eirpDensityLimit_dBmPerMHz', []), ...
+            'dBm/MHz', 'assumed band limit');
+        R = addRow(R, g, 'antennaSource',    getf(md, 'antennaSource', ''), '', '');
+        R = addRow(R, g, 'deploymentSource', getf(md, 'deploymentSource', ''), '', '');
+    end
+
+    % =================================================================
     % 3) Deployment
     % =================================================================
     g = 'Deployment';

@@ -66,6 +66,11 @@ function params = r23ScenarioPreset(presetName, varargin)
 %       'bsHeight_m'             -> params.deployment.bsHeight_m
 %       'randomSeed'             -> params.sim.randomSeed
 %       'numSnapshots'           -> params.sim.numSnapshots
+%       'powerTier'              -> 2.7 GHz presets only: 'rural'
+%                                   (default, 65 dBm/MHz = 85 dBm) or
+%                                   'nonrural' (62.15 dBm/MHz = 82.15 dBm);
+%                                   see imtBandPowerTier. A maxEirpPerSector_dBm
+%                                   override still wins over the tier.
 %
 %   Source-grounding:
 %       Both presets share the R23 7.125-8.4 GHz Extended AAS macro
@@ -195,9 +200,20 @@ function params = r23ScenarioPreset(presetName, varargin)
                  '"2p7ghz-suburban".'], presetName);
     end
 
+    % ---- caller overrides (parsed first: powerTier shapes the base) ---
+    overrides = parseOverrides(varargin);
+
     % ---- build base nested params from r23DefaultParams ---------------
     if strcmp(band, '7ghz')
+        if isfield(overrides, 'powerTier')
+            error('r23ScenarioPreset:powerTierRequiresBand', ...
+                '''powerTier'' applies only to the 2.7 GHz presets.');
+        end
         params = r23DefaultParams(environment);
+    elseif isfield(overrides, 'powerTier')
+        params = imtBandDefaultParams(band, environment, ...
+            'powerTier', overrides.powerTier);
+        maxEirpDbm = params.bs.maxEirpPerSector_dBm;
     else
         params = imtBandDefaultParams(band, environment);
     end
@@ -214,8 +230,10 @@ function params = r23ScenarioPreset(presetName, varargin)
     params.sim.randomSeed                = randomSeed;
 
     % ---- apply caller overrides ---------------------------------------
-    overrides = parseOverrides(varargin);
     overrideRecord = struct();
+    if isfield(overrides, 'powerTier')
+        overrideRecord.powerTier = params.metadata.powerTier;
+    end
     if isfield(overrides, 'numUesPerSector')
         params.ue.numUesPerSector = overrides.numUesPerSector;
         overrideRecord.numUesPerSector = overrides.numUesPerSector;
@@ -291,7 +309,8 @@ function overrides = parseOverrides(args)
         'cellRadius_m', ...
         'bsHeight_m', ...
         'randomSeed', ...
-        'numSnapshots'};
+        'numSnapshots', ...
+        'powerTier'};
 
     for k = 1:2:numel(args)
         name = args{k};
@@ -335,6 +354,8 @@ function validateOverrideValue(name, value)
                 error('r23ScenarioPreset:badOverrideValue', ...
                     '%s must be a finite positive scalar.', name);
             end
+        case 'powerTier'
+            imtBandPowerTier(value);   % errors on an unknown tier
         case 'randomSeed'
             if ~(isnumeric(value) && isscalar(value) && isfinite(value))
                 error('r23ScenarioPreset:badOverrideValue', ...

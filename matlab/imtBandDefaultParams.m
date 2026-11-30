@@ -1,8 +1,9 @@
-function params = imtBandDefaultParams(band, environment)
+function params = imtBandDefaultParams(band, environment, varargin)
 %IMTBANDDEFAULTPARAMS Nested IMT AAS parameters for a named frequency band.
 %
 %   PARAMS = imtBandDefaultParams(BAND)
 %   PARAMS = imtBandDefaultParams(BAND, ENVIRONMENT)
+%   PARAMS = imtBandDefaultParams(BAND, ENVIRONMENT, 'powerTier', TIER)
 %
 %   Returns the nested parameter struct consumed by runR23AasEirpCdfGrid
 %   (same layout as r23DefaultParams) for the requested band.
@@ -17,16 +18,29 @@ function params = imtBandDefaultParams(band, environment)
 %   ENVIRONMENT: as for r23DefaultParams. The 2.7 GHz band supports only
 %   'urban' / 'macroUrban' and 'suburban' / 'macroSuburban'.
 %
+%   'powerTier' (2.7 GHz only): 'rural' (default) or 'nonrural'. Passing
+%   it with BAND '7ghz' raises imtBandDefaultParams:powerTierRequiresBand.
+%
 %   2.7 GHz parameter sources:
 %     * Antenna: ITU-R WP 5D, Doc. 5D/716 Annex 4.4, "Beamforming antenna
 %       characteristics for IMT in 1 710-4 990 MHz": 4x8 sub-arrays,
 %       3 elements per sub-array, 0.5/2.1 lambda sub-array spacing,
 %       0.7 lambda element spacing, 3 deg sub-array tilt, 6 deg mechanical
 %       tilt, 6.4 dBi element gain (2 dB ohmic loss absorbed).
-%     * Power: 47 CFR Part 27 base-station limit, 65 dBm/MHz EIRP (used
-%       for both urban and suburban), over 100 MHz -> 85 dBm sector peak
-%       EIRP / 100 MHz. Conducted power = 85 - 26.22 dBi = 58.78 dBm.
-%       This departs from the ITU table value of 72.28 dBm by design.
+%     * Power: a study assumption by analogy to the 47 CFR 27.50
+%       base-station EIRP limits. Part 27 does NOT cover 2700-2800 MHz.
+%       'powerTier' selects the tier (see imtBandPowerTier):
+%         'rural' (default): 3280 W/MHz tier for counties with <= 100
+%           persons per sq mi, rounded to 65 dBm/MHz -> 85 dBm / 100 MHz,
+%           conducted 85 - 26.22 dBi = 58.78 dBm. This is an UPPER BOUND
+%           for the urban and suburban presets, which aren't rural.
+%         'nonrural': 1640 W/MHz tier, 62.15 dBm/MHz -> 82.15 dBm /
+%           100 MHz, conducted 55.93 dBm.
+%       The ITU table gives 72.28 dBm over its 10 MHz typical channel for
+%       1-3 GHz macro (Note 6), i.e. 62.28 dBm/MHz.
+%       Mixed assumption: the ITU 4x8 panel at 85 dBm needs ~755 W
+%       conducted at boresight, and more at wide steering angles because
+%       every beam is held at the sector EIRP at its own peak.
 %     * Deployment: BS height and cell radius ONLY, from the 5D/716
 %       Annex 4.4 deployment table for bands between 2 and 3 GHz
 %       (urban 20 m / 0.4 km, suburban 25 m / 0.8 km). Every other
@@ -59,11 +73,35 @@ function params = imtBandDefaultParams(band, environment)
 
     bandKey = imtBandName(band);
 
+    powerTier = '';
+    if ~isempty(varargin)
+        if mod(numel(varargin), 2) ~= 0
+            error('imtBandDefaultParams:badArgs', ...
+                'Options must be Name, Value pairs.');
+        end
+        for k = 1:2:numel(varargin)
+            nm = varargin{k};
+            if isstring(nm) && isscalar(nm), nm = char(nm); end
+            if ischar(nm) && strcmpi(nm, 'powerTier')
+                powerTier = varargin{k+1};
+            else
+                error('imtBandDefaultParams:unknownOption', ...
+                    'Unknown option. Supported: ''powerTier''.');
+            end
+        end
+    end
+
     params = r23DefaultParams(environment);
 
     if strcmp(bandKey, '7ghz')
+        if ~isempty(powerTier)
+            error('imtBandDefaultParams:powerTierRequiresBand', ...
+                '''powerTier'' applies only to band ''2p7ghz''.');
+        end
         return;
     end
+
+    [powerTier, eirpDensityLimit_dBmPerMHz, powerBasis] = imtBandPowerTier(powerTier);
 
     % ---- 2.7 GHz ------------------------------------------------------
     switch lower(params.deployment.environment)
@@ -79,7 +117,6 @@ function params = imtBandDefaultParams(band, environment)
                  'Supported: ''urban'', ''suburban''.'], environment);
     end
 
-    eirpDensityLimit_dBmPerMHz = 65;
     channelBandwidth_MHz       = 100;
     numRows    = 4;
     numColumns = 8;
@@ -123,16 +160,25 @@ function params = imtBandDefaultParams(band, environment)
     % metadata / provenance
     params.metadata.band             = '2p7ghz';
     params.metadata.bandLabel        = '2.7 GHz (2700-2800 MHz, TDD)';
-    params.metadata.sourceDefault    = ['2.7 GHz macro: ITU-R 5D/716 Annex 4.4 ' ...
-        '1 710-4 990 MHz AAS antenna table; 47 CFR Part 27 power ' ...
-        '(65 dBm/MHz); ITU 2-3 GHz BS height and cell radius'];
+    params.metadata.sourceDefault    = sprintf(['2.7 GHz macro: ITU-R 5D/716 ' ...
+        'Annex 4.4 1 710-4 990 MHz AAS antenna table; power %.4g dBm/MHz ' ...
+        '(%s tier, by analogy to 47 CFR 27.50); ITU 2-3 GHz BS height ' ...
+        'and cell radius'], eirpDensityLimit_dBmPerMHz, powerTier);
     params.metadata.antennaSource    = ['ITU-R WP 5D Doc. 5D/716 Annex 4.4, ' ...
         'Beamforming antenna characteristics for IMT in 1 710-4 990 MHz'];
-    params.metadata.powerBasis       = '47 CFR Part 27, 65 dBm/MHz EIRP';
+    params.metadata.powerBasis       = powerBasis;
+    params.metadata.powerTier        = powerTier;
+    params.metadata.powerAssumptionNote = sprintf(['Mixed assumption: ' ...
+        'ITU 1 710-4 990 MHz 4x8 panel (sized for 72.28 dBm over 10 MHz) ' ...
+        'driven to %.4g dBm / 100 MHz. Conducted power %.4g dBm (%.0f W) ' ...
+        'at boresight; holding the sector EIRP at wide steering angles ' ...
+        'implies more. ITU table density is 62.28 dBm/MHz.'], ...
+        sectorEirp_dBm, conducted_dBm, 10^((conducted_dBm - 30) / 10));
     params.metadata.deploymentSource = ['ITU 5D/716 Annex 4.4, 2-3 GHz macro ' ...
         '(height, radius); other deployment fields inherited'];
     params.metadata.notes = ['antenna-face EIRP only; ' ...
         'no path loss / no clutter / no receiver / no aggregation; ' ...
-        'one-site / one-sector; sector EIRP set by Part 27, not the ' ...
-        'ITU table value of 72.28 dBm'];
+        'one-site / one-sector; sector EIRP set by an assumed power ' ...
+        'tier by analogy to 47 CFR 27.50, not the ITU table value of ' ...
+        '72.28 dBm / 10 MHz'];
 end

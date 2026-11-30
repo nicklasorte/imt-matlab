@@ -304,7 +304,13 @@ function write_markdown(reportPath, timestamp, matlabVersion, testResults, ...
             testResults.pass, testResults.fail, ...
             testResults.error, testResults.skip);
         if testResults.allPassed
-            fprintf(fid, '- Overall result: **READY** (all tests pass; skipped tests count as pass)\n');
+            if testResults.skip > 0
+                fprintf(fid, ['- Overall result: **READY** (no failures or errors; ' ...
+                    '%d test(s) SKIPPED; a skip is not evidence that the ' ...
+                    'skipped check passes)\n'], testResults.skip);
+            else
+                fprintf(fid, '- Overall result: **READY** (all tests pass)\n');
+            end
         else
             fprintf(fid, '- Overall result: **NOT READY** (one or more tests failed or errored)\n');
         end
@@ -385,7 +391,9 @@ function write_markdown(reportPath, timestamp, matlabVersion, testResults, ...
     fprintf(fid, '- The R23 extended path is not bit-equivalent to pycraf; only the simple\n');
     fprintf(fid, '  M.2101 path is gated by `test_against_pycraf_strict` at 1e-6 dB.\n');
     fprintf(fid, '- Pycraf comparison tests skip cleanly when Python or pycraf is not\n');
-    fprintf(fid, '  available; skipped tests count as pass for the overall summary.\n');
+    fprintf(fid, '  available. A skip does not fail the suite, but the skipped check\n');
+    fprintf(fid, '  did NOT run: the pycraf strict gate is not evidence for this report\n');
+    fprintf(fid, '  when it is listed as SKIP.\n');
     fprintf(fid, '- The full per-snapshot EIRP cube returned by `run_monte_carlo_snapshots`\n');
     fprintf(fid, '  is intentional for the BS-driven MVP. For large grids prefer the\n');
     fprintf(fid, '  streaming `runR23AasEirpCdfGrid` runner.\n');

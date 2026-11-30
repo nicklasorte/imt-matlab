@@ -70,13 +70,13 @@ function figs = plotR23AasPointingWeightedMap(out, quantity)
     end
 
     figs = renderWeightedMap(az, el, M, ...
-        titleFor(lower(quantity), envTag, numMc, numBeams), cbLabel);
+        titleFor(imtAasModelLabel(out), lower(quantity), envTag, numMc, numBeams), cbLabel);
 end
 
 % =====================================================================
 
-function txt = titleFor(quantity, envTag, numMc, numBeams)
-    head = 'R23 Extended AAS max-EIRP main beam weighted by pointing probability';
+function txt = titleFor(modelLabel, quantity, envTag, numMc, numBeams)
+    head = [modelLabel ' max-EIRP main beam weighted by pointing probability'];
     body = sprintf( ...
         ['%s, worst-case-but-likely (env=%s, numMc=%d, ' ...
          'numUesPerSector=%d)'], quantity, envTag, numMc, numBeams);
