@@ -239,7 +239,7 @@ The suburban, narrowband, ITU-density, and non-rural sensitivities (runs 35 thro
 
 These points concern how the heatmap feeds a receiver analysis. They are method observations, not results.
 
-- **Above-horizon cells.** With 6° mechanical downtilt and beams steered at or below the horizon, a receiver near the horizon sits in the upper sidelobes. The vertical grating lobe is about 28° from the steered beam, and the main beam is twice as wide as at 7 GHz.[^ctia-7ghz] Percentile maps for elevations from 0° to about +30° warrant separate reporting.
+- **Above-horizon cells.** With 6° mechanical downtilt and beams steered at or below the horizon, a receiver near the horizon sits in the upper sidelobes. The vertical grating lobe is about 28° from the steered beam in the array factor and 30.5° above the beam peak in the full pattern (Figure 2), and the main beam is twice as wide as at 7 GHz.[^ctia-7ghz] Percentile maps for elevations from 0° to about +30° warrant separate reporting.
 - **Narrowband density.** When a receiver bandwidth is narrow compared with 100 MHz, the band-integrated EIRP understates the density in that receiver's band. The per-subband output bounds it at the tier density, 65 dBm/MHz by default.
 - **Handoff format.** The per-angle percentile table exporter writes one row per azimuth and elevation with percentile columns. The column layout that the aggregate Monte Carlo expects for its base-station EIRP input needs confirmation before export.
 
@@ -324,7 +324,7 @@ Every row matches Table 9 of Annex 4.4 to Document 5D/716, urban and suburban ma
 
 ### Baseline
 
-- Repository: `nicklasorte/imt-matlab`, branch `main`. Model code cited at commit `2a52aad90e2939a3211b7e191658d879ab9d5827` (the red team fixes). Figures: `examples/makeBand2p7WorkingPaperFigures.m`, output in `docs/figures/2p7ghz/` with `figure_numbers.json` (records the commit it ran at).
+- Repository: `nicklasorte/imt-matlab`, branch `main`. Model code cited at commit `2a52aad90e2939a3211b7e191658d879ab9d5827` (the red team fixes). Figures: `examples/makeBand2p7WorkingPaperFigures.m`, output in `docs/figures/2p7ghz/` with `figure_numbers.json`. The JSON records commit `9961ca9`, a local commit that isn't on GitHub; the figure script and figures were pushed in commit `ae200ad`. The figures depend on code newer than `2a52aad`: Figure 4's CDFs use the `eirp_cdf_at_angle` fix in `ae200ad`. Regenerating the figures at `ae200ad` or later would tie them to a published commit.
 - ITU source: Annex 4.4 to Document 5D/716-E (WP 5D Chairman's Report; source Document 5D/TEMP/422(Rev.2)), Tables 5-1, 5-2, and 9.
 - Entry point: `init_run_imt_matlab_rev4.m`. Active configuration: rev 33 (7 GHz, 90.8 dBm). The 2.7 GHz configurations (rev 34-40) are commented out; the figure script runs the rev 34 configuration directly.
 - External boundary: `persistent_var_exist_with_corruption` (cache check) and `plasma` (colormap), both from `Basic_Functions`, which isn't part of this trace.
@@ -401,11 +401,11 @@ graph TD
 [^eirp-grid]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/imtAasEirpGrid.m#L59-L69>
 [^per-beam]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/imtAasSectorEirpGridFromBeams.m#L254-L256>
 [^linear-sum]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/imtAasSectorEirpGridFromBeams.m#L278-L280>
-[^runs]: <https://github.com/nicklasorte/imt-matlab/blob/main/init_run_imt_matlab_rev4.m>
+[^runs]: <https://github.com/nicklasorte/imt-matlab/blob/ae200ad63a20496460d99d91f1f38ee4033a2c9b/init_run_imt_matlab_rev4.m#L450-L547>
 [^r23-coverage]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/r23DefaultParams.m#L164-L165>
 [^tdd]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/r23DefaultParams.m#L142-L143>
 [^subband]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/runR23AasEirpCdfGrid.m#L376-L400>
 [^test-band]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/test_runR23AasEirpCdfGrid_band2p7.m#L105-L116>
 [^golden]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/artifacts/golden/band2p7_urban_small_grid_v1/selfcheck.json#L1-L14>
-[^readiness]: <https://github.com/nicklasorte/imt-matlab/blob/main/reports/r23_mvp_readiness_report.md#L7-L12>
+[^readiness]: <https://github.com/nicklasorte/imt-matlab/blob/ae200ad63a20496460d99d91f1f38ee4033a2c9b/reports/r23_mvp_readiness_report.md#L7-L12>
 [^itu716]: ITU-R WP 5D, Annex 4.4 to Document 5D/716-E (June 29, 2021), *Characteristics of terrestrial component of IMT for sharing and compatibility studies in preparation for WRC-23*: Table 5-1 (deployment, 1-3 GHz), Table 5-2 (UE), and Table 9 (beamforming antenna characteristics, 1 710-4 990 MHz).
