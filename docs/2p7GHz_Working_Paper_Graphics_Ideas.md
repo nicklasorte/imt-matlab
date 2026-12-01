@@ -6,13 +6,13 @@ Companion to the 2.7 GHz IMT AAS EIRP heatmap working paper. November 30, 2026.
 
 ## Purpose
 
-The working paper's Figures 1 through 5 show what the model produces: beam cuts, one snapshot, a percentile heatmap, and gain distributions. A reader who hasn't built an AAS model still has to take the middle of the simulation on faith: where the UEs land, why some beams hit the −10° limit, how three beams become one snapshot, and how 2,000 snapshots become a heatmap pixel. This paper proposes 10 graphics that fill that gap, in the order a reader meets the steps. Each idea includes a built example, so the team can judge the real graphic rather than a description of it.
+The working paper's Figures 1 through 5 show what the model produces: beam cuts, one snapshot, a percentile heatmap, and gain distributions. A reader who hasn't built an AAS model still has to take the middle of the simulation on faith: where the UEs land, why some beams hit the −10° limit, how three beams become one snapshot, and how 2,000 snapshots become a heatmap pixel. This paper proposes 20 graphics. Ideas 1 through 10 fill that gap, in the order a reader meets the steps. Ideas 11 through 20 help a reader interpret the results: percentiles, cuts, exceedance, averages, and sensitivity to deployment and UE count. Each idea includes a built example, so the team can judge the real graphic rather than a description of it.
 
 Each idea names its draft headline (the takeaway the graphic must show), its chart type, the repo code or output that supplies the data, the build effort, and where it goes in the working paper. Every EIRP is in dBm/MHz, and power uses the two tiers assumed by analogy to 47 CFR Part 27: 65 dBm/MHz (rural tier, the baseline) and 62.15 dBm/MHz (non-rural tier). Numbers marked "(derived)" come from the working paper's Tables 2 and 9.
 
 ## How the examples were built
 
-The examples are in `docs/figures/2p7ghz_graphics/`. `make_graphics.py` draws all 10 and writes the PNG files to `png/` and a `graphics_numbers.json` file. It reads `graphics_data.py`, which `examples/exportBand2p7GraphicsData.m` writes from MATLAB runs at the rev 34 settings (rural tier, urban macro, three UEs, 2,000 snapshots, seed 34). Run the export first when the model changes, then the Python script:
+The examples are in `docs/figures/2p7ghz_graphics/`. `make_graphics.py` draws all 20 and writes the PNG files to `png/` and a `graphics_numbers.json` file. It reads `graphics_data.py`, which `examples/exportBand2p7GraphicsData.m` writes from MATLAB runs at the rev 34 settings (rural tier, urban macro, three UEs, 2,000 snapshots, seed 34). Run the export first when the model changes, then the Python script:
 
 ```matlab
 addpath('matlab'); exportBand2p7GraphicsData
@@ -22,9 +22,9 @@ addpath('matlab'); exportBand2p7GraphicsData
 python docs/figures/2p7ghz_graphics/make_graphics.py
 ```
 
-The data come from a reduced 3° × 2° grid, so the maps look coarser than the working paper's 2° × 1° maps. Ideas 4, 5, 6, 8, 9, and 10 use MATLAB output. Idea 2 draws a new set of 6,000 area-uniform UE positions in Python, because the runner doesn't store UE positions. Ideas 1, 3, and 7 are geometry and arithmetic, with asserts against the derived values. The examples are Python figures for review. The final figures for the working paper should be rebuilt in base MATLAB (see the last design rule).
+The data come from a reduced 3° × 2° grid, so the maps look coarser than the working paper's 2° × 1° maps. Ideas 4, 5, 6, 8, 9, 10, and 11 through 20 use MATLAB output. Idea 2 draws a new set of 6,000 area-uniform UE positions in Python, because the runner doesn't store UE positions. Ideas 1, 3, and 7 are geometry and arithmetic, with asserts against the derived values. The examples are Python figures for review. The final figures for the working paper should be rebuilt in base MATLAB (see the last design rule).
 
-## Design rules for all 10
+## Design rules for all 20
 
 - Lead with a headline that states the takeaway, not a topic label.
 - Show one highlighted mark in the accent color and everything else in gray. Label marks directly instead of using a legend.
@@ -33,7 +33,7 @@ The data come from a reduced 3° × 2° grid, so the maps look coarser than the 
 - Generate every number on a figure from the run outputs (`summary.json` or `figure_numbers.json`), not by hand.
 - Build in base MATLAB in the style of `examples/makeBand2p7WorkingPaperFigures.m`, so the figures regenerate with the paper.
 
-## The 10 ideas
+## Ideas 1-10: how the simulation works
 
 ### 1. Simulation pipeline diagram
 
@@ -135,6 +135,108 @@ The data come from a reduced 3° × 2° grid, so the maps look coarser than the 
 
 ![Example graphic for idea 10: narrowband versus band-integrated EIRP.](figures/2p7ghz_graphics/png/idea10_narrowband.png){width=6.3in}
 
+## Ideas 11-20: how to read the results
+
+### 11. Percentile ladder
+
+- **Headline:** "Moving from the 50th to the 99th percentile raises the map's peak by 10 dB, to 63 dBm/MHz, still under the 65 dBm/MHz cap."
+- **Chart:** Four small heatmaps on one color scale: the 5th, 50th, 95th, and 99th percentile EIRP maps in dBm/MHz, panel frame, each labeled with its peak. The 99th-percentile title is the accent.
+- **Data and code:** `percentileMaps` from the runner with `percentiles = [5 50 95 99]`. The example maps are subsampled to 6° × 4°.
+- **Effort:** Low.
+- **Placement:** Step 6, beside Figure 3. It shows readers that the paper's percentile choice moves the answer by about 10 dB.
+
+![Example graphic for idea 11: percentile ladder.](figures/2p7ghz_graphics/png/idea11_percentile_ladder.png){width=6.3in}
+
+### 12. Elevation cut with a percentile band
+
+- **Headline:** "At boresight the middle 90% of snapshots spans 17 dB; the strongest sidelobes sit 12 dB to 16 dB below the median peak."
+- **Chart:** Two panels, EIRP in dBm/MHz against panel-frame elevation from −30° to 30°: azimuth 0° (accent) and azimuth 45° (gray). Each shows the median line and a shaded 5th-95th percentile band, with the 65 dBm/MHz sector peak dotted.
+- **Data and code:** Columns of the 5th, 50th, and 95th percentile maps at azimuth 0° and 45°.
+- **Effort:** Low.
+- **Placement:** Step 6, after Figure 3, or in place of a table of percentiles at selected angles.
+
+![Example graphic for idea 12: elevation cut with a percentile band.](figures/2p7ghz_graphics/png/idea12_elevation_cut.png){width=6.3in}
+
+### 13. Azimuth cut at the horizon of the panel
+
+- **Headline:** "The 95th percentile stays near 61 dBm/MHz across ±50° of azimuth and falls 13 dB by ±90°, outside the sector."
+- **Chart:** One line chart, EIRP in dBm/MHz against azimuth from −90° to 90° at panel elevation 0°: the 95th percentile (accent) and the 50th (gray), with the ±60° steering range shaded.
+- **Data and code:** Rows of the 50th and 95th percentile maps at elevation 0°.
+- **Effort:** Low.
+- **Placement:** Step 6, or "Considerations for downstream radar analyses," because it shows how fast EIRP falls behind the sector edge.
+
+![Example graphic for idea 13: azimuth cut at the horizon of the panel.](figures/2p7ghz_graphics/png/idea13_azimuth_cut.png){width=6.3in}
+
+### 14. Exceedance-probability map
+
+- **Headline:** "EIRP tops 55 dBm/MHz in at most 43% of snapshots in any direction, and in more than 10% of snapshots in only 10% of directions."
+- **Chart:** Heatmap of the share of snapshots in which EIRP exceeds a threshold, panel frame, white at 0%, with a 10% contour and the highest cell circled. 55 dBm/MHz is an example threshold; the receiver analysis supplies the real one.
+- **Data and code:** `eirp_exceedance_maps(stats, 55 + 20)` (the histogram is in dBm per 100 MHz).
+- **Effort:** Low.
+- **Placement:** "Considerations for downstream radar analyses." It translates the EIRP distribution into the probability language an interference analysis uses.
+
+![Example graphic for idea 14: exceedance-probability map.](figures/2p7ghz_graphics/png/idea14_exceedance_map.png){width=6.3in}
+
+### 15. Mean versus median
+
+- **Headline:** "The average power sits about 6 dB above the median in a typical direction, so which statistic the paper reports matters."
+- **Chart:** Heatmap of the linear-power mean minus the median, in dB, beside a horizontal histogram of that difference over all 496 directions, with the median gap marked.
+- **Data and code:** Mean from `stats.sum_lin_mW / stats.numMc` (never an average of dBm values), median from the 50th-percentile map.
+- **Effort:** Low.
+- **Placement:** Step 6, as a note on statistics: aggregate-interference studies need the mean, and percentile maps aren't averages.
+
+![Example graphic for idea 15: mean versus median.](figures/2p7ghz_graphics/png/idea15_mean_vs_median.png){width=6.3in}
+
+### 16. Urban versus suburban steering
+
+- **Headline:** "Suburban cells (25 m, 800 m) put 3.1% of beams in the −10° bin, against 7.7% for urban cells (20 m, 400 m)."
+- **Chart:** Two steering-elevation histograms on one scale, 1° bins from −10° to 0°, with the −10° bin in the accent color.
+- **Data and code:** Two runs with `environment = 'urban'` and `'suburban'`, pointing histogram on.
+- **Effort:** Low.
+- **Placement:** Step 2 or the deployment-parameters section, to show the effect of the Table 5-1 height and radius.
+
+![Example graphic for idea 16: urban versus suburban steering.](figures/2p7ghz_graphics/png/idea16_urban_vs_suburban.png){width=6.3in}
+
+### 17. Snapshot gallery
+
+- **Headline:** "No single snapshot looks like the heatmap: each shows three beams, and the median blends 2,000 of them."
+- **Chart:** Four small heatmaps on one color scale: three random snapshots of band-integrated EIRP and the 50th-percentile map (accent title).
+- **Data and code:** `imtAasGenerateBeamSet` and `imtAasSectorEirpGridFromBeams` in a loop with seed 34, outside the runner.
+- **Effort:** Low.
+- **Placement:** Step 5, before Figure 3, as the bridge from one snapshot to the percentile map.
+
+![Example graphic for idea 17: snapshot gallery.](figures/2p7ghz_graphics/png/idea17_snapshot_gallery.png){width=6.3in}
+
+### 18. Per-snapshot peak versus the cap
+
+- **Headline:** "The aggregate peak never passes 65 dBm/MHz: 36% of snapshots peak near one beam's 60.23 dBm/MHz, and 15% reach 63 or more."
+- **Chart:** Histogram of the highest grid EIRP in each snapshot, 0.5 dB bins, with the one-beam level (60.23 dBm/MHz, derived) in the accent color and the 65 dBm/MHz sector peak dotted.
+- **Data and code:** The same loop as idea 17, 2,000 snapshots. The 3° × 2° grid can miss the true peak by a fraction of a dB, so the final figure should use a finer grid.
+- **Effort:** Low.
+- **Placement:** Step 5 or the power self-check discussion. It shows the cap holding and how often beams overlap.
+
+![Example graphic for idea 18: per-snapshot peak versus the cap.](figures/2p7ghz_graphics/png/idea18_snapshot_peak.png){width=6.3in}
+
+### 19. Above-horizon profile
+
+- **Headline:** "Ten degrees above the horizon, the worst-azimuth 95th percentile is 21 dB below its peak at −4°."
+- **Chart:** Line chart against global elevation from −30° to 30°: the highest value over azimuth of the 95th percentile (accent) and the 50th (gray), with the region above the horizon shaded.
+- **Data and code:** Maximum over azimuth of the global-frame percentile maps from the idea 6 run.
+- **Effort:** Low once the global-frame run exists.
+- **Placement:** "Considerations for downstream radar analyses." Airborne and elevated receivers see the upper half of this chart.
+
+![Example graphic for idea 19: above-horizon profile.](figures/2p7ghz_graphics/png/idea19_above_horizon.png){width=6.3in}
+
+### 20. UE-count sensitivity
+
+- **Headline:** "More UEs per sector spread the power: going from 1 to 6 UEs raises the boresight median 5.4 dB and lowers the 95th percentile 3.8 dB."
+- **Chart:** Two panels, EIRP in dBm/MHz against azimuth at panel elevation 0°: the 50th and 95th percentiles for 1, 3 (accent, the ITU baseline), and 6 UEs per sector.
+- **Data and code:** Three runs with `numUesPerSector` of 1, 3, and 6; nothing else changes.
+- **Effort:** Medium. Two added runs.
+- **Placement:** A sensitivity section or appendix, presented alongside the 3-UE baseline, never instead of it.
+
+![Example graphic for idea 20: uE-count sensitivity.](figures/2p7ghz_graphics/png/idea20_ue_count.png){width=6.3in}
+
 ## Suggested order of work
 
 | Priority | Idea | Why first |
@@ -149,13 +251,25 @@ The data come from a reduced 3° × 2° grid, so the maps look coarser than the 
 | 8 | 6. Panel versus global frame | Needs a global-frame run; key for radar analyses |
 | 9 | 5. Pattern build-up | Needs a small helper to separate the sub-array factor |
 | 10 | 8. Snapshots to stable heatmap | Several runs; supports the choice of 2,000 |
+| 11 | 14. Exceedance map | Speaks the downstream analysis's language |
+| 12 | 15. Mean versus median | Prevents averaging the wrong statistic |
+| 13 | 19. Above-horizon profile | Key for elevated and airborne receivers |
+| 14 | 11. Percentile ladder | Shows what the percentile choice costs |
+| 15 | 17. Snapshot gallery | Bridges idea 10's snapshot and the heatmap |
+| 16 | 18. Per-snapshot peak | Shows the 65 dBm/MHz cap holding |
+| 17 | 12. Elevation cut | Replaces tables of percentiles at selected angles |
+| 18 | 13. Azimuth cut | Shows the fall-off behind the sector edge |
+| 19 | 16. Urban versus suburban | Needs a suburban run |
+| 20 | 20. UE-count sensitivity | Sensitivity only; needs two added runs |
 
 : Table 1: Suggested order of work
 
-Ideas 1, 3, and 7 need no Monte Carlo run. Ideas 2, 4, and 9 can use the rev 34 run. Ideas 6, 8, and 10 need added runs. All 10 examples are built; see "How the examples were built."
+Ideas 1, 3, and 7 need no Monte Carlo run. Ideas 2, 4, and 9 can use the rev 34 run. Ideas 6, 8, 10, 16, and 20 need added runs. All 20 examples are built; see "How the examples were built."
 
 ## Open questions
 
 1. Should Figures 1 through 5 keep their current numbers, with the new graphics numbered after them, or should the paper renumber in reading order?
 2. Idea 6 adds a global-frame run. Should the downstream radar analysis get its percentile table in the global frame from the start?
-3. Idea 8 sets a convergence criterion. The example shows a 1.6 dB worst-cell change from 1,000 to 2,000 snapshots. What largest per-cell change, in dB, counts as converged for this study?
+3. Idea 14 needs a real threshold. Which EIRP level, in dBm/MHz, should the exceedance map use for the radar analysis?
+4. Idea 20 departs from the 3-UE ITU baseline. Should it go in the working paper or only in a sensitivity annex?
+5. Idea 8 sets a convergence criterion. The example shows a 1.6 dB worst-cell change from 1,000 to 2,000 snapshots. What largest per-cell change, in dB, counts as converged for this study?

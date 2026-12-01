@@ -1,4 +1,4 @@
-"""Build the 10 example graphics for the 2.7 GHz ideas paper.
+"""Build the 20 example graphics for the 2.7 GHz ideas paper.
 
 Data: reduced-grid MATLAB runs (rev 34 settings, 3 x 2 deg grid, 2,000 snapshots,
 seed 34) transcribed as hex; geometry and power-ledger numbers are computed here.
@@ -364,7 +364,231 @@ def fig10():
     cax3 = fig.add_axes([0.69, 0.62 / 5.6, 0.25, 0.1 / 5.6]); cb3 = fig.colorbar(m3, cax=cax3, orientation="horizontal"); cb3.ax.tick_params(labelsize=7.8); cb3.set_label("dB", fontsize=8, labelpad=1)
     save(fig, "idea10_narrowband")
 
-for f in (fig1, fig2, fig3, fig4, fig5, fig6, fig7, fig8, fig9, fig10):
+# ================================================================ ideas 11-20
+P05s, P95s, P99s = (dec(getattr(D, n), shape=(31, 16)) for n in ("SMP05", "SMP95", "SMP99"))
+P50s = SM[2000]
+SUBNOTE = " Maps shown at 6° × 4°."
+
+# ---------------------------------------------------------------- 11 percentile ladder
+def fig11():
+    maps = [("5th", P05s), ("50th", P50s), ("95th", P95s), ("99th", P99s)]
+    pk = {n: float(M.max()) for n, M in maps}
+    NUMS["idea11"] = pk
+    rise = pk["99th"] - pk["50th"]
+    fig = page(f"Moving from the 50th to the 99th percentile raises the map's peak by {rise:.0f} dB, to {pk['99th']:.0f} dBm/MHz, still under the 65 dBm/MHz cap.",
+               "Percentile maps of EIRP over 2,000 snapshots, panel frame, dBm/MHz, one color scale",
+               SRC + RUNNOTE + SUBNOTE, size=(7.5, 4.3))
+    axs = [fig.add_axes(RECT(fig, 0.07 + 0.215 * i, 0.19, top=1.55, bot=1.05)) for i in range(4)]
+    cax = fig.add_axes([0.93, 1.05 / 4.3, 0.012, (4.3 - 2.6) / 4.3])
+    for i, (ax, (n, M)) in enumerate(zip(axs, maps)):
+        m = heat(ax, M, AZc, ELc, 10, 65)
+        ax.set_title(f"{n} percentile", color=ACC if n == "99th" else TEXT)
+        ax.text(0.03, 0.04, f"Peak {pk[n]:.0f}", transform=ax.transAxes, fontsize=8.3, fontweight="bold",
+                color=TEXT, bbox=dict(fc="white", ec="none", alpha=0.85, pad=1.5))
+        ax.set_xticks([-60, 0, 60]); ax.tick_params(labelsize=8)
+        if i: ax.set_yticklabels([])
+        else: ax.set_ylabel("Elevation (°)")
+    fig.text(0.5, 0.62 / 4.3, "Azimuth (°)", ha="center", fontsize=9)
+    cb = fig.colorbar(m, cax=cax); cb.ax.tick_params(labelsize=7.8); cb.set_label("dBm/MHz", fontsize=8)
+    save(fig, "idea11_percentile_ladder")
+
+# ---------------------------------------------------------------- 12 elevation cut with band
+def fig12():
+    c = D.CUTEL; e = EL
+    j0 = list(e).index(0)
+    spread = c["0"]["p95"][j0] - c["0"]["p5"][j0]
+    NUMS["idea12"] = {"spread_el0_az0": round(spread, 1), "p50_el0_az0": c["0"]["p50"][j0]}
+    fig = page(f"At boresight the middle 90% of snapshots spans {spread:.0f} dB; the strongest sidelobes sit 12 dB to 16 dB below the median peak.",
+               "EIRP versus elevation at two azimuths: median line and 5th-95th percentile band, panel frame, dBm/MHz",
+               SRC + RUNNOTE)
+    for k, (key, l) in enumerate((("0", 0.08), ("45", 0.55))):
+        ax = fig.add_axes(RECT(fig, l, 0.40, top=1.6, bot=0.95))
+        col = ACC if key == "0" else CTX
+        ax.fill_between(e, c[key]["p5"], c[key]["p95"], color=col, alpha=0.22, lw=0)
+        ax.plot(e, c[key]["p50"], color=col if key == "0" else TEXT, lw=2.2 if key == "0" else 1.6)
+        ax.axhline(65, color=TEXT, ls=":", lw=0.9)
+        ax.text(-29, 63.5, "65 dBm/MHz sector peak", fontsize=8, va="top")
+        ax.set_title(f"Azimuth {key}°" + (" (boresight)" if key == "0" else " (sector edge)"))
+        ax.set_xlim(-30, 30); ax.set_ylim(-5, 70); ax.set_xlabel("Elevation, panel frame (°)")
+        if k == 0:
+            ax.set_ylabel("EIRP (dBm/MHz)")
+            ax.annotate("", xy=(0, c["0"]["p95"][j0]), xytext=(0, c["0"]["p5"][j0]),
+                        arrowprops=dict(arrowstyle="<->", color=TEXT, lw=1))
+            ax.text(1.5, 51, f"5th to 95th:\n{spread:.0f} dB", fontsize=8.5, fontweight="bold", color=TEXT)
+            ax.text(12, 38, "Median", fontsize=8.5, color=ACC, fontweight="bold")
+            ax.text(14, 6, "Shaded: 5th-95th\npercentile", fontsize=8, color=TEXT)
+        for sp in ("top", "right"): ax.spines[sp].set_visible(False)
+    save(fig, "idea12_elevation_cut")
+
+# ---------------------------------------------------------------- 13 azimuth cut
+def fig13():
+    c = D.CUTAZ; a = AZ
+    flat = np.array(c["p95"])[(a >= -50) & (a <= 50)]
+    drop = np.mean(flat) - c["p95"][0]
+    NUMS["idea13"] = {"p95_flat_mean": round(float(np.mean(flat)), 1), "p95_at_90": c["p95"][0], "drop": round(float(drop), 1)}
+    fig = page(f"The 95th percentile stays near {np.mean(flat):.0f} dBm/MHz across ±50° of azimuth and falls {drop:.0f} dB by ±90°, outside the sector.",
+               "EIRP versus azimuth at elevation 0° (panel frame): 50th and 95th percentiles over 2,000 snapshots, dBm/MHz",
+               SRC + RUNNOTE + " Steering is limited to ±60° of azimuth.")
+    ax = fig.add_axes(RECT(fig, 0.09, 0.80, top=1.6, bot=0.95))
+    ax.axvspan(-60, 60, color=PANEL, lw=0, zorder=0)
+    ax.text(0, 66.5, "Sector: beams steer within ±60°", ha="center", fontsize=8.5, color=TEXT)
+    ax.plot(a, c["p95"], color=ACC, lw=2.3); ax.plot(a, c["p50"], color=CTX, lw=1.6)
+    ax.text(70, c["p95"][a.tolist().index(69)] + 1.2, "95th percentile", color=ACC, fontweight="bold", fontsize=9)
+    ax.text(66, 34, "50th percentile", color=TEXT, fontsize=9)
+    ax.set_xlim(-90, 90); ax.set_ylim(30, 70); ax.set_xticks(range(-90, 91, 30))
+    ax.set_xlabel("Azimuth, panel frame (°)"); ax.set_ylabel("EIRP (dBm/MHz)")
+    for sp in ("top", "right"): ax.spines[sp].set_visible(False)
+    save(fig, "idea13_azimuth_cut")
+
+# ---------------------------------------------------------------- 14 exceedance map
+def fig14():
+    P = dec(D.EXC55, 250, 0, (31, 16))
+    i, j = np.unravel_index(P.argmax(), P.shape)
+    share = float((P > 0.1).mean() * 100)
+    NUMS["idea14"] = {"max_prob": round(float(P.max()), 3), "at": [int(AZc[i]), int(ELc[j])], "share_cells_over_10pct": round(share, 1)}
+    fig = page(f"EIRP tops 55 dBm/MHz in at most {P.max()*100:.0f}% of snapshots in any direction, and in more than 10% of snapshots in only {share:.0f}% of directions.",
+               "Probability that EIRP exceeds 55 dBm/MHz, per direction, over 2,000 snapshots, panel frame",
+               SRC + RUNNOTE + SUBNOTE + " 55 dBm/MHz is an example threshold, not a protection criterion.")
+    ax = fig.add_axes(RECT(fig, 0.09, 0.74, top=1.6, bot=0.95)); cax = fig.add_axes(RECT(fig, 0.86, 0.015, top=1.6, bot=0.95))
+    cm = LinearSegmentedColormap.from_list("p", ["#FFFFFF", "#B4C2E6", "#3F5FA8", "#163353"])
+    m = heat(ax, P * 100, AZc, ELc, 0, 50, cmap=cm)
+    ax.contour(AZc, ELc, (P * 100).T, levels=[10], colors=[TEXT], linewidths=1.0)
+    ax.plot(AZc[i], ELc[j], "o", mfc="none", mec=ACC, mew=2, ms=10)
+    ax.text(AZc[i] - 4, ELc[j] + 6, f"Highest: {P.max()*100:.0f}%\n({MINUS(AZc[i])[:-2]}°, {MINUS(ELc[j])[:-2]}°)", fontsize=8.5, fontweight="bold", color=TEXT,
+            ha="right", bbox=dict(fc="white", ec="none", alpha=0.9, pad=1.5))
+    ax.text(62, 9, "Line: 10%", fontsize=8.5, color=TEXT, bbox=dict(fc="white", ec="none", alpha=0.9, pad=1.5))
+    ax.set_xlabel("Azimuth (°)"); ax.set_ylabel("Elevation (°)")
+    cb = fig.colorbar(m, cax=cax); cb.ax.tick_params(labelsize=7.8); cb.set_label("Snapshots over 55 dBm/MHz (%)", fontsize=8)
+    save(fig, "idea14_exceedance_map")
+
+# ---------------------------------------------------------------- 15 mean vs median
+def fig15():
+    M = dec(D.MEANDIFF, 20, 0, (31, 16))
+    med = float(np.median(M)); j = list(ELc).index(2); row = M[:, j]
+    NUMS["idea15"] = {"median_gap_db": round(med, 1), "row_el2_range": [float(row.min()), float(row.max())]}
+    fig = page(f"The average power sits about {med:.0f} dB above the median in a typical direction, so which statistic the paper reports matters.",
+               "Linear-power mean minus median of EIRP over 2,000 snapshots, dB, panel frame",
+               SRC + RUNNOTE + SUBNOTE + " Colors clip at 12.75 dB. The mean is the correct average power; the median is a percentile.")
+    ax = fig.add_axes(RECT(fig, 0.09, 0.52, top=1.6, bot=0.95)); cax = fig.add_axes(RECT(fig, 0.625, 0.013, top=1.6, bot=0.95))
+    cm = LinearSegmentedColormap.from_list("d", ["#FFFFFF", "#B4C2E6", "#3F5FA8", "#163353"])
+    m = heat(ax, M, AZc, ELc, 0, 12.75, cmap=cm)
+    ax.set_xlabel("Azimuth (°)"); ax.set_ylabel("Elevation (°)"); ax.set_title("Mean minus median (dB)")
+    cb = fig.colorbar(m, cax=cax); cb.ax.tick_params(labelsize=7.8)
+    a2 = fig.add_axes(RECT(fig, 0.75, 0.21, top=1.6, bot=0.95))
+    a2.hist(M.ravel(), bins=np.arange(0, 13.5, 1), color=CTX, ec="white", orientation="horizontal")
+    a2.axhline(med, color=ACC, lw=2); a2.text(a2.get_xlim()[1] * 0.98, 11.2, f"Median gap\n{med:.1f} dB (line)", ha="right", fontsize=8.5, color=ACC, fontweight="bold")
+    a2.set_ylim(0, 13); a2.set_xlabel("Directions (count)"); a2.set_ylabel("Mean minus median (dB)"); a2.set_title("All 496 directions")
+    for sp in ("top", "right"): a2.spines[sp].set_visible(False)
+    save(fig, "idea15_mean_vs_median")
+
+# ---------------------------------------------------------------- 16 urban vs suburban
+def fig16():
+    u = np.array(D.EL10_URB) / 60; s = np.array(D.EL10_SUB) / 60
+    NUMS["idea16"] = {"clamp_bin_urban": round(u[0], 2), "clamp_bin_suburban": round(s[0], 2)}
+    fig = page(f"Suburban cells (25 m, 800 m) put {s[0]:.1f}% of beams in the −10° bin, against {u[0]:.1f}% for urban cells (20 m, 400 m).",
+               "Steering elevation of all 6,000 beams in 2,000 snapshots, 1° bins, share of beams (%)",
+               SRC + RUNNOTE + " Suburban run: same settings with the suburban height and radius.")
+    edges = np.arange(-10, 0, 1)
+    for k, (v, t, l) in enumerate(((u, "Urban: 20 m base station, 400 m radius", 0.08), (s, "Suburban: 25 m base station, 800 m radius", 0.55))):
+        ax = fig.add_axes(RECT(fig, l, 0.40, top=1.6, bot=0.95))
+        cols = [ACC] + [CTX] * 9
+        ax.bar(edges, v, width=1, align="edge", color=cols, ec="white")
+        ax.text(-9.5, v[0] + 1, f"{v[0]:.1f}%", ha="center", fontsize=9, color=ACC, fontweight="bold")
+        ax.set_title(t, fontsize=9.5); ax.set_xlim(-10.5, 0.5); ax.set_ylim(0, 45)
+        ax.set_xlabel("Steering elevation (°)")
+        if k == 0: ax.set_ylabel("Share of beams (%)")
+        else: ax.set_yticklabels([])
+        for sp in ("top", "right"): ax.spines[sp].set_visible(False)
+    fig.text(0.08, 1.75 / 5.2 + 0.0, "", fontsize=1)
+    save(fig, "idea16_urban_vs_suburban")
+
+# ---------------------------------------------------------------- 17 snapshot gallery
+def fig17():
+    snaps = [dec(getattr(D, f"SNAP{k}"), shape=(31, 16)) for k in (1, 2, 3)]
+    fig = page("No single snapshot looks like the heatmap: each shows three beams, and the median blends 2,000 of them.",
+               "Band-integrated EIRP of three random snapshots and the 50th-percentile map, panel frame, dBm/MHz, one color scale",
+               SRC + RUNNOTE + SUBNOTE + " Snapshots drawn with seed 34 outside the runner.", size=(7.5, 4.3))
+    axs = [fig.add_axes(RECT(fig, 0.07 + 0.215 * i, 0.19, top=1.55, bot=1.05)) for i in range(4)]
+    cax = fig.add_axes([0.93, 1.05 / 4.3, 0.012, (4.3 - 2.6) / 4.3])
+    for i, ax in enumerate(axs):
+        Z = snaps[i] if i < 3 else P50s
+        m = heat(ax, Z, AZc, ELc, 10, 65)
+        ax.set_title(f"Snapshot {i + 1}" if i < 3 else "Median of 2,000", color=ACC if i == 3 else TEXT)
+        ax.set_xticks([-60, 0, 60]); ax.tick_params(labelsize=8)
+        if i: ax.set_yticklabels([])
+        else: ax.set_ylabel("Elevation (°)")
+    fig.text(0.5, 0.62 / 4.3, "Azimuth (°)", ha="center", fontsize=9)
+    cb = fig.colorbar(m, cax=cax); cb.ax.tick_params(labelsize=7.8); cb.set_label("dBm/MHz", fontsize=8)
+    save(fig, "idea17_snapshot_gallery")
+
+# ---------------------------------------------------------------- 18 per-snapshot peak
+def fig18():
+    e = np.array(D.PEAK_EDGES); c = np.array(D.PEAK_COUNTS)
+    lo = c[e[:-1] == 60][0] / 20; hi = c[e[:-1] >= 63].sum() / 20
+    NUMS["idea18"] = {"share_60_60p5": lo, "share_ge63": hi, "max_bin": [float(e[np.nonzero(c)[0][-1]]), float(e[np.nonzero(c)[0][-1] + 1])]}
+    fig = page(f"The aggregate peak never passes 65 dBm/MHz: {lo:.0f}% of snapshots peak near one beam's 60.23 dBm/MHz, and {hi:.0f}% reach 63 or more.",
+               "Highest EIRP on the grid in each of 2,000 snapshots (three beams combined), 0.5 dB bins, dBm/MHz",
+               SRC + " Data: MATLAB loop of 2,000 snapshots, seed 34, 3° × 2° grid; the grid can miss the true peak by a fraction of a dB.")
+    ax = fig.add_axes(RECT(fig, 0.09, 0.84, top=1.6, bot=0.95))
+    col = [ACC if x == 60 else CTX for x in e[:-1]]
+    ax.bar(e[:-1], c / 20, width=0.5, align="edge", color=col, ec="white")
+    ax.axvline(65, color=TEXT, ls=":", lw=1); ax.text(64.9, 33, "65 dBm/MHz\nsector peak", ha="right", fontsize=8.5)
+    ax.axvline(60.23, color=ACC, lw=0.8, ls="--")
+    ax.text(60.6, 35, "One beam alone: 60.23 dBm/MHz (derived)", fontsize=8.5, color=ACC, fontweight="bold")
+    ax.text(62.6, 14.5, "Beams overlap", fontsize=8.5, color=TEXT)
+    ax.set_xlim(59.5, 66); ax.set_ylim(0, 40); ax.set_xlabel("Highest EIRP in the snapshot (dBm/MHz)"); ax.set_ylabel("Share of snapshots (%)")
+    for sp in ("top", "right"): ax.spines[sp].set_visible(False)
+    save(fig, "idea18_snapshot_peak")
+
+# ---------------------------------------------------------------- 19 above-horizon profile
+def fig19():
+    g = D.GPROF; e = EL
+    j0 = list(e).index(0); j10 = list(e).index(10); jp = int(np.argmax(g["p95"]))
+    d10 = g["p95"][jp] - g["p95"][j10]
+    NUMS["idea19"] = {"p95_peak": g["p95"][jp], "peak_el": int(e[jp]), "p95_0": g["p95"][j0], "p95_10": g["p95"][j10], "drop_to_10": round(d10, 1)}
+    fig = page(f"Ten degrees above the horizon, the worst-azimuth 95th percentile is {d10:.0f} dB below its peak at {MINUS(e[jp])[:-2]}°.",
+               "Highest value over azimuth of the 50th and 95th percentile EIRP, per elevation, global frame, dBm/MHz",
+               SRC + " Data: global-frame MATLAB run on a 3° × 2° grid, rev 34 settings, 2,000 snapshots, seed 34.")
+    ax = fig.add_axes(RECT(fig, 0.09, 0.84, top=1.6, bot=0.95))
+    ax.axvspan(0, 30, color=PANEL, lw=0, zorder=0); ax.text(15, 66.5, "Above the horizon", ha="center", fontsize=9, color=TEXT)
+    ax.plot(e, g["p95"], color=ACC, lw=2.3); ax.plot(e, g["p50"], color=CTX, lw=1.6)
+    ax.annotate("", xy=(10, g["p95"][j10]), xytext=(10, g["p95"][jp]), arrowprops=dict(arrowstyle="<->", color=TEXT, lw=1))
+    ax.text(11, (g["p95"][j10] + g["p95"][jp]) / 2, f"{d10:.1f} dB", fontsize=9, fontweight="bold", va="center")
+    ax.plot([e[jp], 10], [g["p95"][jp]] * 2, color=TEXT, lw=0.6, ls=":")
+    ax.text(-29, g["p95"][0] + 2.0, "95th percentile", color=ACC, fontweight="bold", fontsize=9)
+    ax.text(-29, 22, "50th percentile", color=TEXT, fontsize=9)
+    ax.set_xlim(-30, 30); ax.set_ylim(10, 70); ax.set_xlabel("Elevation, global frame (°; 0° = horizon)"); ax.set_ylabel("EIRP (dBm/MHz)")
+    for sp in ("top", "right"): ax.spines[sp].set_visible(False)
+    save(fig, "idea19_above_horizon")
+
+# ---------------------------------------------------------------- 20 UE count
+def fig20():
+    u = D.UECUT; a = AZ; i0 = list(a).index(0)
+    v = {n: (u[n]["p50"][i0], u[n]["p95"][i0]) for n in ("1", "3", "6")}
+    NUMS["idea20"] = v
+    fig = page(f"More UEs per sector spread the power: going from 1 to 6 UEs raises the boresight median {v['6'][0]-v['1'][0]:.1f} dB and lowers the 95th percentile {v['1'][1]-v['6'][1]:.1f} dB.",
+               "EIRP versus azimuth at elevation 0° (panel frame) for 1, 3, and 6 UEs per sector, dBm/MHz",
+               SRC + RUNNOTE + " Only numUesPerSector changes; 3 UEs is the ITU baseline.")
+    for k, (key, l, t) in enumerate((("p50", 0.08, "50th percentile"), ("p95", 0.55, "95th percentile"))):
+        ax = fig.add_axes(RECT(fig, l, 0.40, top=1.6, bot=0.95))
+        for n, st in (("1", dict(color=CTX, lw=1.2, ls="--")), ("6", dict(color=CTX, lw=1.2)), ("3", dict(color=ACC, lw=2.3))):
+            ax.plot(a, u[n][key], **st)
+        ann = {"p50": {"6": ((-20, 61), -10), "3": ((5, 36), 20), "1": ((-60, 33), -25)},
+               "p95": {"1": ((-12, 67), 0), "3": ((-30, 41), -5), "6": ((10, 45), 25)}}[key]
+        for n, ((tx, ty), xp) in ann.items():
+            yp = u[n][key][list(a).index(xp - xp % 3)]
+            ax.annotate(f"{n} UE" + ("s" if n != "1" else "") + (" (baseline)" if n == "3" else ""), xy=(xp - xp % 3, yp), xytext=(tx, ty),
+                        fontsize=8.5, color=ACC if n == "3" else TEXT, fontweight="bold" if n == "3" else "normal",
+                        arrowprops=dict(arrowstyle="-", color=CTX, lw=0.7, shrinkA=1, shrinkB=1))
+        ax.set_title(t); ax.set_xlim(-90, 90); ax.set_xticks(range(-90, 91, 45)); ax.set_ylim(30, 68)
+        ax.set_xlabel("Azimuth, panel frame (°)")
+        if k == 0: ax.set_ylabel("EIRP (dBm/MHz)")
+        for sp in ("top", "right"): ax.spines[sp].set_visible(False)
+    save(fig, "idea20_ue_count")
+
+
+for f in (fig1, fig2, fig3, fig4, fig5, fig6, fig7, fig8, fig9, fig10,
+          fig11, fig12, fig13, fig14, fig15, fig16, fig17, fig18, fig19, fig20):
     f()
 json.dump(NUMS, open(f"{OUT}/graphics_numbers.json", "w"), indent=2)
 print("done", list(NUMS))
