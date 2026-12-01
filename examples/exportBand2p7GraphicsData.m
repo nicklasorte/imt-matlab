@@ -29,6 +29,24 @@ function exportBand2p7GraphicsData(outFile)
 %       EL_DB, AF_DB, CMP_DB  vertical cut at azimuth 0, steered to -2 deg
 %       DELTA_RUN_DB          out.subband.deltaVsBandIntegrated_dB
 %
+%   Data blocks for ideas 11-20 (6 x 4 degree maps are subsampled):
+%       SMP05, SMP95, SMP99   5th, 95th, 99th percentile maps, 6 x 4 deg
+%       CUTEL, CUTAZ          percentile cuts: elevation at azimuth 0 and
+%                             45 deg; azimuth at elevation 0 (dBm/MHz)
+%       EXC55                 probability EIRP > 55 dBm/MHz, 6 x 4 deg,
+%                             hex pairs of round(p * 250)
+%       MEANDIFF              linear-power mean minus median (dB), 6 x 4
+%                             deg, hex pairs of round(dB * 20)
+%       EL10_URB, EL10_SUB    steering elevation counts, 1 deg bins from
+%                             -10 to 0, urban and suburban
+%       SNAP1..SNAP3          band-integrated maps of three snapshots
+%       PEAK_EDGES, PEAK_COUNTS  per-snapshot grid peak of the aggregate
+%                             EIRP (dBm/MHz), 2,000 snapshots
+%       GPROF                 global frame: max over azimuth of the 50th
+%                             and 95th percentile, per elevation
+%       UECUT                 azimuth cut at elevation 0 of the 50th and
+%                             95th percentile for 1, 3, and 6 UEs
+%
 %   See also runR23AasEirpCdfGrid, eirp_cdf_at_angle,
 %   imtAasSectorEirpGridFromBeams.
 
@@ -108,6 +126,46 @@ function exportBand2p7GraphicsData(outFile)
     cmpDb = squeeze(imtAasCompositeGain(0, elCut, 0, -2, pg));
     assert(max(abs(elDb(:) + afDb(:) - cmpDb(:))) < 1e-9);
 
+    % ---- ideas 11-20 ----------------------------------------------------------
+    pctMap = @(r, pc) r.percentileMaps.values(:, :, find(r.percentileMaps.percentiles == pc, 1)) - bwOff;
+    sub = @(M) M(1:2:end, 1:2:end);
+    p05 = pctMap(rp, 5); p95 = pctMap(rp, 95); p99 = pctMap(rp, 99); p50m = p50(rp);
+    iAz0 = find(azg == 0); iAz45 = find(azg == 45); iEl0 = find(elg == 0);
+    cutEl = {p05(iAz0, :), p50m(iAz0, :), p95(iAz0, :), p05(iAz45, :), p50m(iAz45, :), p95(iAz45, :)};
+    cutAz = {p50m(:, iEl0)', p95(:, iEl0)'};
+    em = eirp_exceedance_maps(rp.stats, 55 + bwOff);
+    exc55 = em.prob(:, :, 1);
+    meanDb = 10 * log10(rp.stats.sum_lin_mW / double(rp.stats.numMc)) - bwOff;
+    meanDiff = meanDb - p50m;
+    el10 = @(r) r.pointingHistogram.elMarginalCounts( ...
+        r.pointingHistogram.elEdges(1:end - 1) >= -10 & r.pointingHistogram.elEdges(1:end - 1) < 0);
+    o = base; o.numMc = 2000; o.outputFrame = 'panel'; o.environment = 'suburban';
+    rs = runR23AasEirpCdfGrid(o);
+    % three single snapshots and the per-snapshot grid peak
+    rng(34);
+    snaps = cell(1, 3);
+    peaks = zeros(1, 2000);
+    for k = 1:2000
+        b = imtAasGenerateBeamSet(3, rp.sector);
+        g = imtAasSectorEirpGridFromBeams(azg, elg, b, pp, struct('splitSectorPower', true));
+        a = g.aggregateEirpDbm - bwOff;
+        peaks(k) = max(a(:));
+        if k <= 3, snaps{k} = a; end
+    end
+    peakEdges = 50:0.5:65.5;
+    peakCounts = histcounts(peaks, peakEdges);
+    assert(max(peaks) <= 65 + 1e-9);
+    g95 = pctMap(rg, 95); g50 = p50(rg);
+    gProf = {max(g50, [], 1), max(g95, [], 1)};
+    ueN = [1 3 6];
+    ueCut = cell(2, numel(ueN));
+    for i = 1:numel(ueN)
+        o = base; o.numMc = 2000; o.outputFrame = 'panel'; o.numUesPerSector = ueN(i);
+        ru = runR23AasEirpCdfGrid(o);
+        m50 = p50(ru); m95 = pctMap(ru, 95);
+        ueCut{1, i} = m50(:, iEl0)'; ueCut{2, i} = m95(:, iEl0)';
+    end
+
     % ---- write the Python data module ---------------------------------------------
     enc = @(M) sprintf('%02X', min(255, max(0, round((M(:)' + 20) * 2))));
     encD = @(M) sprintf('%02X', min(255, max(0, round(M(:)' * 20))));
@@ -138,5 +196,22 @@ function exportBand2p7GraphicsData(outFile)
     fprintf(fid, 'AF_DB = "%s"\n', num(afDb));
     fprintf(fid, 'CMP_DB = "%s"\n', num(cmpDb));
     fprintf(fid, 'DELTA_RUN_DB = %.4f\n', rp.subband.deltaVsBandIntegrated_dB);
+    lst = @(v) ['[' strjoin(compose('%.1f', v(:)'), ',') ']'];
+    fprintf(fid, 'SMP05 = "%s"\n', enc(sub(p05)));
+    fprintf(fid, 'SMP95 = "%s"\n', enc(sub(p95)));
+    fprintf(fid, 'SMP99 = "%s"\n', enc(sub(p99)));
+    fprintf(fid, 'CUTEL = {"0": {"p5": %s, "p50": %s, "p95": %s}, "45": {"p5": %s, "p50": %s, "p95": %s}}\n', ...
+        lst(cutEl{1}), lst(cutEl{2}), lst(cutEl{3}), lst(cutEl{4}), lst(cutEl{5}), lst(cutEl{6}));
+    fprintf(fid, 'CUTAZ = {"p50": %s, "p95": %s}\n', lst(cutAz{1}), lst(cutAz{2}));
+    fprintf(fid, 'EXC55 = "%s"\n', sprintf('%02X', round(sub(exc55) * 250)));
+    fprintf(fid, 'MEANDIFF = "%s"\n', encD(sub(meanDiff)));
+    fprintf(fid, 'EL10_URB = %s\n', pyList(el10(rp)));
+    fprintf(fid, 'EL10_SUB = %s\n', pyList(el10(rs)));
+    for k = 1:3, fprintf(fid, 'SNAP%d = "%s"\n', k, enc(sub(snaps{k}))); end
+    fprintf(fid, 'PEAK_EDGES = %s\n', pyList(peakEdges));
+    fprintf(fid, 'PEAK_COUNTS = %s\n', pyList(peakCounts));
+    fprintf(fid, 'GPROF = {"p50": %s, "p95": %s}\n', lst(gProf{1}), lst(gProf{2}));
+    fprintf(fid, 'UECUT = {%s}\n', strjoin(arrayfun(@(i) sprintf('"%d": {"p50": %s, "p95": %s}', ...
+        ueN(i), lst(ueCut{1, i}), lst(ueCut{2, i})), 1:numel(ueN), 'UniformOutput', false), ', '));
     fprintf('Wrote %s\n', outFile);
 end
