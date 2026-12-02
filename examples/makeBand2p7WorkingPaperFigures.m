@@ -228,7 +228,11 @@ function figs = makeBand2p7WorkingPaperFigures(opts)
     assertTrue(abs(fb.perBeamPeakEirpDbm - pBeam) < 1e-9, 'per-beam peak EIRP mismatch');
     for k = 1:fb.numBeams
         pk = max(max(fb.perBeamEirpDbm(:, :, k)));
-        assertTrue(abs(pk - pBeam) < 1e-6, 'beam %d grid peak %.4f ~= %.4f', k, pk, pBeam);
+        % Grid-independent normalization (RT-13): the grid peak is never
+        % above the per-beam peak and, on this 2 x 1 deg grid with the
+        % 12.7 x 6.0 deg 2.7 GHz beam, within 0.25 dB below it.
+        assertTrue(pk <= pBeam + 1e-9 && pk >= pBeam - 0.25, ...
+            'beam %d grid peak %.4f not within 0.25 dB below %.4f', k, pk, pBeam);
     end
     [p50Max, iMax] = max(p50(:));
     [iaz, iel] = ind2sub(size(p50), iMax);
