@@ -9,7 +9,7 @@ You are an independent red team reviewer from a different model family than the 
 ## Target
 
 - Repository: https://github.com/nicklasorte/imt-matlab (public).
-- Branch and commit: `{{BRANCH}}` at `{{COMMIT}}`. Review exactly that commit.
+- Branch: `fix/rt-2026-12-01`, or `main` once that branch is merged. Review the commit at the tip of the branch you clone, run `git rev-parse HEAD`, and record that SHA in your report.
 - What it is: a MATLAB implementation of the ITU-R Rec. M.2101 IMT-2020 active antenna system (AAS) base-station antenna and EIRP model. It includes a streaming Monte Carlo harness that produces per-direction EIRP histograms, percentile maps, and CDFs. A 2.7 GHz parameter set is used in a working paper for a U.S. federal spectrum study. Read `README.md` and `CLAUDE.md` first: `CLAUDE.md` states the invariants the code promises, and its "Scope" section lists what is intentionally not modeled. Don't report the scope exclusions as findings.
 - Earlier reviews to re-check: `reviews/red-team/2026-11-30-band-2p7ghz.md` (RT-01 to RT-12) and `reviews/red-team/2026-12-01-full-repo.md` (RT-13 to RT-31). The fixes for RT-11 and RT-13 to RT-31 are in the target commit. Treat each "fixed" claim as unproven until you've checked it yourself.
 
@@ -66,7 +66,7 @@ Return one Markdown document:
 # Red team review (independent, Claude Fable 5.2): imt-matlab
 
 - **Date:**
-- **Target:** imt-matlab@{{COMMIT}}
+- **Target:** imt-matlab@<SHA you reviewed>
 - **Reviewer:** Claude Fable 5.2, independent of the author and earlier reviewers
 - **Verdict:** ship | ship with fixes | don't ship
 - **Prior reviews:** reviews/red-team/2026-11-30-band-2p7ghz.md, reviews/red-team/2026-12-01-full-repo.md

@@ -328,7 +328,7 @@ Every row except 1.9 and 1.13 matches Table 9 of Annex 4.4 to Document 5D/716, u
 - ITU source: Annex 4.4 to Document 5D/716-E (WP 5D Chairman's Report; source Document 5D/TEMP/422(Rev.2)), Tables 5-1, 5-2, and 9.
 - Entry point: `init_run_imt_matlab_rev4.m`. Active configuration: rev 33 (7 GHz). The 2.7 GHz configurations (rev 34-40) are commented out; the figure script runs the rev 34 configuration directly.
 - External boundary: `persistent_var_exist_with_corruption` (cache check) and `plasma` (colormap), both from `Basic_Functions`, which isn't part of this trace.
-- Test status: `run_all_tests` in MATLAB R2025b Update 4 on November 30, 2026: 77 tests, 75 passed, 0 failed, 2 skipped (pycraf; Python lacks numpy), including the band tests and `test_eirp_cdf_at_angle`.[^readiness] The two skipped pycraf tests didn't run and aren't evidence for this paper.
+- Test status: `run_all_tests` in MATLAB R2025b Update 4 on December 1, 2026, after the red team fixes: 79 tests, 77 passed, 0 failed, 2 skipped (the live pycraf tests; the Mac's Python can't build pycraf).[^readiness] The two skipped tests didn't run and aren't evidence for this paper. `test_imt2020_pycraf_frozen_reference`, which compares the M.2101 patterns with frozen pycraf 2.1.0 output and never skips, passed.
 
 ### Evidence map
 
@@ -408,5 +408,5 @@ graph TD
 [^subband]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/runR23AasEirpCdfGrid.m#L376-L400>
 [^test-band]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/test_runR23AasEirpCdfGrid_band2p7.m#L105-L116>
 [^golden]: <https://github.com/nicklasorte/imt-matlab/blob/e0ef6f37cb522cb29e4b2fb8c7b96152e86599fb/artifacts/golden/band2p7_urban_small_grid_v1/selfcheck.json#L1-L12> (refrozen after the RT-13 fix).
-[^readiness]: <https://github.com/nicklasorte/imt-matlab/blob/ae200ad63a20496460d99d91f1f38ee4033a2c9b/reports/r23_mvp_readiness_report.md#L7-L12>
+[^readiness]: `reports/r23_mvp_readiness_report.md` (lines 7-12), regenerated December 1, 2026.
 [^itu716]: ITU-R WP 5D, Annex 4.4 to Document 5D/716-E (June 29, 2021), *Characteristics of terrestrial component of IMT for sharing and compatibility studies in preparation for WRC-23*: Table 5-1 (deployment, 1-3 GHz), Table 5-2 (UE), and Table 9 (beamforming antenna characteristics, 1 710-4 990 MHz).
