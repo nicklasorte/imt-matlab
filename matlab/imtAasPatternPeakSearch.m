@@ -11,21 +11,22 @@ function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, stee
 %   so that a grating or sub-array lobe above the main lobe can never push
 %   EIRP above the stated peak (RT-14).
 %
-%   GAINFCN     function handle G = GAINFCN(AZVEC, ELVEC) returning the
-%               gain [dBi] on the ndgrid of the two row vectors (size
-%               numel(AZVEC) x numel(ELVEC)), in the same angular frame as
-%               STEERAZDEG / STEERELDEG.
+%   GAINFCN     function handle G = GAINFCN(AZ, EL) returning the gain
+%               [dBi] at the PAIRED points of two same-size 2-D arrays AZ
+%               and EL (each with at least 2 rows), in the same angular
+%               frame as STEERAZDEG / STEERELDEG. Output size = size(AZ).
 %   STEERAZDEG, STEERELDEG   scalar steering direction [deg], the first
 %               candidate location of the peak.
 %
-%   Method (deterministic, no RNG):
+%   Method (deterministic, no RNG; 4 calls to GAINFCN):
 %     1. Coarse global pass: azimuth -180:3:180, elevation -90:3:90.
 %     2. Candidates: the steering direction plus the three highest coarse
 %        cells.
-%     3. Each candidate is refined with three nested local passes of
-%        13 x 13 points: half-widths 3, 0.5, 0.05 deg (steps 0.5, 0.083,
-%        0.0083 deg), each centered on the best point so far. Elevation is
-%        clamped to [-90, 90] and azimuth wrapped to [-180, 180].
+%     3. Three nested local passes refine every candidate at once, each a
+%        13 x 13 window centered on that candidate's best point so far:
+%        half-widths 3, 0.5, 0.05 deg (steps 0.5, 0.083, 0.0083 deg).
+%        Elevation is clamped to [-90, 90] and azimuth wrapped to
+%        [-180, 180].
 %     4. PEAKDBI is the maximum of every evaluated point.
 %   A 3 deg coarse spacing is narrower than any main or grating lobe of
 %   the M.2101 / R23 arrays in this repo (half-power widths >= 6 deg), so
@@ -39,56 +40,65 @@ function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, stee
     validateattributes(steerAzDeg, {'numeric'}, {'real', 'scalar', 'finite'});
     validateattributes(steerElDeg, {'numeric'}, {'real', 'scalar', 'finite'});
 
-    azC = -180:3:180;
-    elC = -90:3:90;
-    Gc  = gainFcn(azC, elC);
-    if ~isequal(size(Gc), [numel(azC) numel(elC)])
-        error('imtAasPatternPeakSearch:badGainShape', ...
-            'gainFcn must return numel(az) x numel(el) values.');
-    end
-    Gc(~isfinite(Gc)) = -Inf;
+    [AZc, ELc] = ndgrid(-180:3:180, -90:3:90);
+    Gc = evalPaired(gainFcn, AZc, ELc);
 
     [~, order] = sort(Gc(:), 'descend');
     nTop = min(3, numel(order));
-    [ia, ie] = ind2sub(size(Gc), order(1:nTop));
+    candAz = [steerAzDeg; AZc(order(1:nTop))];
+    candEl = [steerElDeg; ELc(order(1:nTop))];
+    nCand  = numel(candAz);
 
-    candAz = [steerAzDeg; azC(ia(:)).'];
-    candEl = [steerElDeg; elC(ie(:)).'];
+    peakDbi   = Gc(order(1));
+    peakAzDeg = AZc(order(1));
+    peakElDeg = ELc(order(1));
 
-    peakDbi   = max(Gc(:));
-    [ia0, ie0] = ind2sub(size(Gc), order(1));
-    peakAzDeg = azC(ia0);
-    peakElDeg = elC(ie0);
-
-    halfWidths = [3, 0.5, 0.05];
-    for c = 1:numel(candAz)
-        az0 = candAz(c);
-        el0 = candEl(c);
-        best = -Inf;
-        for h = halfWidths
-            azv = wrapAz(az0 + linspace(-h, h, 13));
-            elv = min(max(el0 + linspace(-h, h, 13), -90), 90);
-            G   = gainFcn(azv, elv);
-            G(~isfinite(G)) = -Inf;
-            [gmax, k] = max(G(:));
-            if gmax > best
-                best = gmax;
-                [ka, ke] = ind2sub(size(G), k);
-                az0 = azv(ka);
-                el0 = elv(ke);
+    best = -Inf(nCand, 1);
+    u = linspace(-1, 1, 13);
+    [U, V] = ndgrid(u, u);                         % 13 x 13 window offsets
+    for h = [3, 0.5, 0.05]
+        % All candidate windows side by side: 13 x (13*nCand) paired points.
+        A = zeros(13, 13 * nCand);
+        E = zeros(13, 13 * nCand);
+        for c = 1:nCand
+            cols = (c - 1) * 13 + (1:13);
+            A(:, cols) = wrapAz(candAz(c) + h .* U);
+            E(:, cols) = min(max(candEl(c) + h .* V, -90), 90);
+        end
+        G = evalPaired(gainFcn, A, E);
+        for c = 1:nCand
+            cols = (c - 1) * 13 + (1:13);
+            Gw = G(:, cols);
+            [gmax, k] = max(Gw(:));
+            if gmax > best(c)
+                best(c) = gmax;
+                Aw = A(:, cols);
+                Ew = E(:, cols);
+                candAz(c) = Aw(k);
+                candEl(c) = Ew(k);
             end
         end
-        if best > peakDbi
-            peakDbi   = best;
-            peakAzDeg = az0;
-            peakElDeg = el0;
-        end
+    end
+    [bmax, cBest] = max(best);
+    if bmax > peakDbi
+        peakDbi   = bmax;
+        peakAzDeg = candAz(cBest);
+        peakElDeg = candEl(cBest);
     end
 
     if ~isfinite(peakDbi)
         error('imtAasPatternPeakSearch:nonFinitePeak', ...
             'Pattern maximum is not finite; check the antenna parameters.');
     end
+end
+
+function G = evalPaired(gainFcn, A, E)
+    G = gainFcn(A, E);
+    if ~isequal(size(G), size(A))
+        error('imtAasPatternPeakSearch:badGainShape', ...
+            'gainFcn must return an array the size of its paired inputs.');
+    end
+    G(~isfinite(G)) = -Inf;
 end
 
 function az = wrapAz(az)

@@ -139,7 +139,7 @@ function [gain_dBi, rawGain_dBi, rawPeak_dBi] = ...
     % grid-independent, RT-14). Skipped when nothing needs it.
     if cfg.normalizeToPeakGain || nargout >= 3
         rawPeak_dBi = imtAasPatternPeakSearch( ...
-            @(a, e) evalRawOnGrid(a, e, azP_i, elP_i, cfg), azP_i, elP_i);
+            @(a, e) evalRawExtended(a, e, azP_i, elP_i, cfg), azP_i, elP_i);
     else
         rawPeak_dBi = NaN;
     end
@@ -242,10 +242,3 @@ function rawGain_dBi = evalRawExtended(azP, elP, azP_i, elP_i, cfg)
         + sub_term_dB;
 end
 
-
-function g = evalRawOnGrid(azVec, elVec, azP_i, elP_i, cfg)
-% Raw extended gain on the ndgrid of two vectors (panel frame), for the
-% grid-independent peak search.
-    [A, E] = ndgrid(azVec(:).', elVec(:).');
-    g = evalRawExtended(A, E, azP_i, elP_i, cfg);
-end
