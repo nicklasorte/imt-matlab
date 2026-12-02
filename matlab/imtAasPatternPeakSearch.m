@@ -19,19 +19,23 @@ function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, stee
 %               candidate location of the peak.
 %
 %   Method (deterministic, no RNG; 4 calls to GAINFCN):
-%     1. Coarse global pass: azimuth -180:3:180, elevation -90:3:90.
-%     2. Candidates: the steering direction plus the three highest coarse
-%        cells.
+%     1. Coarse global pass: azimuth -180:4:180, elevation -90:3:90.
+%     2. Candidates: the steering direction plus the six highest LOCAL
+%        MAXIMA of the coarse grid (cells >= their 8 neighbours, azimuth
+%        wrapping). Every lobe wider than about one coarse step shows up as
+%        a local maximum, so a grating or sub-array lobe enters the
+%        candidate list by rank among lobes even when it is sampled off its
+%        peak; sidelobes are far below the main and grating lobes.
 %     3. Three nested local passes refine every candidate at once, each a
 %        13 x 13 window centered on that candidate's best point so far:
 %        half-widths 3, 0.5, 0.05 deg (steps 0.5, 0.083, 0.0083 deg).
 %        Elevation is clamped to [-90, 90] and azimuth wrapped to
 %        [-180, 180].
 %     4. PEAKDBI is the maximum of every evaluated point.
-%   A 3 deg coarse spacing is narrower than any main or grating lobe of
-%   the M.2101 / R23 arrays in this repo (half-power widths >= 6 deg), so
-%   the lobe holding the global maximum is always sampled; the final local
-%   step leaves a peak error well below 1e-5 dB.
+%   The narrowest lobes in this repo are the R23 8x16 vertical lobes
+%   (8 rows at 2.1 wavelengths, half-power width about 3 deg); azimuth
+%   lobes are at least about 6 deg wide. The final local step leaves a
+%   peak error well below 1e-5 dB.
 
     if ~isa(gainFcn, 'function_handle')
         error('imtAasPatternPeakSearch:invalidGainFcn', ...
@@ -40,18 +44,42 @@ function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, stee
     validateattributes(steerAzDeg, {'numeric'}, {'real', 'scalar', 'finite'});
     validateattributes(steerElDeg, {'numeric'}, {'real', 'scalar', 'finite'});
 
-    [AZc, ELc] = ndgrid(-180:3:180, -90:3:90);
+    [AZc, ELc] = ndgrid(-180:4:180, -90:3:90);
     Gc = evalPaired(gainFcn, AZc, ELc);
 
-    [~, order] = sort(Gc(:), 'descend');
-    nTop = min(3, numel(order));
-    candAz = [steerAzDeg; AZc(order(1:nTop))];
-    candEl = [steerElDeg; ELc(order(1:nTop))];
+    % Local maxima of the coarse grid (azimuth wraps; az = 180 duplicates
+    % -180, so it is dropped before the comparison).
+    Gm = Gc(1:end-1, :);
+    isMax = true(size(Gm));
+    for da = -1:1
+        for de = -1:1
+            if da == 0 && de == 0
+                continue
+            end
+            nb = circshift(Gm, da, 1);
+            if de ~= 0
+                nb = circshift(nb, de, 2);
+                if de == 1
+                    nb(:, 1) = -Inf;
+                else
+                    nb(:, end) = -Inf;
+                end
+            end
+            isMax = isMax & (Gm >= nb);
+        end
+    end
+    idx = find(isMax);
+    [~, ord] = sort(Gm(idx), 'descend');
+    idx = idx(ord(1:min(6, numel(idx))));
+    AZm = AZc(1:end-1, :);
+    ELm = ELc(1:end-1, :);
+    candAz = [steerAzDeg; AZm(idx)];
+    candEl = [steerElDeg; ELm(idx)];
     nCand  = numel(candAz);
 
-    peakDbi   = Gc(order(1));
-    peakAzDeg = AZc(order(1));
-    peakElDeg = ELc(order(1));
+    [peakDbi, kc] = max(Gc(:));
+    peakAzDeg = AZc(kc);
+    peakElDeg = ELc(kc);
 
     best = -Inf(nCand, 1);
     u = linspace(-1, 1, 13);
