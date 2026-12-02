@@ -452,6 +452,16 @@ the band picks the default geometry preset (`'2p7ghz'` ->
 - Only `runR23AasEirpCdfGrid` (camelCase family) is band-aware. The
   snake_case Monte Carlo and single-sector MVP families stay 7 GHz.
 
+## Entry scripts (`init_run_*.m`)
+
+Entry scripts call `imt_setup_paths` (repo root) for all path setup; a
+machine-specific path goes only in the gitignored `imt_local_paths.m`.
+RT-11 / RT-45 (`test_redteam_20261201` / `_20261202`) fail on any
+`init_run_*.m` in the root with an absolute user path or CRLF, including
+untracked local scripts; `imt_fix_entry_scripts` converts CRLF and lists
+the path lines. `.gitattributes` forces LF on checkout.
+`test_entry_script_setup` covers all of this. Do not loosen RT-11/RT-45.
+
 ## Input validation (fail closed)
 
 `runR23AasEirpCdfGrid` errors on an unknown flat option name

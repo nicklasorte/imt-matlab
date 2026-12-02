@@ -5,38 +5,13 @@ close all;
 app=NaN(1);  %%%%%%%%%This is to allow for Matlab Application integration.
 format shortG
 top_start_clock=clock;
-% Repo root = this script's folder (red team RT-11: no machine-specific
-% paths in the repo).
-folder1 = fileparts(mfilename('fullpath'));
-if isempty(folder1)
-    folder1 = pwd;
-end
+% Repo root, matlab/ and Basic_Functions (red team RT-11: no
+% machine-specific paths in an entry script). Put any path that only
+% exists on your computer in imt_local_paths.m (gitignored); see
+% imt_setup_paths.
+addpath(fileparts(mfilename('fullpath')));
+folder1 = imt_setup_paths();
 cd(folder1)
-addpath(folder1)
-% The shared helper folder Basic_Functions (persistent_var_exist_with_corruption,
-% plasma, ...) is not part of this repo. Set IMT_BASIC_FUNCTIONS to its path,
-% or keep it in a folder named Basic_Functions up to three levels above the
-% repo; it is found and added automatically.
-basicFunctions = getenv('IMT_BASIC_FUNCTIONS');
-if isempty(basicFunctions)
-    up = folder1;
-    for kUp = 1:3
-        up = fileparts(up);
-        if exist(fullfile(up, 'Basic_Functions'), 'dir') == 7
-            basicFunctions = fullfile(up, 'Basic_Functions');
-            break
-        end
-    end
-end
-if ~isempty(basicFunctions)
-    addpath(basicFunctions)
-end
-if exist('persistent_var_exist_with_corruption', 'file') ~= 2
-    warning('init_run:missingBasicFunctions', ...
-        ['Basic_Functions not found: set IMT_BASIC_FUNCTIONS to the folder ' ...
-         'that holds persistent_var_exist_with_corruption and plasma.']);
-end
-addpath(fullfile(folder1,'matlab'))
 pause(0.1)
 
 tf_run_test=0%1%0%1%0

@@ -2306,6 +2306,35 @@ test_against_pycraf_strict();
 out = demo_aas_monte_carlo_eirp();
 ```
 
+## Entry scripts and machine-specific paths
+
+The `init_run_*.m` entry scripts hold no machine-specific paths. Each one
+starts with:
+
+```matlab
+addpath(fileparts(mfilename('fullpath')));
+folder1 = imt_setup_paths();
+cd(folder1)
+```
+
+`imt_setup_paths` adds the repo and `matlab/` to the path and finds
+`Basic_Functions` from, in order: a gitignored `imt_local_paths.m` in the
+repo root, the `IMT_BASIC_FUNCTIONS` environment variable, or a folder
+named `Basic_Functions` up to three levels above the repo. Put any path
+that only exists on your computer in `imt_local_paths.m`, for example:
+
+```matlab
+setenv('IMT_BASIC_FUNCTIONS', 'D:\work\Basic_Functions');
+```
+
+The suite fails if a `init_run_*.m` in the repo root holds an absolute
+user path (RT-11) or Windows CRLF line endings (RT-45), including scripts
+you add locally. For a script written on Windows, run
+`imt_fix_entry_scripts` from the repo root: it converts CRLF to LF and
+lists, with line numbers, each absolute path still in the script, which
+you then replace with the three lines above. `.gitattributes` checks out
+`.m` files with LF on every OS.
+
 ## R23 MVP readiness report
 
 `generate_r23_mvp_readiness_report` is a one-command readiness artifact

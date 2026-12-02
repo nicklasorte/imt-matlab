@@ -1,0 +1,14 @@
+# Check out text files with LF on every OS, so a Windows clone does not
+# turn the tracked .m files into CRLF (red team RT-45).
+* text=auto eol=lf
+*.m   text eol=lf
+*.md  text eol=lf
+*.mat binary
+*.png binary
+*.jpg binary
+*.pdf binary
+*.docx binary
+*.xlsx binary
+*.pptx binary
+*.fig binary
+*.mlx binary

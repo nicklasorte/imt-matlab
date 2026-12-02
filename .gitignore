@@ -1,2 +1,5 @@
 eirp_percentile_table.csv
 examples/output/
+
+# Machine-specific paths for imt_setup_paths (never commit)
+imt_local_paths.m
