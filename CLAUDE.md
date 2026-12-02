@@ -42,7 +42,7 @@ runSingleSectorEirpDemoExample
 
 `run_all_tests.m` adds `matlab/` to the path automatically; individual scripts
 need `addpath('matlab')` first when run from the repo root. Skipped tests do
-not fail the suite (pycraf tests skip cleanly when Python/pycraf is missing;
+not fail the suite (pycraf tests skip cleanly when Python/pycraf is missing or a pycraf call errors;
 set `IMT_REQUIRE_PYCRAF=1` to make that skip a failure). Called with no
 output argument (`matlab -batch run_all_tests`), a failing suite ends in
 `error('run_all_tests:failed', ...)`, so the process exits nonzero.

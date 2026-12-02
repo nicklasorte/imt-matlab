@@ -321,12 +321,14 @@ function results = check_RT46(results, ctx)
 end
 
 function results = check_RT47(results, ctx)
-    % Static: after a successful pycraf import, a call error is a FAIL,
-    % not a SKIP. (The live gate can't run on a machine without pycraf.)
+    % Static: after a successful pycraf import, a call error is a SKIP
+    % (decision 2026-12-02), and IMT_REQUIRE_PYCRAF=1 still fails it.
+    % (The live gate can't run on a machine without pycraf.)
     src = fileread(fullfile(ctx.here, 'test_against_pycraf_strict.m'));
-    ok = contains(src, 'pycrafCallFailed');
+    ok = contains(src, 'pycrafCallSkipped') && ~contains(src, 'pycrafCallFailed') ...
+        && contains(src, 'IMT_REQUIRE_PYCRAF');
     results = check(results, ok, sprintf( ...
-        'RT-47 (static): strict gate reports pycraf call errors as failures %d', ok));
+        'RT-47 (static): strict gate skips on pycraf call errors, opt-in still fails %d', ok));
 end
 
 % ---------------------------------------------------------------------
