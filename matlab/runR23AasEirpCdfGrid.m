@@ -796,6 +796,10 @@ function out = runR23AasEirpCdfGrid(varargin)
     opts.numMc       = getOpt(opts, 'numMc',       nestedParams.sim.numSnapshots);
     opts.azGridDeg   = getOpt(opts, 'azGridDeg',   nestedParams.sim.azGrid_deg);
     opts.elGridDeg   = getOpt(opts, 'elGridDeg',   nestedParams.sim.elGrid_deg);
+    if isnumeric(opts.elGridDeg) && any(abs(double(opts.elGridDeg(:))) > 90 + 1e-9)
+        error('runR23AasEirpCdfGrid:invalidElevation', ...
+            'elGridDeg values must be within [-90, 90] deg (elevation, not polar angle) (RT-39).');
+    end
     opts.binEdgesDbm = getOpt(opts, 'binEdgesDbm', nestedParams.sim.binEdges_dBm);
     opts.percentiles = getOpt(opts, 'percentiles', nestedParams.sim.percentiles);
     opts.seed        = getOpt(opts, 'seed',        nestedParams.sim.randomSeed);

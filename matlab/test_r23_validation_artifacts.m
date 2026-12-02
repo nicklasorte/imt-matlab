@@ -49,7 +49,6 @@ function [snapshot, out, tmpDir, presetName] = runMiniSnapshot()
     presetName = 'urban-baseline';
     params = r23ScenarioPreset(presetName);
     % Keep the run small -- this test is about export I/O, not modeling.
-    params.numSnapshots          = 5;
     params.sim.numSnapshots      = 5;
     params.sim.azGrid_deg        = [-30 0 30];
     params.sim.elGrid_deg        = [-5 0];

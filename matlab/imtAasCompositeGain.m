@@ -41,6 +41,14 @@ function compositeGainDbi = imtAasCompositeGain(azGridDeg, elGridDeg, ...
 
     validateSteerAngle(steerAzDeg, -180, 180, 'steerAzDeg');
     validateSteerAngle(steerElDeg,  -90,  90, 'steerElDeg');
+    % Observation elevation must be [-90, 90]: a polar angle (0..180)
+    % passed as elevation used to give values for a different direction in
+    % the panel frame (RT-39). (External beam sets keep their documented
+    % gain floor beyond +/-90 deg; this check is only on the analytic path.)
+    if isnumeric(elGrid) && any(abs(double(elGrid(:))) > 90 + 1e-9)
+        error('imtAasCompositeGain:invalidElevation', ...
+            'elGrid values must be within [-90, 90] deg (elevation, not polar angle).');
+    end
 
     [AZ, EL] = imtAasNormalizeGrid(azGridDeg, elGridDeg);
 

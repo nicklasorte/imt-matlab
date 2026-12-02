@@ -188,7 +188,7 @@ function results = test_activity_weighted_cdf()
     results = check(results, ok7, ...
         'T7: activityModel=''legacy'' byte-identical to omitting it (regression)');
 
-    % ---- T8: activityModel='frame' with SSB -> alphaUe + sweep floor -
+    % ---- T8: activityModel='frame' with SSB -> three-part mixture (RT-32) -
     fOpts = baseOpts;
     fOpts.activityWeightedCdf = true;
     fOpts.activityModel       = 'frame';
@@ -204,37 +204,45 @@ function results = test_activity_weighted_cdf()
     okPf = abs(AWf.activeFraction - expBud.alphaUe) < 1e-12 && ...
            strcmp(AWf.activityModel, 'frame');
 
-    % Exact per-cell mixture quantile (RT-18). Per cell and percentile,
-    % AWf.cellRegion is -1 (an on-state bin below the sweep floor), 0 (the
-    % floor itself) or +1 (an on-state bin above it).
-    floorF   = rf.ssb.timeAvg_dBm;
-    offMaskF = ~AWf.inOnRegion;
-    okHasOff = any(offMaskF);                      % [5 50] fall in the off region
-    okFloor  = okHasOff;
+    % Three-part mixture (RT-32): alphaIdle at the idle floor (default
+    % -Inf), alphaSweep at the per-cell sweep level, alphaUe on traffic.
+    % Checked against a brute-force sort-based quantile computed here.
+    fb = AWf.frameBudget;
+    okMass = abs(fb.alphaIdle + fb.alphaSweep + fb.alphaUe - 1) < 1e-12;
+    floorF = rf.ssb.timeAvg_dBm;
+    mids = 0.5 .* (rf.stats.binEdges(1:end-1) + rf.stats.binEdges(2:end));
+    [nA, nE, nB] = size(rf.stats.counts);
+    okFloor = okMass;
+    for ia = 1:nA
+        for ie = 1:nE
+            c = double(reshape(rf.stats.counts(ia, ie, :), 1, nB));
+            vals = [mids, floorF(ia, ie), -Inf];
+            w    = [fb.alphaUe .* c ./ sum(c), fb.alphaSweep, fb.alphaIdle];
+            [vals, ord] = sort(vals); cw = cumsum(w(ord));
+            for kk = 1:numel(AWf.percentiles)
+                kq = find(cw >= AWf.percentiles(kk) / 100 - 1e-9, 1, 'first');
+                okFloor = okFloor && (AWf.values(ia, ie, kk) == vals(kq));
+            end
+        end
+    end
+    % Region labels agree with the values (-2 idle, -1 below sweep, 0
+    % sweep, +1 traffic at or above the sweep level).
+    okNotInf = true;
     for kk = 1:numel(AWf.percentiles)
         reg  = AWf.cellRegion(:, :, kk);
         vals = AWf.values(:, :, kk);
-        okFloor = okFloor && isequaln(vals(reg == 0), floorF(reg == 0)) && ...
-            all(vals(reg == -1) < floorF(reg == -1)) && ...
-            all(vals(reg == 1) > floorF(reg == 1));
+        okNotInf = okNotInf && all(isinf(vals(reg == -2)) & vals(reg == -2) < 0) && ...
+            isequaln(vals(reg == 0), floorF(reg == 0)) && ...
+            all(vals(reg == -1) < floorF(reg == -1)) && all(vals(reg == 1) >= floorF(reg == 1));
     end
-    % Every requested percentile in the off region (Pon <= 0) sits at or
-    % below the floor in every cell.
-    okFloor = okFloor && all(AWf.cellRegion(:, :, offMaskF) <= 0, 'all');
-    % The off region radiates the (finite) sweep level, NOT -Inf.
-    okNotInf = all(isfinite(floorF(:))) && ...
-               ~any(isinf(AWf.values(:, :, offMaskF)), 'all');
-    % Above-floor cells still match the tested engine at Pon on the SAME stats.
-    onMaskF = AWf.inOnRegion;
-    expOnF  = eirp_percentile_maps(rf.stats, AWf.onPercentileEquivalent(onMaskF));
-    regOn   = AWf.cellRegion(:, :, onMaskF);
-    valsOn  = AWf.values(:, :, onMaskF);
-    okOnF   = isequaln(valsOn(regOn == 1), expOnF.values(regOn == 1)) && ...
-              all(diff(AWf.values, 1, 3) >= -1e-9, 'all');   % monotone
+    % Same frame budget drives the time-weighted grid (one model).
+    okOnF = strcmp(rf.timeWeighted.timeBudget.path, 'frame') && ...
+        abs(rf.timeWeighted.alphaUe - AWf.activeFraction) < 1e-12 && ...
+        all(diff(AWf.values, 1, 3) >= -1e-9, 'all');   % monotone
     ok8 = okPf && okFloor && okNotInf && okOnF;
     results = check(results, ok8, sprintf( ...
-        ['T8: frame model p=alphaUe=%.4f; off-region == out.ssb.timeAvg_dBm (not -Inf) ', ...
-         '(p=%d floor=%d notInf=%d on=%d)'], AWf.activeFraction, okPf, okFloor, okNotInf, okOnF));
+        ['T8: frame model p=alphaUe=%.4f; 3-part mixture == brute force, labels, one budget ', ...
+         '(p=%d mixture=%d labels=%d budget=%d)'], AWf.activeFraction, okPf, okFloor, okNotInf, okOnF));
 
     % ---- T9: activityModel='frame' with SSB disabled -> warn + fallback
     gOpts = baseOpts;
