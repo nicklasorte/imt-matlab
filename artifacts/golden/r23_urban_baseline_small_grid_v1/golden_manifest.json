@@ -34,11 +34,12 @@
     99
   ],
   "expectedSelfCheckStatus": "pass",
-  "expectedObservedMaxGridEirp_dBm": 76.558438223369919,
-  "expectedMaxPercentileAcrossGrid_dBm": 76.5,
-  "createdBy": "r23GoldenReferenceScenario v1",
-  "createdUtc": "2026-05-05T23:42:37Z",
-  "repoCommitSha": "0c4ea802f4c0e6254ab2f3bc3f39a08e06b5edf0",
+  "expectedObservedMaxGridEirp_dBm": 73.40589326563871,
+  "expectedMaxPercentileAcrossGrid_dBm": 73.5,
+  "goldenRunOptions": {},
+  "createdBy": "freezeR23GoldenReference",
+  "createdUtc": "2026-12-02T02:25:16Z",
+  "repoCommitSha": "0c975d50f33a6bc186d06e381068b826023552bd",
   "tolerances": {
     "absToleranceDeterministicEirp_dB": 1E-6,
     "absTolerancePercentileBinned_dB": 0.51,

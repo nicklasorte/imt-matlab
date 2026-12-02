@@ -322,6 +322,10 @@
   "beamCodebook": {
     "enable": false
   },
+  "externalBeamFile": "",
+  "externalBeamsetChecksum": "",
+  "numExternalBeams": 0,
+  "externalBeamset": [],
   "computePointingHeatmap": true,
   "computePointingHistogram": false,
   "pointingHistogramAzBinsDeg": [
@@ -491,9 +495,9 @@
   "includesCoordinationDistance": false,
   "includesMultiSiteAggregation": false,
   "notes": "R23 Extended AAS antenna-face EIRP CDF-grid only. No path loss, no receiver antenna gain, no I / N, no propagation, no coordination distance, no 19-site laydown. CDF/percentiles describe Monte Carlo source-side snapshots over UE-driven beam pointings; they are NOT a time-probability distribution beyond the Monte Carlo ensemble.",
-  "createdAtIso": "2026-06-15T00:54:33Z",
-  "validationTimestampUtc": "2026-06-15T00:54:33Z",
-  "repoCommitSha": "74d6b57fca587fe354b673cd8d391e4c00e994e0",
+  "createdAtIso": "2026-12-02T02:25:25Z",
+  "validationTimestampUtc": "2026-12-02T02:25:25Z",
+  "repoCommitSha": "0c975d50f33a6bc186d06e381068b826023552bd",
   "matlabVersion": "25.2.0.3150157 (R2025b) Update 4 (R2025b)",
   "platform": "mac-maca64",
   "includesSsbSweep": false,

@@ -2,12 +2,12 @@
   "powerSemantics": {
     "expectedSectorPeakEirp_dBm": 78.3,
     "expectedPerBeamPeakEirp_dBm": 73.528787452803371,
-    "observedMaxGridEirp_dBm": 76.576471656069685,
-    "peakShortfall_dB": -3.0476842032663143,
+    "observedMaxGridEirp_dBm": 73.406650880587719,
+    "peakShortfall_dB": 0.122136572215652,
     "tolerance_dB": 1E-6,
     "warnShortfallThreshold_dB": 3,
     "splitSectorPower": true,
     "status": "pass",
-    "message": "power self-check pass: observedMaxGridEirp_dBm=76.5765, expectedPerBeamPeakEirp_dBm=73.5288, expectedSectorPeakEirp_dBm=78.3000."
+    "message": "power self-check pass: observedMaxGridEirp_dBm=73.4067, expectedPerBeamPeakEirp_dBm=73.5288, expectedSectorPeakEirp_dBm=78.3000."
   }
 }

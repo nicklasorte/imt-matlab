@@ -3,9 +3,9 @@ R23 AAS EIRP Validation Snapshot
 
 Provenance
   matlabVersion          : 25.2.0.3150157 (R2025b) Update 4 (R2025b)
-  repoCommitSha          : 74d6b57fca587fe354b673cd8d391e4c00e994e0
+  repoCommitSha          : 0c975d50f33a6bc186d06e381068b826023552bd
   platform               : mac-maca64
-  validationTimestampUtc : 2026-06-15T00:54:33Z
+  validationTimestampUtc : 2026-12-02T02:25:25Z
 
 Scenario
   scenarioPreset         : urban-baseline
@@ -19,10 +19,10 @@ Scenario
 
 Power-semantics self-check
   status                 : pass
-  observedMaxGridEirp_dBm: 76.57647166
+  observedMaxGridEirp_dBm: 73.40665088
   expectedSectorPeak_dBm : 78.3
   expectedPerBeamPeak_dBm: 73.52878745
-  peakShortfall_dB       : -3.047684203
+  peakShortfall_dB       : 0.1221365722
   tolerance_dB           : 1e-06
 
 Scope

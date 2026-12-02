@@ -34,14 +34,14 @@
     99
   ],
   "expectedSelfCheckStatus": "pass",
-  "expectedObservedMaxGridEirp_dBm": 89.056698416751757,
-  "expectedMaxPercentileAcrossGrid_dBm": 89.5,
+  "expectedObservedMaxGridEirp_dBm": 85.938686037793914,
+  "expectedMaxPercentileAcrossGrid_dBm": 85.5,
   "goldenRunOptions": {
     "aasGeometryPreset": "ctia_7ghz_1x6"
   },
   "createdBy": "freezeR23GoldenReference",
-  "createdUtc": "2026-06-15T00:54:34Z",
-  "repoCommitSha": "74d6b57fca587fe354b673cd8d391e4c00e994e0",
+  "createdUtc": "2026-12-02T02:25:32Z",
+  "repoCommitSha": "0c975d50f33a6bc186d06e381068b826023552bd",
   "tolerances": {
     "absToleranceDeterministicEirp_dB": 1E-6,
     "absTolerancePercentileBinned_dB": 0.51,

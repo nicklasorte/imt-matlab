@@ -34,14 +34,14 @@
     99
   ],
   "expectedSelfCheckStatus": "pass",
-  "expectedObservedMaxGridEirp_dBm": 76.576471656069685,
-  "expectedMaxPercentileAcrossGrid_dBm": 76.5,
+  "expectedObservedMaxGridEirp_dBm": 73.406650880587719,
+  "expectedMaxPercentileAcrossGrid_dBm": 73.5,
   "goldenRunOptions": {
     "outputFrame": "panel"
   },
   "createdBy": "freezeR23GoldenReference",
-  "createdUtc": "2026-06-15T00:54:33Z",
-  "repoCommitSha": "74d6b57fca587fe354b673cd8d391e4c00e994e0",
+  "createdUtc": "2026-12-02T02:25:25Z",
+  "repoCommitSha": "0c975d50f33a6bc186d06e381068b826023552bd",
   "tolerances": {
     "absToleranceDeterministicEirp_dB": 1E-6,
     "absTolerancePercentileBinned_dB": 0.51,

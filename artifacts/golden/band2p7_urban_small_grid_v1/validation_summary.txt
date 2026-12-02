@@ -1,11 +1,13 @@
-R23 AAS EIRP Validation Snapshot
-================================
+2.7 GHz AAS EIRP Validation Snapshot
+====================================
+
+Regression anchor only, not a physical result.
 
 Provenance
   matlabVersion          : 25.2.0.3150157 (R2025b) Update 4 (R2025b)
-  repoCommitSha          : e9677fbc8ef39b2d650d30f5131e64a57d254c78
+  repoCommitSha          : 0c975d50f33a6bc186d06e381068b826023552bd
   platform               : mac-maca64
-  validationTimestampUtc : 2026-11-17T13:06:11Z
+  validationTimestampUtc : 2026-12-02T02:25:37Z
 
 Scenario
   scenarioPreset         : 2p7ghz-urban
@@ -19,10 +21,10 @@ Scenario
 
 Power-semantics self-check
   status                 : pass
-  observedMaxGridEirp_dBm: 84.0965675
+  observedMaxGridEirp_dBm: 82.69445802
   expectedSectorPeak_dBm : 85
   expectedPerBeamPeak_dBm: 80.22878745
-  peakShortfall_dB       : -3.867780049
+  peakShortfall_dB       : -2.465670572
   tolerance_dB           : 1e-06
 
 Scope
