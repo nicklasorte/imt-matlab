@@ -44,6 +44,9 @@ function A_A = imt2020_composite_pattern(azim, elev, azim_i, elev_i, ...
     validateattributes(azim_i, {'numeric'}, {'real','scalar','>=',-180,'<=',180});
     validateattributes(elev_i, {'numeric'}, {'real','scalar','>=', -90,'<=', 90});
     validateattributes(rho,    {'numeric'}, {'real','scalar','>=',0,'<=',1});
+    validateattributes(d_H,    {'numeric'}, {'real','scalar','finite','nonnegative'});   % RT-40
+    validateattributes(d_V,    {'numeric'}, {'real','scalar','finite','nonnegative'});   % RT-40
+    validateattributes(G_Emax, {'numeric'}, {'real','scalar','finite'});                 % RT-40
     validateattributes(N_H,    {'numeric'}, {'integer','positive','scalar'});
     validateattributes(N_V,    {'numeric'}, {'integer','positive','scalar'});
 

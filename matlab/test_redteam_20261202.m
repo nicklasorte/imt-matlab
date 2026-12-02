@@ -241,7 +241,7 @@ function results = check_RT43(results, ~)
     okA = gPos - gNeg > 10;
     % (b) rho at the steering direction: AF = N = 128 (8 x 16), so
     %     G(rho) - G(1) = 10*log10((1 + rho*(N-1)) / N);
-    %     rho = 0.8 -> 10*log10(102.6/128) = -0.96061 dB.
+    %     rho = 0.8 -> 10*log10(102.6/128) = -0.96063 dB.
     p8 = p; p8.rho = 0.8;
     dRho = imtAasCompositeGain(0, -9, 0, -9, p8) - imtAasCompositeGain(0, -9, 0, -9, p);
     okB = abs(dRho - 10 * log10(102.6 / 128)) < 1e-9;
@@ -264,7 +264,7 @@ function results = check_RT43(results, ~)
         a.mechanicalDowntilt_deg == g.mechanicalDowntiltDeg && ...
         a.elementGain_dBi == g.elementGainDbi;
     results = check(results, okA && okB && okC && okD, sprintf( ...
-        'RT-43: az side %d (%.1f dB), rho 0.8 delta %.5f dB (expected -0.96061), preset literals %d, preset == band %d', ...
+        'RT-43: az side %d (%.1f dB), rho 0.8 delta %.5f dB (expected -0.96063), preset literals %d, preset == band %d', ...
         okA, gPos - gNeg, dRho, okC, okD));
 end
 

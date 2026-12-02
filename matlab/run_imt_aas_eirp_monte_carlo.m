@@ -47,6 +47,14 @@ function stats = run_imt_aas_eirp_monte_carlo(cfg, mcOpts)
         error('run_imt_aas_eirp_monte_carlo:missingOpts', ...
             'mcOpts struct is required.');
     end
+    % Unknown mcOpts names fail closed (RT-33).
+    knownMc = {'numMc', 'seed', 'azGrid', 'elGrid', 'binEdges', 'beamSampler', ...
+        'combineBeams', 'mcChunkSize', 'progressEvery'};
+    badMc = setdiff(fieldnames(mcOpts), knownMc);
+    if ~isempty(badMc)
+        error('run_imt_aas_eirp_monte_carlo:unknownOption', ...
+            'Unknown mcOpts field(s): %s.', strjoin(badMc.', ', '));
+    end
     if ~isfield(mcOpts, 'numMc') || ~isPositiveInteger(mcOpts.numMc)   % RT-22
         error('run_imt_aas_eirp_monte_carlo:badNumMc', ...
             'mcOpts.numMc must be a positive integer.');
@@ -82,7 +90,7 @@ function stats = run_imt_aas_eirp_monte_carlo(cfg, mcOpts)
     if isfield(mcOpts, 'seed') && ~isempty(mcOpts.seed)
         callerRngState = rng;
         restoreCallerRng = onCleanup(@() rng(callerRngState)); %#ok<NASGU>
-        rng(mcOpts.seed);
+        rng(mcOpts.seed, 'twister');   % fixed generator (RT-36)
     end
 
     azGrid = mcOpts.azGrid(:).';

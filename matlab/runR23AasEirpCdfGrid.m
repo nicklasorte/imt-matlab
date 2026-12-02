@@ -698,6 +698,12 @@ function out = runR23AasEirpCdfGrid(varargin)
 
     % ---- argument resolution ----------------------------------------
     [opts, nestedParams, geom, resolveInfo] = resolveInputs(varargin);
+    % Unknown nested-params field names fail closed (RT-33), and the
+    % deployment values must be physical (RT-39).
+    if resolveInfo.nestedSupplied
+        checkNestedParamsNames(nestedParams);
+    end
+    checkDeploymentValues(nestedParams);
 
     % ---- apply AAS geometry preset to nested params -----------------
     % The preset selects the radiating-subarray geometry (R23 1x3 default
@@ -941,6 +947,24 @@ function out = runR23AasEirpCdfGrid(varargin)
     opts.tddActivityFactor    = getOpt(opts, 'tddActivityFactor',    nestedParams.bs.tddActivityFactor);
     opts.networkLoadingFactor = getOpt(opts, 'networkLoadingFactor', nestedParams.bs.networkLoadingFactor);
     opts.activityOffFloorDbm  = getOpt(opts, 'activityOffFloorDbm',  -Inf);
+    % Flags must be logical or 0/1 scalars (RT-39): a char 'false' or 'no'
+    % used to read as true.
+    flagNames = {'clampElevation', 'activityWeightedCdf', 'computePointingHeatmap', ...
+        'computePointingHistogram', 'pointingWeightedMap', 'splitSectorPower'};
+    for iFlag = 1:numel(flagNames)
+        if isfield(opts, flagNames{iFlag})
+            v = opts.(flagNames{iFlag});
+            if ~((islogical(v) || (isnumeric(v) && isreal(v) && ismember(v, [0 1]))) && isscalar(v))
+                error('runR23AasEirpCdfGrid:invalidFlag', ...
+                    'opts.%s must be a logical scalar (true/false or 1/0).', flagNames{iFlag});
+            end
+        end
+    end
+    v = opts.activityOffFloorDbm;
+    if ~(isnumeric(v) && isreal(v) && isscalar(v) && ~isnan(v) && v < Inf)
+        error('runR23AasEirpCdfGrid:invalidActivityOffFloor', ...
+            'opts.activityOffFloorDbm must be a finite scalar or -Inf (RT-39).');
+    end
     if opts.activityWeightedCdf
         opts.activityModel        = validateActivityModel(opts.activityModel);
         opts.activityOffFloorUses = validateActivityOffFloorUses(opts.activityOffFloorUses);
@@ -1101,7 +1125,7 @@ function out = runR23AasEirpCdfGrid(varargin)
     if ~isempty(opts.seed)
         callerRngState = rng;
         restoreCallerRng = onCleanup(@() rng(callerRngState)); %#ok<NASGU>
-        rng(opts.seed);
+        rng(opts.seed, 'twister');   % fixed generator (RT-36)
     end
 
     sectorOpts = struct( ...
@@ -1138,6 +1162,12 @@ function out = runR23AasEirpCdfGrid(varargin)
     % per-draw cube), in the same streaming spirit as `stats` / `layAgg`.
     prbWeightingEnabled = isstruct(opts.prbWeighting) && ...
         isfield(opts.prbWeighting, 'enable') && opts.prbWeighting.enable;
+    if prbWeightingEnabled && ~logical(opts.splitSectorPower)
+        % PRB shares split the sector power; with no split every beam is at
+        % full power and the weighting would be silently ignored (RT-38).
+        error('runR23AasEirpCdfGrid:prbRequiresSplit', ...
+            'opts.prbWeighting requires splitSectorPower = true.');
+    end
     if prbWeightingEnabled
         prbAgg = struct( ...
             'perBeamMin', inf, 'perBeamMax', -inf, 'perBeamSum', 0, 'perBeamCount', 0, ...
@@ -1626,6 +1656,7 @@ function out = runR23AasEirpCdfGrid(varargin)
     metadata.mechanicalDowntiltDeg = params.mechanicalDowntiltDeg;
     metadata.subarrayDowntiltDeg   = params.subarrayDowntiltDeg;
     metadata.seed                  = opts.seed;
+    metadata.rngGenerator          = 'twister';   % rng(seed, 'twister') (RT-36)
     metadata.randomSeed            = opts.seed;
     metadata.outputFrame           = opts.outputFrame;
     % ---- output domain / gain heatmap (additive) -------------------
@@ -1900,6 +1931,28 @@ function out = runR23AasEirpCdfGrid(varargin)
     % and the SSB beams are deterministic (no RNG draws), so the OFF path
     % and the fixed-seed traffic outputs are unchanged.
     if isstruct(opts.ssb) && isfield(opts.ssb, 'enable') && opts.ssb.enable
+        % With the 'frame' activity model, the SSB time-weighted grid uses
+        % the same frame budget as the activity CDF, so the two share one
+        % alphaUe (RT-32). An explicit legacy budget is kept, with a warning.
+        if opts.activityWeightedCdf && strcmpi(char(opts.activityModel), 'frame')
+            tbIn = struct();
+            if isfield(opts.ssb, 'timeBudget') && isstruct(opts.ssb.timeBudget)
+                tbIn = opts.ssb.timeBudget;
+            end
+            if ~isfield(tbIn, 'frame')
+                if isempty(fieldnames(tbIn))
+                    tbIn.frame = struct('csirsUe', ...
+                        struct('numUes', double(opts.numUesPerSector)));
+                    opts.ssb.timeBudget = tbIn;
+                else
+                    warning('runR23AasEirpCdfGrid:activityFrameLegacyBudget', ...
+                        ['activityModel=''frame'' with a legacy opts.ssb.timeBudget: ' ...
+                         'the time-weighted grid uses the legacy budget and the ' ...
+                         'activity CDF uses the frame budget, so their duty cycles ' ...
+                         'differ. Use opts.ssb.timeBudget.frame for one model.']);
+                end
+            end
+        end
         ssbResult        = imtAasSsbOption(azGrid, elGrid, params, sector, stats, opts.ssb);
         out.ssb          = ssbResult.ssb;
         out.timeWeighted = ssbResult.timeWeighted;
@@ -1982,6 +2035,10 @@ function out = runR23AasEirpCdfGrid(varargin)
         % At Pout = 100*(1-p), the CDF has accumulated exactly the off-state
         % mass, so the quantile is still the off floor. With p=1 there is no
         % off-state mass, and p0 follows the raw empirical minimum.
+        % Pon within 1e-9 of 0 is the boundary itself (for example P85 with
+        % p = 0.75*0.2 = 0.15000000000000002): it belongs to the off atom
+        % (RT-37).
+        Pon(abs(Pon) < 1e-9) = 0;
         onMask = Pon > 0 | p == 1;                     % requested pct in "on" region
         if isscalar(offFloor)
             awVals = repmat(offFloor, NazAw, NelAw, numel(Pout));
@@ -2038,6 +2095,32 @@ function out = runR23AasEirpCdfGrid(varargin)
                 awVals(:, :, j)   = reshape(vals, NazAw, NelAw);
                 awRegion(:, :, j) = reshape(reg, NazAw, NelAw);
             end
+        end
+
+        % 'frame' model: exact three-part mixture (RT-32). The off mass
+        % (1 - alphaUe) splits into the SSB sweep (alphaSweep, at the
+        % per-cell sweep level) and idle (alphaIdle, nothing radiated, at
+        % opts.activityOffFloorDbm, default -Inf). Before 2026-12-02 the
+        % whole off mass sat at the sweep level, which read high and
+        % disagreed with timeWeighted.avg_dBm by a median of about 6 dB.
+        % cellRegion: -2 idle, -1 traffic below the sweep level, 0 sweep,
+        % +1 traffic at or above the sweep level.
+        if strcmp(activityModel, 'frame')
+            sweepLevel = offFloor;
+            idleFloor  = opts.activityOffFloorDbm;
+            [awVals, src] = imtAasActivityMixtureQuantile(stats, Pout, ...
+                frameBudget.alphaUe, {sweepLevel, idleFloor}, ...
+                [frameBudget.alphaSweep, frameBudget.alphaIdle]);
+            if isscalar(sweepLevel)
+                sweepCube = repmat(sweepLevel, NazAw, NelAw, numel(Pout));
+            else
+                sweepCube = repmat(sweepLevel, 1, 1, numel(Pout));
+            end
+            awRegion = int8(ones(size(awVals)));
+            awRegion(src == 0 & awVals < sweepCube) = -1;
+            awRegion(src == 1) = 0;
+            awRegion(src == 2) = -2;
+            onMask = squeeze(any(any(src == 0, 1), 2)).';
         end
 
         awMaps = struct( ...
@@ -3013,11 +3096,12 @@ end
 function s = activityModelNote(model)
 %ACTIVITYMODELNOTE Human-readable note describing the activity CDF model.
     if strcmp(model, 'frame')
-        s = ['Frame-budget activity model: p = alphaUe from ', ...
-             'imtAasDlFrameTimeBudget (TS 38.214 symbol counting). The ', ...
-             'off region radiates the always-on per-cell SSB sweep floor, ', ...
-             'so F(x) = (1-p)*sweepFloor + p*F_on(traffic), consistent with ', ...
-             'timeWeighted.avg_dBm. NOT a flat dB shift.'];
+        s = ['Frame-budget activity model: three-part mixture from ', ...
+             'imtAasDlFrameTimeBudget (TS 38.214 symbol counting): ', ...
+             'F(x) = alphaIdle*1[x >= idle floor] + alphaSweep*1[x >= SSB ', ...
+             'sweep level] + alphaUe*F_on(traffic). Its linear mean equals ', ...
+             'timeWeighted.avg_dBm when the idle floor is -Inf. NOT a flat ', ...
+             'dB shift.'];
     else
         s = ['Probability-of-transmission activity model (p = tdd*load); ', ...
              'full peak EIRP a fraction p of the time. Percentiles below ', ...
@@ -3547,6 +3631,85 @@ function beams = keepBeamsSubset(beams, keep)
         f = perBeam{i};
         if isfield(beams, f) && numel(beams.(f)) == n
             beams.(f) = beams.(f)(keep);
+        end
+    end
+end
+
+function checkNestedParamsNames(p)
+%CHECKNESTEDPARAMSNAMES Error on a nested-params field that no default
+% params tree has (RT-33). The reference is the union of r23DefaultParams
+% and imtBandDefaultParams('2p7ghz') for both environments; fields under
+% .metadata are free-form.
+    persistent ref
+    if isempty(ref)
+        ref = r23DefaultParams('urban');
+        trees = {r23DefaultParams('suburban'), ...
+            imtBandDefaultParams('2p7ghz', 'urban'), ...
+            imtBandDefaultParams('2p7ghz', 'suburban')};
+        for i = 1:numel(trees)
+            ref = mergeTree(ref, trees{i});
+        end
+    end
+    bad = unknownPaths(p, ref, '');
+    if ~isempty(bad)
+        hints = cell(size(bad));
+        for i = 1:numel(bad)
+            hints{i} = bad{i};
+        end
+        error('runR23AasEirpCdfGrid:unknownParamsField', ...
+            'Unknown nested params field(s): %s.', strjoin(hints, ', '));
+    end
+end
+
+function t = mergeTree(t, u)
+    f = fieldnames(u);
+    for i = 1:numel(f)
+        if isfield(t, f{i}) && isstruct(t.(f{i})) && isstruct(u.(f{i})) && ...
+                isscalar(t.(f{i})) && isscalar(u.(f{i}))
+            t.(f{i}) = mergeTree(t.(f{i}), u.(f{i}));
+        elseif ~isfield(t, f{i})
+            t.(f{i}) = u.(f{i});
+        end
+    end
+end
+
+function bad = unknownPaths(s, ref, prefix)
+    bad = {};
+    if ~isstruct(s) || ~isscalar(s)
+        return
+    end
+    f = fieldnames(s);
+    for i = 1:numel(f)
+        path = [prefix f{i}];
+        if ~isfield(ref, f{i})
+            m = fieldnames(ref);
+            m = m(strcmpi(m, f{i}));
+            if isempty(m)
+                bad{end+1} = path; %#ok<AGROW>
+            else
+                bad{end+1} = sprintf('%s (did you mean %s%s?)', path, prefix, m{1}); %#ok<AGROW>
+            end
+        elseif strcmp(path, 'metadata')
+            continue
+        elseif isstruct(ref.(f{i})) && isscalar(ref.(f{i}))
+            bad = [bad, unknownPaths(s.(f{i}), ref.(f{i}), [path '.'])]; %#ok<AGROW>
+        end
+    end
+end
+
+function checkDeploymentValues(p)
+%CHECKDEPLOYMENTVALUES Positive finite deployment geometry (RT-39).
+    if ~isstruct(p) || ~isfield(p, 'deployment') || ~isstruct(p.deployment)
+        return
+    end
+    names = {'cellRadius_m', 'bsHeight_m'};
+    for i = 1:numel(names)
+        if isfield(p.deployment, names{i})
+            v = p.deployment.(names{i});
+            if ~(isnumeric(v) && isreal(v) && isscalar(v) && isfinite(v) && v > 0)
+                error('runR23AasEirpCdfGrid:invalidDeployment', ...
+                    'params.deployment.%s must be a finite positive scalar.', names{i});
+            end
         end
     end
 end

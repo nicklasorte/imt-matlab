@@ -168,6 +168,12 @@ function offsets = imtAasEpreOffsets(cfg)
         error('imtAasEpreOffsets:invalidCsirsOffset', ...
             'csirsPowerOffsetSsDb must be a finite real scalar [dB].');
     end
+    % TS 38.331 NZP-CSI-RS-Resource powerControlOffsetSS is ENUMERATED
+    % {db-3, db0, db3, db6} (RT-39).
+    if ~ismember(double(csirsPowerOffsetSsDb), [-3 0 3 6])
+        error('imtAasEpreOffsets:invalidCsirsOffset', ...
+            'csirsPowerOffsetSsDb must be one of -3, 0, 3, 6 dB (TS 38.331 powerControlOffsetSS).');
+    end
     csirsOffsetDb = double(csirsPowerOffsetSsDb);
 
     % ---- hottest occupied RE ----------------------------------------

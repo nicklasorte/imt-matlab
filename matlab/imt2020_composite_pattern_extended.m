@@ -105,6 +105,16 @@ function [gain_dBi, rawGain_dBi, rawPeak_dBi] = ...
     validateattributes(cfg.N_V, {'numeric'}, {'integer','positive','scalar'});
     validateattributes(cfg.subarray.numVerticalElements, {'numeric'}, ...
         {'integer','positive','scalar'});
+    % Physical-range checks (RT-40): out-of-range or NaN values used to
+    % give a plausible map that peak normalization renormalized to the
+    % stated peak.
+    validateattributes(cfg.rho, {'numeric'}, {'real','scalar','finite','>=',0,'<=',1}, mfilename, 'cfg.rho');
+    validateattributes(cfg.d_H, {'numeric'}, {'real','scalar','finite','nonnegative'}, mfilename, 'cfg.d_H');
+    validateattributes(cfg.d_V, {'numeric'}, {'real','scalar','finite','nonnegative'}, mfilename, 'cfg.d_V');
+    validateattributes(cfg.subarray.d_V, {'numeric'}, {'real','scalar','finite','nonnegative'}, mfilename, 'cfg.subarray.d_V');
+    validateattributes(cfg.subarray.downtiltDeg, {'numeric'}, {'real','scalar','finite','>=',-90,'<=',90}, mfilename, 'cfg.subarray.downtiltDeg');
+    validateattributes(cfg.peakGain_dBi, {'numeric'}, {'real','scalar','finite'}, mfilename, 'cfg.peakGain_dBi');
+    validateattributes(cfg.mechanicalDowntiltDeg, {'numeric'}, {'real','scalar','finite','>=',-90,'<=',90}, mfilename, 'cfg.mechanicalDowntiltDeg');
 
     tilt = cfg.mechanicalDowntiltDeg;
 

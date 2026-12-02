@@ -18,7 +18,7 @@ function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, stee
 %   STEERAZDEG, STEERELDEG   scalar steering direction [deg], the first
 %               candidate location of the peak.
 %
-%   Method (deterministic, no RNG; 4 calls to GAINFCN):
+%   Method (deterministic, no RNG):
 %     1. Coarse global pass: azimuth -180:4:180, elevation -90:3:90.
 %     2. Candidates: the steering direction plus the six highest LOCAL
 %        MAXIMA of the coarse grid (cells >= their 8 neighbours, azimuth
@@ -26,16 +26,21 @@ function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, stee
 %        a local maximum, so a grating or sub-array lobe enters the
 %        candidate list by rank among lobes even when it is sampled off its
 %        peak; sidelobes are far below the main and grating lobes.
-%     3. Three nested local passes refine every candidate at once, each a
-%        13 x 13 window centered on that candidate's best point so far:
-%        half-widths 3, 0.5, 0.05 deg (steps 0.5, 0.083, 0.0083 deg).
-%        Elevation is clamped to [-90, 90] and azimuth wrapped to
+%     3. Three window sizes refine every candidate at once, each a 13 x 13
+%        window centered on that candidate's best point so far: half-widths
+%        3, 0.5, 0.05 deg (steps 0.5, 0.083, 0.0083 deg). At each size the
+%        window re-centers and repeats until the best point stops moving
+%        (at most 60 repeats), so a candidate can travel any distance along
+%        a lobe. Elevation is clamped to [-90, 90] and azimuth wrapped to
 %        [-180, 180].
 %     4. PEAKDBI is the maximum of every evaluated point.
-%   The narrowest lobes in this repo are the R23 8x16 vertical lobes
-%   (8 rows at 2.1 wavelengths, half-power width about 3 deg); azimuth
-%   lobes are at least about 6 deg wide. The final local step leaves a
-%   peak error well below 1e-5 dB.
+%   Measured accuracy (red team RT-34 sweeps, 2026-12-02): against a
+%   0.05 deg reference grid, the miss is below 1e-4 dB for the R23 8x16,
+%   CTIA 1x6, micro 8x8 and 2.7 GHz 4x8 arrays at every steering direction
+%   checked, including steering beyond +/-60 deg azimuth. The final window
+%   step (0.0083 deg) bounds the residual for a smooth peak; arrays much
+%   larger than these (more than about 16 rows at 2 wavelengths) are not
+%   characterized.
 
     if ~isa(gainFcn, 'function_handle')
         error('imtAasPatternPeakSearch:invalidGainFcn', ...
@@ -85,25 +90,44 @@ function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, stee
     u = linspace(-1, 1, 13);
     [U, V] = ndgrid(u, u);                         % 13 x 13 window offsets
     for h = [3, 0.5, 0.05]
-        % All candidate windows side by side: 13 x (13*nCand) paired points.
-        A = zeros(13, 13 * nCand);
-        E = zeros(13, 13 * nCand);
-        for c = 1:nCand
-            cols = (c - 1) * 13 + (1:13);
-            A(:, cols) = wrapAz(candAz(c) + h .* U);
-            E(:, cols) = min(max(candEl(c) + h .* V, -90), 90);
-        end
-        G = evalPaired(gainFcn, A, E);
-        for c = 1:nCand
-            cols = (c - 1) * 13 + (1:13);
-            Gw = G(:, cols);
-            [gmax, k] = max(Gw(:));
-            if gmax > best(c)
-                best(c) = gmax;
-                Aw = A(:, cols);
-                Ew = E(:, cols);
-                candAz(c) = Aw(k);
-                candEl(c) = Ew(k);
+        % At each window size, re-center and repeat until no candidate's
+        % best point moves, so a candidate can climb any distance along a
+        % lobe before the window shrinks (RT-34: a single pass per size
+        % limited travel to 3.55 deg and missed peaks by up to 0.30 dB for
+        % steering beyond about +/-64 deg azimuth). Each repeat is one call
+        % to GAINFCN; at most 60 repeats per size.
+        active = true(nCand, 1);
+        for rep = 1:60
+            ia = find(active);
+            if isempty(ia)
+                break
+            end
+            nA = numel(ia);
+            A = zeros(13, 13 * nA);
+            E = zeros(13, 13 * nA);
+            for t = 1:nA
+                c = ia(t);
+                cols = (t - 1) * 13 + (1:13);
+                A(:, cols) = wrapAz(candAz(c) + h .* U);
+                E(:, cols) = min(max(candEl(c) + h .* V, -90), 90);
+            end
+            G = evalPaired(gainFcn, A, E);
+            for t = 1:nA
+                c = ia(t);
+                cols = (t - 1) * 13 + (1:13);
+                Gw = G(:, cols);
+                [gmax, k] = max(Gw(:));
+                if gmax > best(c)
+                    best(c) = gmax;
+                    Aw = A(:, cols);
+                    Ew = E(:, cols);
+                    moved = Aw(k) ~= candAz(c) || Ew(k) ~= candEl(c);
+                    candAz(c) = Aw(k);
+                    candEl(c) = Ew(k);
+                    active(c) = moved;
+                else
+                    active(c) = false;
+                end
             end
         end
     end

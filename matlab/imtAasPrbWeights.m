@@ -143,7 +143,18 @@ function out = imtAasPrbWeights(layerUeIndex, prbCfg)
     end
 
     % ---- resolve + validate config ----------------------------------
-    mode   = resolveMode(getf(prbCfg, 'mode', 'random'));
+    % weights without an explicit mode mean 'fixed'; weights with mode
+    % 'random' are an error, not silently ignored (RT-38).
+    hasWeights = isfield(prbCfg, 'weights') && ~isempty(prbCfg.weights);
+    if hasWeights && ~isfield(prbCfg, 'mode')
+        mode = 'fixed';
+    else
+        mode = resolveMode(getf(prbCfg, 'mode', 'random'));
+    end
+    if hasWeights && ~strcmp(mode, 'fixed')
+        error('imtAasPrbWeights:weightsRequireFixed', ...
+            'prbWeighting.weights is only used with mode ''fixed'' (got ''%s'').', mode);
+    end
     spread = getf(prbCfg, 'spread', 0.5);
 
     % ---- per-UE share vector f (1 x Nue, sum = 1) -------------------

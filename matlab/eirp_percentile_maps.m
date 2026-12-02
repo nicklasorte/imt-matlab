@@ -44,7 +44,11 @@ function pmaps = eirp_percentile_maps(stats, percentiles)
         target = percentiles(j) ./ 100;
         % First bin with cdf >= target. For p0, also require positive mass so
         % the result is the lowest occupied bin, not the first configured bin.
-        ge = (cdf >= target) & ((target > 0) | (cdf > 0));
+        % A 1e-9 tolerance absorbs floating-point error in TARGET (for
+        % example 99.9/100 > 999/1000), so a percentile that falls exactly
+        % on a cumulative count isn't pushed one sample high (RT-37).
+        % Integer percentiles with integer counts are unaffected.
+        ge = (cdf >= target - 1e-9) & ((target > 0) | (cdf > 0));
         % handle empty cells (no draws)
         anyGE = any(ge, 2);
         idx = ones(Naz*Nel, 1);

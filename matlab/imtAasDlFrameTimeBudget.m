@@ -105,6 +105,33 @@ function budget = imtAasDlFrameTimeBudget(cfg)
             'Unknown frame cfg field(s): %s.', strjoin(badNames.', ', '));
     end
 
+    % Unknown fields inside the sub-structs fail closed too (RT-33).
+    subFields = struct( ...
+        'tdd',           {{'dlSlots', 'periodSlots', 'specialDlSymbols', 'ulSlots'}}, ...
+        'ssb',           {{'L', 'period_ms', 'symbolsPerBlock'}}, ...
+        'sib',           {{'enable', 'symbolsPerSsbPeriod'}}, ...
+        'pdcch',         {{'broadcastShare', 'coresetSymbols'}}, ...
+        'trs',           {{'enable', 'mapClass', 'numSets', 'period_ms', 'symbolsPerSet'}}, ...
+        'csirsUe',       {{'enable', 'numUes', 'period_slots', 'symbolsPerUe'}}, ...
+        'csirsBeamMgmt', {{'enable', 'period_ms', 'symbolsPerPeriod'}}, ...
+        'prs',           {{'enable', 'period_slots', 'symbolsPerPeriod'}}, ...
+        'pdsch',         {{'L', 'mappingType'}});
+    subNames = fieldnames(subFields);
+    for iSub = 1:numel(subNames)
+        nm = subNames{iSub};
+        if isfield(cfg, nm)
+            if ~isstruct(cfg.(nm))
+                error('imtAasDlFrameTimeBudget:badSubStruct', ...
+                    'Frame cfg field %s must be a struct.', nm);
+            end
+            bad = setdiff(fieldnames(cfg.(nm)), subFields.(nm));
+            if ~isempty(bad)
+                error('imtAasDlFrameTimeBudget:unknownField', ...
+                    'Unknown frame cfg field(s) %s.%s.', nm, strjoin(bad.', [', ' nm '.']));
+            end
+        end
+    end
+
     % ---- numerology (TS 38.211 clause 4.2; mu = log2(scs/15)) --------
     scs_kHz     = getf(cfg, 'scs_kHz', 30);
     if ~(isnumeric(scs_kHz) && isscalar(scs_kHz) && ismember(scs_kHz, [15 30 60 120 240]))
@@ -148,12 +175,15 @@ function budget = imtAasDlFrameTimeBudget(cfg)
     ssbL            = getf(ssb, 'L',               8);   % SS/PBCH blocks = sweep beams
     ssbSymbolsBlock = getf(ssb, 'symbolsPerBlock', 4);   % 4 OFDM symbols / SS/PBCH block
     ssbPeriod_ms    = getf(ssb, 'period_ms',       20);  % 20 ms default SSB period
+    requireCount(ssbL, 'ssb.L'); requireCount(ssbSymbolsBlock, 'ssb.symbolsPerBlock');
+    requirePeriod(ssbPeriod_ms, 'ssb.period_ms');                       % RT-35
     r_ssb = ssbL * ssbSymbolsBlock / (ssbPeriod_ms * 1e-3);
 
     % ---- SIB1 broadcast PDSCH (TS 38.214 Table 5.1.2.1.1-2 row 1) ----
     sib                = getf(cfg, 'sib', struct());
     sibEnable          = logical(getf(sib, 'enable', true));
     sibSymPerSsbPeriod = getf(sib, 'symbolsPerSsbPeriod', 12);
+    requireCount(sibSymPerSsbPeriod, 'sib.symbolsPerSsbPeriod');        % RT-35
     if sibEnable
         r_sib = sibSymPerSsbPeriod / (ssbPeriod_ms * 1e-3);
     else
@@ -191,6 +221,12 @@ function budget = imtAasDlFrameTimeBudget(cfg)
     trsSymPerSet = getf(trs, 'symbolsPerSet', 4);        % 2 slots x 2 symbols
     trsPeriod_ms = getf(trs, 'period_ms',    20);
     trsMapClass  = lower(char(getf(trs, 'mapClass', 'sweep')));  % 'sweep' (QCL=ssb-Index) | 'ue'
+    if ~ismember(trsMapClass, {'sweep', 'ue'})                        % RT-35
+        error('imtAasDlFrameTimeBudget:invalidMapClass', ...
+            'trs.mapClass must be ''sweep'' or ''ue'' (got ''%s'').', trsMapClass);
+    end
+    requireCount(trsNumSets, 'trs.numSets'); requireCount(trsSymPerSet, 'trs.symbolsPerSet');
+    requirePeriod(trsPeriod_ms, 'trs.period_ms');
     if trsEnable
         r_trs = trsNumSets * trsSymPerSet / (trsPeriod_ms * 1e-3);
     else
@@ -203,6 +239,8 @@ function budget = imtAasDlFrameTimeBudget(cfg)
     csirsUeNumUes      = getf(csirsUe, 'numUes',       3);
     csirsUeSymPerUe    = getf(csirsUe, 'symbolsPerUe', 1);
     csirsUePeriodSlots = getf(csirsUe, 'period_slots', 40);
+    requireCount(csirsUeNumUes, 'csirsUe.numUes'); requireCount(csirsUeSymPerUe, 'csirsUe.symbolsPerUe');
+    requirePeriod(csirsUePeriodSlots, 'csirsUe.period_slots');          % RT-35
     if csirsUeEnable
         r_csirsUe = csirsUeNumUes * csirsUeSymPerUe / (csirsUePeriodSlots / slotsPerSec);
     else
@@ -214,6 +252,8 @@ function budget = imtAasDlFrameTimeBudget(cfg)
     bmEnable       = logical(getf(csirsBm, 'enable', false));
     bmSymPerPeriod = getf(csirsBm, 'symbolsPerPeriod', 8);
     bmPeriod_ms    = getf(csirsBm, 'period_ms',        20);
+    requireCount(bmSymPerPeriod, 'csirsBeamMgmt.symbolsPerPeriod');
+    requirePeriod(bmPeriod_ms, 'csirsBeamMgmt.period_ms');              % RT-35
     if bmEnable
         r_bm = bmSymPerPeriod / (bmPeriod_ms * 1e-3);
     else
@@ -225,6 +265,8 @@ function budget = imtAasDlFrameTimeBudget(cfg)
     prsEnable      = logical(getf(prs, 'enable', false));
     prsSymPerPeriod = getf(prs, 'symbolsPerPeriod', 0);
     prsPeriodSlots = getf(prs, 'period_slots', 320);
+    requireCount(prsSymPerPeriod, 'prs.symbolsPerPeriod');
+    requirePeriod(prsPeriodSlots, 'prs.period_slots');                  % RT-35
     if prsEnable
         r_prs = prsSymPerPeriod / (prsPeriodSlots / slotsPerSec);
     else
@@ -371,5 +413,21 @@ function v = getf(s, name, default)
         v = s.(name);
     else
         v = default;
+    end
+end
+
+function requireCount(v, name)
+% Finite, real, nonnegative scalar (RT-35).
+    if ~(isnumeric(v) && isreal(v) && isscalar(v) && isfinite(v) && v >= 0)
+        error('imtAasDlFrameTimeBudget:invalidCount', ...
+            '%s must be a finite nonnegative scalar.', name);
+    end
+end
+
+function requirePeriod(v, name)
+% Finite, real, positive scalar (RT-35).
+    if ~(isnumeric(v) && isreal(v) && isscalar(v) && isfinite(v) && v > 0)
+        error('imtAasDlFrameTimeBudget:invalidPeriod', ...
+            '%s must be a finite positive scalar.', name);
     end
 end

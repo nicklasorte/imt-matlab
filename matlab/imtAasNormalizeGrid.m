@@ -26,6 +26,12 @@ function [AZ, EL] = imtAasNormalizeGrid(azGrid, elGrid)
         error('imtAas:invalidGrid', ...
             'azGrid / elGrid contain NaN or Inf.');
     end
+    if any(abs(elGrid(:)) > 90 + 1e-9)
+        % Elevation is [-90, 90]; a polar angle (0..180) passed as
+        % elevation used to give values for a different direction (RT-39).
+        error('imtAas:invalidGrid', ...
+            'elGrid values must be within [-90, 90] deg (elevation, not polar angle).');
+    end
     if ndims(azGrid) > 2 || ndims(elGrid) > 2 %#ok<ISMAT>
         error('imtAas:invalidGrid', ...
             'azGrid / elGrid must be at most 2-D.');

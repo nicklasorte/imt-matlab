@@ -81,6 +81,14 @@ function out = run_monte_carlo_snapshots(bs, gridPoints, params, simConfig)
         simConfig = struct();
     end
 
+    % Unknown simConfig names fail closed (RT-33).
+    knownSim = {'numSnapshots', 'numUes', 'seed', 'splitSectorPower', ...
+        'progressEvery', 'maxCubeMiB', 'allowLargeCube'};
+    badSim = setdiff(fieldnames(simConfig), knownSim);
+    if ~isempty(badSim)
+        error('run_monte_carlo_snapshots:unknownOption', ...
+            'Unknown simConfig field(s): %s.', strjoin(badSim.', ', '));
+    end
     numSnapshots     = getOpt(simConfig, 'numSnapshots',    100);
     numUes           = getOpt(simConfig, 'numUes',           3);
     seed             = getOpt(simConfig, 'seed',             1);
@@ -142,7 +150,7 @@ function out = run_monte_carlo_snapshots(bs, gridPoints, params, simConfig)
     if ~isempty(seed)
         callerRngState = rng;
         restoreCallerRng = onCleanup(@() rng(callerRngState)); %#ok<NASGU>
-        rng(seed);
+        rng(seed, 'twister');   % fixed generator (RT-36)
     end
 
     sectorEirpDbm = double(bs.eirp_dBm_per_100MHz);

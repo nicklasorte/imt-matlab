@@ -68,6 +68,14 @@ function tw = imtAasTimeWeightedGrid(stats, ssb, timeBudget)
     T = stats.mean_lin_mW;               % traffic conditional mean
 
     % ---- resolve duty-cycle fractions -------------------------------
+    % Unknown timeBudget fields fail closed on both paths (RT-33).
+    knownTb = {'frame', 'numSSB', 'symbolsPerSSB', 'ssbScs_kHz', ...
+        'ssbPeriod_ms', 'dlFraction', 'loadFactor'};
+    badTb = setdiff(fieldnames(timeBudget), knownTb);
+    if ~isempty(badTb)
+        error('imtAasTimeWeightedGrid:unknownTimeBudgetField', ...
+            'Unknown timeBudget field(s): %s.', strjoin(badTb.', ', '));
+    end
     if isfield(timeBudget, 'frame') && isstruct(timeBudget.frame)
         frame = timeBudget.frame;
         % Default the sweep beam count and per-UE count from the caller's
@@ -104,6 +112,22 @@ function tw = imtAasTimeWeightedGrid(stats, ssb, timeBudget)
         dlFraction    = getf(timeBudget, 'dlFraction',    0.75);
         loadFactor    = getf(timeBudget, 'loadFactor',    0.20);
 
+        isNonNeg = @(v) isnumeric(v) && isreal(v) && isscalar(v) && isfinite(v) && v >= 0;
+        if ~(isNonNeg(numSSB) && isNonNeg(symbolsPerSSB))
+            error('imtAasTimeWeightedGrid:invalidCount', ...
+                'numSSB and symbolsPerSSB must be finite nonnegative scalars.');
+        end
+        if ~(isnumeric(ssbScs_kHz) && isscalar(ssbScs_kHz) && ismember(ssbScs_kHz, [15 30 60 120 240]))
+            error('imtAasTimeWeightedGrid:invalidScs', ...
+                'ssbScs_kHz must be one of 15, 30, 60, 120, 240.');
+        end
+        if ~(isNonNeg(ssbPeriod_ms) && ssbPeriod_ms > 0)
+            error('imtAasTimeWeightedGrid:invalidPeriod', 'ssbPeriod_ms must be finite and positive.');
+        end
+        if ~(isNonNeg(dlFraction) && dlFraction <= 1 && isNonNeg(loadFactor) && loadFactor <= 1)
+            error('imtAasTimeWeightedGrid:invalidFraction', ...
+                'dlFraction and loadFactor must be finite scalars in [0, 1].');
+        end
         mu          = log2(ssbScs_kHz / 15);
         slotsPerSec = 2^mu * 1000;
         symRate     = slotsPerSec * 14;
