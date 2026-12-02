@@ -18,7 +18,7 @@ function results = test_imtAasSectorEirpGridFromBeams()
 %     5.  Three different UE-driven beams:
 %             aggregateEirpDbm is finite
 %             size = [numel(azGridDeg), numel(elGridDeg)].
-%     6.  maxEnvelopeEirpDbm peak == perBeamPeakEirpDbm (split path).
+%     6.  maxEnvelopeEirpDbm peak <= perBeamPeakEirpDbm, within the grid miss (split path).
 %     7.  dBW/Hz conversion is correct.
 %     8.  AAS-04 generated beam set passes through without modification.
 %     9.  splitSectorPower = false: each beam peaks at sectorEirpDbm.
@@ -128,11 +128,14 @@ function results = test_imtAasSectorEirpGridFromBeams()
     fprintf('  [OK] 3 different beams: aggregate is finite, size = [%d %d]\n', ...
         Naz, Nel);
 
-    % ===== 6. envelope peak == perBeamPeakEirpDbm (split path) =====
-    assert(abs(out3.peakEnvelopeEirpDbm - out3.perBeamPeakEirpDbm) < 1e-6, ...
-        'envelope peak %.6f != perBeamPeakEirpDbm %.6f', ...
+    % ===== 6. envelope peak <= perBeamPeakEirpDbm (split path) =====
+    % Never above the per-beam peak; within 2 dB below it on this 2 deg grid
+    % (grid-independent normalization, RT-13).
+    assert(out3.peakEnvelopeEirpDbm <= out3.perBeamPeakEirpDbm + 1e-9 && ...
+        out3.peakEnvelopeEirpDbm >= out3.perBeamPeakEirpDbm - 2, ...
+        'envelope peak %.6f not in [perBeamPeakEirpDbm - 2, %.6f]', ...
         out3.peakEnvelopeEirpDbm, out3.perBeamPeakEirpDbm);
-    fprintf('  [OK] envelope peak = perBeamPeakEirpDbm = %.3f dBm\n', ...
+    fprintf(  [OK] envelope peak %.3f dBm <= perBeamPeakEirpDbm\n, ...
         out3.peakEnvelopeEirpDbm);
 
     % ===== 7. dBW/Hz conversion =====

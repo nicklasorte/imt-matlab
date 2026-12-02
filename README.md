@@ -239,15 +239,18 @@ with the same `A_E`, `phi`, `theta`, and `theta_i = -elev_i` conventions
 as the simple path.
 
 Setting `cfg.normalizeToPeakGain = true` (the default) renormalises the
-raw extended gain so the panel-frame main-lobe peak equals
-`cfg.peakGain_dBi` exactly:
+raw extended gain so the pattern maximum equals `cfg.peakGain_dBi`
+exactly, and no direction exceeds it:
 
 ```
 gain_dBi = rawGain_dBi - rawPeak_dBi + cfg.peakGain_dBi
 ```
 
-`rawPeak_dBi` is the raw extended gain evaluated at the (panel-frame)
-beam direction.
+`rawPeak_dBi` is the maximum of the raw steered pattern over the whole
+sphere, found by `imtAasPatternPeakSearch` in the panel frame. Before
+2026-12-01 it was the raw gain at the beam direction, which let a
+grating or sub-array lobe exceed `cfg.peakGain_dBi` by up to about
+21 dB for steering far below the horizon (red team RT-14).
 
 ### EIRP grid
 
@@ -263,9 +266,9 @@ out = imt_r23_aas_eirp_grid(-180:1:180, -90:1:30, cfg);
 
 The default beam pointing places the peak at the combined sub-array +
 mechanical downtilt direction, i.e. `(azim_i, elev_i) = (0, -9)` for the
-R23 defaults. With those defaults the grid peaks at exactly
-`78.3 dBm/100 MHz` (= `46.1 + 32.2`) on directions where the panel-frame
-main lobe lands.
+R23 defaults. With those defaults the pattern peaks at
+`78.3 dBm/100 MHz` (= `46.1 + 32.2`) where the panel-frame main lobe
+lands; a grid that doesn't hold that direction reads slightly below it.
 
 `demo_r23_aas_eirp_grid.m` runs end-to-end and produces an EIRP map.
 
@@ -379,10 +382,18 @@ with:
 The peak normalization is preserved from AAS-01:
 
 ```
-eirpGridDbm = sectorEirpDbm + compositeGainDbi - max(compositeGainDbi(:))
+eirpGridDbm = sectorEirpDbm + compositeGainDbi - Gpeak
 ```
 
-so `max(eirpGridDbm(:)) == sectorEirpDbm == 78.3 dBm / 100 MHz` exactly.
+where `Gpeak` is the steered pattern's maximum over the whole sphere
+(`imtAasPatternPeakSearch`), so the beam peak radiates exactly
+`sectorEirpDbm` (78.3 dBm / 100 MHz) and no direction exceeds it. The
+EIRP in a direction doesn't depend on which other directions are
+evaluated; a grid that misses the peak reads below 78.3. Before
+2026-12-01 `Gpeak` was `max(compositeGainDbi(:))` over the supplied grid,
+which forced every grid's maximum to 78.3 and made off-peak EIRP
+grid-dependent: about 0.1 dB high on a 1 deg grid, up to about 10 dB high
+on a 5 deg grid, and tens of dB high on partial grids (red team RT-13).
 
 ## Reference validation for AAS cuts
 
@@ -646,7 +657,8 @@ beam contributes its own steered main lobe.
 
 `maxEnvelopeEirpDbm` (the per-cell `max` over beams) is the
 worst-direction envelope - it is **not** the aggregate; for the split
-path its peak equals `perBeamPeakEirpDbm` exactly.
+path its peak is at most `perBeamPeakEirpDbm`, and equals it where the
+grid holds a beam's pattern peak.
 
 ### Files added in this slice
 
@@ -2453,8 +2465,9 @@ end:
   and flags clipping
 * `compute_bs_gain_toward_grid` peak gain is within 0.1 dB of the R23
   reference 32.2 dBi
-* `compute_eirp_grid` aggregate peak for three identical beams equals
-  `bs.eirp_dBm_per_100MHz` exactly, with per-beam peak
+* `compute_eirp_grid` aggregate peak for three identical beams is at
+  most `bs.eirp_dBm_per_100MHz` (equal to it where the grid holds the
+  beam peak), with per-beam peak
   `78.3 - 10*log10(3) = 73.53` dBm/100 MHz
 * `run_monte_carlo_snapshots` is deterministic for a fixed seed and
   produces an `[Naz Nel numSnapshots]` cube

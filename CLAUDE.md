@@ -42,7 +42,10 @@ runSingleSectorEirpDemoExample
 
 `run_all_tests.m` adds `matlab/` to the path automatically; individual scripts
 need `addpath('matlab')` first when run from the repo root. Skipped tests do
-not fail the suite (pycraf tests skip cleanly when Python/pycraf is missing).
+not fail the suite (pycraf tests skip cleanly when Python/pycraf is missing;
+set `IMT_REQUIRE_PYCRAF=1` to make that skip a failure). Called with no
+output argument (`matlab -batch run_all_tests`), a failing suite ends in
+`error('run_all_tests:failed', ...)`, so the process exits nonzero.
 
 ## The pycraf strict equivalence gate
 
@@ -57,7 +60,12 @@ Run it in an environment where pycraf is installed
 (`pip install pycraf`, then `pyenv('Version', '/path/to/python')` once in
 MATLAB) before merging changes to those two files. The strict gate's pass
 rule is the contract for the simple M.2101 path; the R23 extended path is
-explicitly *not* bit-equivalent to pycraf.
+explicitly *not* bit-equivalent to pycraf. The strict gate's config is
+deliberately asymmetric (A_m ≠ SLA_nu, φ ≠ θ, N_H ≠ N_V, d_H ≠ d_V, ρ < 1,
+k = 8). `test_imt2020_pycraf_frozen_reference` compares the same two
+functions with pycraf 2.1.0 output frozen in
+`references/pycraf/imt2020_pycraf_reference.mat`; it needs no Python and
+never skips, so the M.2101 path is checked on every machine.
 
 ## Three parallel APIs — pick the right one
 
@@ -199,7 +207,10 @@ existing antenna engine — **no new antenna math**:
 - `imtAasExpandUeLayers.m` — expands the N-UE beam set from
   `imtAasGenerateBeamSet` into an `L = Σ r_u` layer beam set. Each UE is
   served with a rank `r_u` (fixed, or drawn from a rank PMF); `L` is capped
-  at `maxTotalLayers` (default 8) via a `greedy` clip rule; the `r_u > 1`
+  at `maxTotalLayers` (default 8) via a `greedy` clip rule that never takes
+  a UE below rank 1 (when N alone exceeds the cap, every UE keeps rank 1,
+  `L = N`, and `out.layering.ueCountExceedsMaxLayersDraws` counts the draws,
+  with a warning); the `r_u > 1`
   layers sit in a small Gaussian angular cone (`layerSpreadDeg`, default
   2°) around the UE direction, clamped to the steering envelope via
   `imtAasApplyBeamLimits`. The per-layer power split
@@ -370,7 +381,11 @@ density-domain bin edges) and attaches only NEW fields (`out.subband`,
   10·log10(bandwidthMHz)` (within `1e-9`).
 - **`~10·log10(N)` delta.** `out.subband.deltaVsBandIntegrated_dB` (measured
   at the co-located per-subband-hottest cell so grid-miss cancels) ≈
-  `10·log10(N)` within `0.1` dB; `deltaNominal_dB == 10·log10(N)` exactly.
+  `10·log10(N)` within `0.1` dB; `deltaNominal_dB == 10·log10(N)` exactly
+  when every draw has N beams. With layering, a variable UE count, or
+  zero-share PRB beams, the delta reference uses the realized mean beam
+  count and the validity bound the realized maximum
+  (`out.subband.realizedNumBeams`, `.numBeamsBasis`).
 - **Power-split-independent.** Because a narrowband victim sees one beam at
   full EPRE, the per-subband density depends **only on the beam
   directions** — it is identical with vs without `opts.prbWeighting` (no-RNG
@@ -436,6 +451,23 @@ the band picks the default geometry preset (`'2p7ghz'` ->
 - Only `runR23AasEirpCdfGrid` (camelCase family) is band-aware. The
   snake_case Monte Carlo and single-sector MVP families stay 7 GHz.
 
+## Input validation (fail closed)
+
+`runR23AasEirpCdfGrid` errors on an unknown flat option name
+(`runR23AasEirpCdfGrid:unknownOption`, with a did-you-mean hint) and on an
+unknown field of `opts.layering`, `opts.prbWeighting`, `opts.subband`,
+`opts.epre` or `opts.ssb`. The allow-list is `knownFlatOptionNames()` at the
+end of the runner; `test_redteam_20261201` checks that every
+`getOpt(opts, ...)` / `isfield(opts, ...)` read is listed, so **add a new
+flat option to that list**. Other fail-closed checks: histogram edges and
+out-of-range samples (`update_eirp_histograms`, counted in
+`stats.numBelowRange` / `numAboveRange` and warned once), integer draw
+counts, non-finite thresholds and angles in the consumers, antenna
+parameter ranges (`rho`, `k`, beamwidths, spacings), and the frame time
+budget (`loadFactor`, `scs_kHz`, TDD pattern, always-on symbols vs DL
+symbols). The runners restore the caller's global RNG state after a seeded
+run.
+
 ## Angle conventions (matched to pycraf and M.2101)
 
 - External `azim ∈ [-180°, 180°]`, `elev ∈ [-90°, 90°]`
@@ -459,13 +491,33 @@ peak EIRP** (default 78.3). When the sector simultaneously serves N UEs,
 `compute_eirp_grid` / `run_monte_carlo_snapshots` split the sector
 budget across simultaneous beams via
 `perBeamPeakEirpDbm = sectorEirpDbm - 10*log10(N)` when
-`splitSectorPower = true` (default). The aggregate peak across N
-identical beams equals `sectorEirpDbm` exactly - the test
-`test_single_sector_eirp_mvp` enforces this invariant.
+`splitSectorPower = true` (default). The aggregate across N identical
+beams equals one full-power beam: never above `sectorEirpDbm`, and equal
+to it where the grid holds the beam's pattern peak
+(`test_single_sector_eirp_mvp`). The snake_case
+`run_imt_aas_eirp_monte_carlo` with `combineBeams = 'sum_mW'` applies the
+same split (`txPower - 10*log10(nB)` per beam).
+
+**Peak normalization is grid-independent.** `imtAasEirpGrid` (and so
+`imtAasSectorEirpGridFromBeams`, `runR23AasEirpCdfGrid`,
+`compute_eirp_grid`) computes `sectorEirp + G(az,el) - Gpeak`, where
+`Gpeak` is the steered pattern's maximum over the whole sphere from
+`imtAasPatternPeakSearch` (coarse 4°×3° pass, local maxima as candidates,
+three nested 13×13 refinements; capped below by the supplied grid's
+maximum). The EIRP in a direction never depends on which other
+directions were evaluated, and never exceeds the sector EIRP; a grid that
+misses the peak reads below it (about 1.25 dB on a 2° grid for the ~3°
+R23 vertical beam). **Do not normalize to `max(grid)`** - that was red
+team RT-13 (off-peak EIRP 0.1 dB high on a 1° grid, up to ~10 dB on a 5°
+grid, tens of dB on partial or single-point grids).
 
 For the R23 extended path, `cfg.normalizeToPeakGain = true` (default)
-renormalises the raw extended gain so the panel-frame main lobe peak equals
-`cfg.peakGain_dBi` exactly. Toggling this off changes EIRP magnitudes.
+renormalises the raw extended gain so the pattern **maximum** over the
+sphere (`imtAasPatternPeakSearch`, panel frame) equals `cfg.peakGain_dBi`
+exactly, so no direction exceeds it. Normalizing at the steering
+direction instead was RT-14 (a grating lobe up to ~21 dB over the peak
+for steering far below the horizon). Toggling this off changes EIRP
+magnitudes.
 
 ## Scope (what this codebase intentionally does NOT do)
 
