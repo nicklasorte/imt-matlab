@@ -285,9 +285,14 @@ function results = test_imtAasSectorEirpGridFromBeams()
 
     for i = 1:outG.numBeams
         % PER-BEAM exact gain<->EIRP identity (multi-beam):
-        %   compositeDbi_b - max(compositeDbi_b) == eirp_b - perBeamPeak
-        lhs = outG.perBeamGainDbi(:, :, i) ...
-            - max(outG.perBeamGainDbi(:, :, i), [], 'all');
+        %   compositeDbi_b - Gpeak_b == eirp_b - perBeamPeak, where Gpeak_b is
+        %   the grid-independent pattern peak capped below by the grid
+        %   maximum (RT-13).
+        gPk = max(imtAasPatternPeakSearch( ...
+            @(a, e) imtAasCompositeGain(a, e, beamsG.steerAzDeg(i), beamsG.steerElDeg(i), p), ...
+            beamsG.steerAzDeg(i), beamsG.steerElDeg(i)), ...
+            max(outG.perBeamGainDbi(:, :, i), [], 'all'));
+        lhs = outG.perBeamGainDbi(:, :, i) - gPk;
         rhs = outG.perBeamEirpDbm(:, :, i) - outG.perBeamPeakEirpDbm;
         assert(max(abs(lhs - rhs), [], 'all') < 1e-9, ...
             'per-beam gain<->EIRP identity violated for beam %d', i);
