@@ -45,7 +45,7 @@ function compositeGainDbi = imtAasCompositeGain(azGridDeg, elGridDeg, ...
     % passed as elevation used to give values for a different direction in
     % the panel frame (RT-39). (External beam sets keep their documented
     % gain floor beyond +/-90 deg; this check is only on the analytic path.)
-    if isnumeric(elGrid) && any(abs(double(elGrid(:))) > 90 + 1e-9)
+    if isnumeric(elGridDeg) && any(abs(double(elGridDeg(:))) > 90 + 1e-9)
         error('imtAasCompositeGain:invalidElevation', ...
             'elGrid values must be within [-90, 90] deg (elevation, not polar angle).');
     end
