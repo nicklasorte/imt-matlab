@@ -81,9 +81,9 @@ function results = test_redteam_20261201()
     results = check(results, errorId(@() runR23AasEirpCdfGrid(o), 'runR23AasEirpCdfGrid:prbWeighting:unknownOption'), ...
         'RT-16b: nested typo prbWeighting.sigma errors');
     src = fileread(fullfile(here, 'runR23AasEirpCdfGrid.m'));
-    readNames = unique([regexp(src, 'getOpt\(\s*opts\s*,\s*''(\w+)''', 'tokens'), ...
-        regexp(src, 'isfield\(\s*opts\s*,\s*''(\w+)''', 'tokens')]);
-    readNames = unique(cellfun(@(c) c{1}, readNames, 'UniformOutput', false));
+    tok = [regexp(src, 'getOpt\(\s*opts\s*,\s*''(\w+)''', 'tokens'), ...
+        regexp(src, 'isfield\(\s*opts\s*,\s*''(\w+)''', 'tokens')];
+    readNames = unique(cellfun(@(c) c{1}, tok, 'UniformOutput', false));
     listBlock = regexp(src, 'function names = knownFlatOptionNames\(\)(.*?)\nend', 'tokens', 'once');
     listed = regexp(listBlock{1}, '''(\w+)''', 'tokens');
     listed = cellfun(@(c) c{1}, listed, 'UniformOutput', false);
