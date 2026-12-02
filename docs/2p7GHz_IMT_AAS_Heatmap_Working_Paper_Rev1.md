@@ -128,9 +128,9 @@ Where:
 
 - *EIRP_beam(az, el)* is the EIRP of one beam toward the observation direction, in dBm/MHz (rural tier shown).
 - *G_b(az, el)* is the composite antenna gain of steered beam *b* toward that direction, in dBi.
-- *max G_b* is the peak of that beam's composite gain over the observation grid, in dBi.[^eirp-grid]
+- *max G_b* is the peak of that beam's composite gain over the whole sphere, in dBi, found by a search that doesn't depend on the observation grid.[^eirp-grid]
 
-Each beam is normalized to its own peak, so every beam reaches 60.23 dBm/MHz in its peak direction wherever it is steered. This neglects scan loss: a beam steered off boresight has a lower peak gain than 26.22 dBi in the physical array, but the model doesn't reduce its EIRP. The assumption is conservative (it overstates EIRP for off-axis beams), and it is the same assumption the 7 GHz model makes.[^ctia-7ghz]
+Each beam is normalized to its own peak, so every beam reaches 60.23 dBm/MHz in its peak direction wherever it is steered, and the EIRP toward a direction doesn't depend on which other directions are evaluated. A grid point that misses the peak reads slightly below 60.23 dBm/MHz. This neglects scan loss: a beam steered off boresight has a lower peak gain than 26.22 dBi in the physical array, but the model doesn't reduce its EIRP. The assumption is conservative (it overstates EIRP for off-axis beams), and it is the same assumption the 7 GHz model makes.[^ctia-7ghz]
 
 ### 5. Single-iteration EIRP: combining the N simultaneous beams
 
@@ -226,7 +226,7 @@ This paper uses four 2.7 GHz configurations, all at the two power tiers assumed 
 
 The results below describe one configuration, rev 34: urban macro, 65 dBm/MHz rural tier, 2,000 snapshots, panel frame, 2° × 1° grid. Every number in the bullets comes from `docs/figures/2p7ghz/figure_numbers.json`, written by the figure script; EIRP values are the file's per-100 MHz values less 20 dB. The last bullet describes one deterministic beam in the global frame, not the 2,000-snapshot distribution.
 
-- The maximum EIRP at any grid cell over the 2,000 snapshots is 64.91 dBm/MHz, below the 65 dBm/MHz sector peak. The power self-check status is "pass".
+- The maximum EIRP at any grid cell over the 2,000 snapshots is 64.87 dBm/MHz, below the 65 dBm/MHz sector peak. The power self-check status is "pass".
 - The 50th-percentile EIRP map peaks at 53.25 dBm/MHz, at azimuth 44° and elevation 0° (panel frame).
 - The 50th-percentile gain envelope peaks at 15.65 dBi, below the calculated peak gain of 26.22 dBi.
 - At the panel boresight cell, the gain envelope's median is 12.4 dBi and its 95th percentile is 24.9 dBi. At azimuth 0°, elevation +30° (panel frame), the median is −4.9 dBi and the 95th percentile is 7.8 dBi.
@@ -234,7 +234,7 @@ The results below describe one configuration, rev 34: urban macro, 65 dBm/MHz ru
 
 The non-rural tier (run 39) uses the same seed and differs only in sector power, and EIRP scales directly with sector power. Its EIRP results should therefore equal the rural-tier results less 2.85 dB, to within the 0.1 dB histogram bin width (derived, not yet run). Its gain results are identical. The suburban and narrowband runs (35 and 36) are pending.
 
-Outside these results, the repo also holds a regression anchor; its numbers come from `artifacts/golden/band2p7_urban_small_grid_v1/selfcheck.json`, not from the figure run: a 20-snapshot urban run on a coarse 7 × 6 grid (azimuth −60° to 60° in 20° steps, elevation −10° to 0° in 2° steps). Its maximum observed EIRP is 64.10 dBm/MHz, below the 65 dBm/MHz sector peak, and its power self-check passes.[^golden] It's sized to detect code regressions, not to characterize the distribution, so the paper doesn't report findings from it.
+Outside these results, the repo also holds a regression anchor; its numbers come from `artifacts/golden/band2p7_urban_small_grid_v1/selfcheck.json`, not from the figure run: a 20-snapshot urban run on a coarse 7 × 6 grid (azimuth −60° to 60° in 20° steps, elevation −10° to 0° in 2° steps). Its maximum observed EIRP is 62.69 dBm/MHz, below the 65 dBm/MHz sector peak, and its power self-check passes.[^golden] It's sized to detect code regressions, not to characterize the distribution, so the paper doesn't report findings from it.
 
 ## Considerations for downstream radar analyses
 
@@ -317,14 +317,14 @@ Every row except 1.9 and 1.13 matches Table 9 of Annex 4.4 to Document 5D/716, u
 3. **Mixed assumption.** The ITU table pairs this panel with a lower power than either tier used here. At 65 dBm/MHz the panel needs 38.78 dBm/MHz of total conducted power, about 755 W over the 100 MHz channel, or 20.72 dBm/MHz (about 11.8 W over 100 MHz) per sub-array per polarization (derived). Because every beam is held at the sector EIRP at its own peak, wide steering angles imply more. The run metadata carries this note as `powerAssumptionNote`. Confirm this is acceptable or document it as a bounding case.
 4. **Rev-number collision.** Rev numbers 34-37 are also used by the July 2026 permutation-sweep blocks later in the entry script, and the script loads a saved `sim_results_<rev>.mat` when one exists (`tf_recalc_eirp = 0`). A stale file from an earlier 7 GHz run would be loaded silently. Before producing 2.7 GHz figures, set `tf_recalc_eirp = 1` or renumber, and check that `result.metadata.frequencyMHz` equals 2750.
 5. **Deferred plan items.** The SSB sweep re-tiling for the wider 2.7 GHz beams, a check of the codebook port layout against TS 38.214, and the optional Phased Array System Toolbox cross-check are deferred (see the plan's "Delivered and deferred" table). The assumptions-table rows are delivered. No independent in-repo check of the 4 × 8 pattern has run: the pycraf strict gate skips where numpy is missing.
-6. **Figures and results.** Figures 1 through 5 and the rev 34 results are in. Runs 35, 36, and 39 are pending. The Figure 3 image file still labels EIRP in dBm/100 MHz until the figure script is rerun; the script now plots dBm/MHz. Figures 1 and 2 use the global frame and Figures 3 through 5 the panel frame; a downstream radar analysis needs the global frame, which the runner provides with `outputFrame = 'global'`.
+6. **Figures and results.** Figures 1 through 5 and the rev 34 results are in. Runs 35, 36, and 39 are pending. Figures 1 and 2 use the global frame and Figures 3 through 5 the panel frame; a downstream radar analysis needs the global frame, which the runner provides with `outputFrame = 'global'`.
 7. **Superseded function links in the 7 GHz paper.** The 7 GHz working paper links `compute_beam_angles_bs_to_ue.m`, `clamp_beam_to_r23_coverage.m`, and `imt2020_composite_pattern_extended.m`. The runner's call path uses `imtAasUeToBeamAngles.m`, `imtAasApplyBeamLimits.m`, and `imtAasArrayFactor.m` instead. The clamp logic is the same in both families, but this paper cites the functions on the active path.
 
 ## Appendix A: code traceability
 
 ### Baseline
 
-- Repository: `nicklasorte/imt-matlab`, branch `main`. Model code cited at commit `2a52aad90e2939a3211b7e191658d879ab9d5827` (the red team fixes). Figures: `examples/makeBand2p7WorkingPaperFigures.m`, output in `docs/figures/2p7ghz/` with `figure_numbers.json`. The JSON records commit `9961ca9`, a local commit that isn't on GitHub; the figure script and figures were pushed in commit `ae200ad`. The figures depend on code newer than `2a52aad`: Figure 4's CDFs use the `eirp_cdf_at_angle` fix in `ae200ad`. Regenerating the figures at `ae200ad` or later would tie them to a published commit.
+- Repository: `nicklasorte/imt-matlab`, branch `main`. Model code cited at commit `2a52aad90e2939a3211b7e191658d879ab9d5827` (the red team fixes). Figures: `examples/makeBand2p7WorkingPaperFigures.m`, output in `docs/figures/2p7ghz/` with `figure_numbers.json`. The figures were regenerated on December 1, 2026 at commit `e0ef6f3`, which `figure_numbers.json` records. That commit holds the red team fixes of December 1 (`reviews/red-team/2026-12-01-full-repo.md`), including the grid-independent peak normalization (RT-13), which lowered the observed maximum EIRP from 64.91 to 64.87 dBm/MHz and left every other reported number unchanged.
 - ITU source: Annex 4.4 to Document 5D/716-E (WP 5D Chairman's Report; source Document 5D/TEMP/422(Rev.2)), Tables 5-1, 5-2, and 9.
 - Entry point: `init_run_imt_matlab_rev4.m`. Active configuration: rev 33 (7 GHz). The 2.7 GHz configurations (rev 34-40) are commented out; the figure script runs the rev 34 configuration directly.
 - External boundary: `persistent_var_exist_with_corruption` (cache check) and `plasma` (colormap), both from `Basic_Functions`, which isn't part of this trace.
@@ -332,7 +332,7 @@ Every row except 1.9 and 1.13 matches Table 9 of Annex 4.4 to Document 5D/716, u
 
 ### Evidence map
 
-Line numbers refer to commit `2a52aad`, the same commit as the footnote links.
+Line numbers refer to commit `2a52aad`, the same commit as most footnote links; the peak-normalization row and its footnote refer to commit `e0ef6f3`.
 
 | Report claim | Implementation | Configuration | Evidence level |
 | --- | --- | --- | --- |
@@ -346,7 +346,7 @@ Line numbers refer to commit `2a52aad`, the same commit as the footnote links.
 | BS-to-UE angles | `matlab/imtAasUeToBeamAngles.m:60-62` | All runs | Static inspection |
 | Steering clamp to ±60°, −10° to 0° | `matlab/imtAasApplyBeamLimits.m:81-82`, `matlab/imtAasSingleSectorParams.m:71, 76` | Macro deployments | Static inspection |
 | Array and sub-array factor | `matlab/imtAasArrayFactor.m:167-185` | All runs | Static inspection |
-| Per-beam peak normalization (scan loss neglected) | `matlab/imtAasEirpGrid.m:62, 69` | All runs | Static inspection |
+| Per-beam peak normalization (scan loss neglected) | `matlab/imtAasEirpGrid.m:66-82`, `matlab/imtAasPatternPeakSearch.m` | All runs | Unit test (`test_imtAasEirpGrid`, `test_redteam_20261201`) |
 | Per-beam power split and linear sum | `matlab/imtAasSectorEirpGridFromBeams.m:255, 279` | `splitSectorPower = true` | Static inspection |
 | Narrowband peak equals the sector peak EIRP (identity) | `matlab/test_runR23AasEirpCdfGrid_band2p7.m:105-116` | `opts.subband` on | Test passes |
 | Golden reference: 64.10 dBm/MHz maximum | `artifacts/golden/band2p7_urban_small_grid_v1/selfcheck.json` | 20 snapshots, coarse grid, commit `e9677fb` | Supplied result; regression anchor only |
@@ -399,7 +399,7 @@ graph TD
 [^beam-limits]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/imtAasApplyBeamLimits.m#L81-L82> and <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/imtAasSingleSectorParams.m#L68-L76>
 [^array-factor]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/imtAasArrayFactor.m#L167-L185>
 [^preset]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/aasGeometryPreset.m#L213-L232>
-[^eirp-grid]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/imtAasEirpGrid.m#L59-L69>
+[^eirp-grid]: <https://github.com/nicklasorte/imt-matlab/blob/e0ef6f37cb522cb29e4b2fb8c7b96152e86599fb/matlab/imtAasEirpGrid.m#L66-L82>. Before commit `e0ef6f3` the peak was taken over the observation grid, which overstated off-peak EIRP by about 0.1 dB on fine grids and more on coarse ones (red team RT-13, `reviews/red-team/2026-12-01-full-repo.md`).
 [^per-beam]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/imtAasSectorEirpGridFromBeams.m#L254-L256>
 [^linear-sum]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/imtAasSectorEirpGridFromBeams.m#L278-L280>
 [^runs]: <https://github.com/nicklasorte/imt-matlab/blob/ae200ad63a20496460d99d91f1f38ee4033a2c9b/init_run_imt_matlab_rev4.m#L450-L547>
@@ -407,6 +407,6 @@ graph TD
 [^tdd]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/r23DefaultParams.m#L142-L143>
 [^subband]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/runR23AasEirpCdfGrid.m#L376-L400>
 [^test-band]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/test_runR23AasEirpCdfGrid_band2p7.m#L105-L116>
-[^golden]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/artifacts/golden/band2p7_urban_small_grid_v1/selfcheck.json#L1-L14>
+[^golden]: <https://github.com/nicklasorte/imt-matlab/blob/e0ef6f37cb522cb29e4b2fb8c7b96152e86599fb/artifacts/golden/band2p7_urban_small_grid_v1/selfcheck.json#L1-L12> (refrozen after the RT-13 fix).
 [^readiness]: <https://github.com/nicklasorte/imt-matlab/blob/ae200ad63a20496460d99d91f1f38ee4033a2c9b/reports/r23_mvp_readiness_report.md#L7-L12>
 [^itu716]: ITU-R WP 5D, Annex 4.4 to Document 5D/716-E (June 29, 2021), *Characteristics of terrestrial component of IMT for sharing and compatibility studies in preparation for WRC-23*: Table 5-1 (deployment, 1-3 GHz), Table 5-2 (UE), and Table 9 (beamforming antenna characteristics, 1 710-4 990 MHz).

@@ -1,7 +1,7 @@
 {
   "generator": "examples/makeBand2p7WorkingPaperFigures.m",
-  "repoCommitSha": "9961ca984dccedc8b67973ee6a4e9a1b9382fd63",
-  "createdAtIso": "2026-11-30T18:26:52Z",
+  "repoCommitSha": "e0ef6f37cb522cb29e4b2fb8c7b96152e86599fb",
+  "createdAtIso": "2026-12-02T02:40:52Z",
   "matlabVersion": "25.2.0.3150157 (R2025b) Update 4 (R2025b)",
   "configuration": "rev 34: band 2p7ghz, urban, panel frame, 2 x 1 deg grid, 0.1 dB bins",
   "numMc": 2000,
@@ -10,8 +10,12 @@
   "powerTier": "rural",
   "perBeamPeakEirpDbm": 80.228787452803374,
   "calculatedAntennaGainDbi": 26.222712330395687,
-  "observedMaxGridEirpDbm": 84.9070968134047,
+  "observedMaxGridEirpDbm": 84.867833568130507,
   "selfCheckStatus": "pass",
+  "bandwidthMHz": 100,
+  "sectorEirp_dBmPerMHz": 65,
+  "perBeamPeakEirp_dBmPerMHz": 60.228787452803374,
+  "observedMaxGridEirp_dBmPerMHz": 64.867833568130507,
   "cut": {
     "steerAzDeg": 0,
     "steerElDeg": -2,
@@ -40,8 +44,10 @@
       -7.0309732991517571,
       -2.7871991532521618
     ],
-    "demoSnapshotPeakEirpDbm": 80.297500071079753,
+    "demoSnapshotPeakEirpDbm": 80.2831959015444,
     "p50MaxEirpDbm": 73.25,
+    "demoSnapshotPeakEirp_dBmPerMHz": 60.2831959015444,
+    "p50MaxEirp_dBmPerMHz": 53.25,
     "p50MaxAzDeg": 44,
     "p50MaxElDeg": 0,
     "frame": "panel"
