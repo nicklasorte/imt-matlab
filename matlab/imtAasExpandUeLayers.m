@@ -72,7 +72,10 @@ function expanded = imtAasExpandUeLayers(beams, sector, layeringCfg)
 %                          co-located (consumes NO RNG).
 %         .clipRule        'greedy' (default). When sum(r_u) > maxTotalLayers,
 %                          trim the highest-rank UEs first (decrement the
-%                          current highest rank by one) until sum == max.
+%                          current highest rank by one) until sum == max,
+%                          but never below rank 1: when N > maxTotalLayers
+%                          every UE keeps rank 1 (L = N) and
+%                          .ueCountExceedsMaxLayers is set.
 %         .enable          ignored here (the caller only calls this when the
 %                          layer is enabled); tolerated for convenience.
 %
@@ -93,6 +96,8 @@ function expanded = imtAasExpandUeLayers(beams, sector, layeringCfg)
 %       .totalLayers        scalar L = sum(realizedRankPerUe)
 %       .layerUeIndex       Lx1, which UE each layer serves
 %       .clipped            scalar count of layers trimmed by clipRule
+%       .ueCountExceedsMaxLayers  true when N > maxTotalLayers (every UE
+%                           kept at rank 1, so L = N exceeds the cap)
 %       .config             resolved + validated config (auditable)
 %       .specReference      citation string
 %       (plus the input BEAMS fields are carried through, with steerAzDeg /
@@ -174,14 +179,20 @@ function expanded = imtAasExpandUeLayers(beams, sector, layeringCfg)
     % by one until the total equals maxTotalLayers. Tracks the number of
     % layers trimmed. Done BEFORE generating spread offsets so trimmed
     % layers consume no RNG.
+    % Clipping never takes a UE below rank 1 (RT-17): dropping a scheduled
+    % UE is not a layering decision, and it broke the rank-1 identity when
+    % N > maxTotalLayers (4 of 12 UEs vanished silently). When N alone
+    % exceeds maxTotalLayers, every UE keeps rank 1 (L = N) and
+    % EXPANDED.ueCountExceedsMaxLayers is set so the caller can report it.
     clipped = 0;
     if strcmp(clipRule, 'greedy')
-        while sum(ranks) > maxTotalLayers
+        while sum(ranks) > maxTotalLayers && max(ranks) > 1
             [~, iMax] = max(ranks);
-            ranks(iMax) = ranks(iMax) - 1;   % may reach 0 (UE dropped) if N > max
+            ranks(iMax) = ranks(iMax) - 1;
             clipped = clipped + 1;
         end
     end
+    ueCountExceedsMaxLayers = sum(ranks) > maxTotalLayers;
 
     L = sum(ranks);
     if L < 1
@@ -265,6 +276,7 @@ function expanded = imtAasExpandUeLayers(beams, sector, layeringCfg)
     expanded.totalLayers       = L;
     expanded.layerUeIndex      = layerUeIdx;
     expanded.clipped           = clipped;
+    expanded.ueCountExceedsMaxLayers = ueCountExceedsMaxLayers;
     expanded.config            = config;
     expanded.specReference     = [ ...
         '3GPP TS 38.214 V19.2.0: Clause 5.1.1.1 (transmission scheme 1, ', ...

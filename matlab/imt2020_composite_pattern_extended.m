@@ -36,9 +36,14 @@ function [gain_dBi, rawGain_dBi, rawPeak_dBi] = ...
 %   Outputs:
 %       gain_dBi      composite gain [dBi], same size as azim/elev
 %       rawGain_dBi   un-normalized extended gain [dBi]
-%       rawPeak_dBi   raw gain evaluated at the (panel-frame) beam
-%                     direction; the value used to renormalize when
-%                     CFG.normalizeToPeakGain is true.
+%       rawPeak_dBi   maximum of the raw steered pattern over the whole
+%                     sphere (imtAasPatternPeakSearch, panel frame); the
+%                     value used to renormalize when
+%                     CFG.normalizeToPeakGain is true. Before 2026-12-01
+%                     this was the raw gain AT the beam direction, which
+%                     let a grating / sub-array lobe exceed peakGain_dBi
+%                     by up to ~21 dB for steering far below the horizon
+%                     (red team RT-14).
 %
 %   Math in the panel frame:
 %       phi      = azPanel
@@ -63,7 +68,9 @@ function [gain_dBi, rawGain_dBi, rawPeak_dBi] = ...
 %       rawGain = A_E + 10*log10( 1 + rho*(AF - 1) ) + 10*log10(AFsub)
 %
 %   When normalizeToPeakGain is true, gain = rawGain - rawPeak +
-%   peakGain_dBi so the main-beam peak equals cfg.peakGain_dBi exactly.
+%   peakGain_dBi so the pattern MAXIMUM (main lobe, or a stronger grating
+%   lobe if one exists) equals cfg.peakGain_dBi exactly, and no direction
+%   exceeds it.
 
     if ~isfield(cfg, 'mechanicalDowntiltDeg') || isempty(cfg.mechanicalDowntiltDeg)
         cfg.mechanicalDowntiltDeg = 0;
@@ -128,8 +135,14 @@ function [gain_dBi, rawGain_dBi, rawPeak_dBi] = ...
     % evaluate the raw extended gain at the requested grid ...
     rawGain_dBi = evalRawExtended(azP, elP, azP_i, elP_i, cfg);
 
-    % ... and at the panel-frame beam direction (a scalar)
-    rawPeak_dBi = evalRawExtended(azP_i, elP_i, azP_i, elP_i, cfg);
+    % ... and its maximum over the whole sphere (panel frame, a scalar;
+    % grid-independent, RT-14). Skipped when nothing needs it.
+    if cfg.normalizeToPeakGain || nargout >= 3
+        rawPeak_dBi = imtAasPatternPeakSearch( ...
+            @(a, e) evalRawOnGrid(a, e, azP_i, elP_i, cfg), azP_i, elP_i);
+    else
+        rawPeak_dBi = NaN;
+    end
 
     if cfg.normalizeToPeakGain
         gain_dBi = rawGain_dBi - rawPeak_dBi + cfg.peakGain_dBi;
@@ -227,4 +240,12 @@ function rawGain_dBi = evalRawExtended(azP, elP, azP_i, elP_i, cfg)
     rawGain_dBi = A_E ...
         + 10 .* log10(max(1 + cfg.rho .* (AF - 1), eps)) ...
         + sub_term_dB;
+end
+
+
+function g = evalRawOnGrid(azVec, elVec, azP_i, elP_i, cfg)
+% Raw extended gain on the ndgrid of two vectors (panel frame), for the
+% grid-independent peak search.
+    [A, E] = ndgrid(azVec(:).', elVec(:).');
+    g = evalRawExtended(A, E, azP_i, elP_i, cfg);
 end

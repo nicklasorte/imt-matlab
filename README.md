@@ -1198,7 +1198,7 @@ Key points:
 
 `runR23AasEirpCdfGrid` reuses `update_eirp_histograms` and
 `eirp_percentile_maps`, so a 65,341-cell `(az, el)` grid with
-`numMc = 1e4` runs without materialising the ~5.2 GiB raw EIRP cube.
+`numMc = 1e4` runs without materialising the ~4.9 GiB (5.2 GB) raw EIRP cube.
 The streaming aggregator is the only state that grows with grid size,
 not with `numMc`.
 
@@ -2773,7 +2773,7 @@ aggregator:
 For the full default grid with `binEdges = -50:1:120` (170 bins) the
 histogram is `~42 MiB`, the percentile table is `~52 MiB`, and the
 CSV is on the order of `~80 MiB`. A raw EIRP cube at `numMc = 1e4`
-would be `~5.2 GiB` for the same grid - prefer histogram storage.
+would be `~4.9 GiB (5.2 GB)` for the same grid - prefer histogram storage.
 
 ### Estimating memory before a run
 

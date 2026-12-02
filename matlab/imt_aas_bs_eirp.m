@@ -34,7 +34,7 @@ function [eirp_dBm, gain_dBi, aux] = imt_aas_bs_eirp(azim, elev, azim_i, elev_i,
 %
 %   AUX (optional third output) is populated for the extended pattern:
 %       AUX.rawGain_dBi  un-normalized extended gain [dBi]
-%       AUX.rawPeak_dBi  raw gain at the beam direction (panel frame)
+%       AUX.rawPeak_dBi  raw pattern maximum over the sphere (panel frame)
 
     if ~isfield(cfg, 'feederLoss_dB') || isempty(cfg.feederLoss_dB)
         cfg.feederLoss_dB = 0;

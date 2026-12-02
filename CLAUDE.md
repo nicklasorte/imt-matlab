@@ -100,7 +100,7 @@ Downstream consumers (`eirp_percentile_maps`, `eirp_cdf_at_angle`,
 `eirp_exceedance_maps`, `export_eirp_percentile_table`) all operate on
 this aggregator. **Do not add code paths that reconstruct the raw EIRP
 cube** in the streaming path — for the default 65,341-cell grid with
-`numMc = 1e4` the cube would be ~5.2 GiB. Use `estimate_aas_mc_memory`
+`numMc = 1e4` the cube would be ~4.9 GiB (5.2 GB). Use `estimate_aas_mc_memory`
 to size structures before allocating.
 
 Chunking is bit-exact: chunked and unchunked runs with the same seed produce

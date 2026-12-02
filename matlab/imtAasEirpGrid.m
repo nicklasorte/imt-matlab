@@ -14,13 +14,20 @@ function [eirpGridDbm, compositeGainDbi] = imtAasEirpGrid(azGridDeg, elGridDeg, 
 %   MVP normalization (peak-normalized form):
 %       eirpGridDbm = sectorEirpDbm
 %                     + compositeGainDbi
-%                     - max(compositeGainDbi(:))
+%                     - Gpeak
 %
-%   so that max(eirpGridDbm(:)) == sectorEirpDbm exactly. This avoids
-%   double-counting conducted power vs. an already-stated sector EIRP and
-%   makes the output directly testable. For the R23 default
-%   sectorEirpDbm = 78.3 dBm / 100 MHz, the peak of the returned grid is
-%   78.3 dBm / 100 MHz. (See imt_aas_bs_eirp.m for the alternative
+%   where Gpeak is the maximum of the steered pattern over the WHOLE
+%   SPHERE, found by imtAasPatternPeakSearch (coarse global pass plus
+%   local refinement around the steering direction and the strongest
+%   lobes), capped below by max(compositeGainDbi(:)). The EIRP in a
+%   direction therefore does not depend on which other directions the
+%   caller evaluates, and never exceeds sectorEirpDbm. The pattern peak
+%   radiates exactly sectorEirpDbm; a grid that misses the peak reads
+%   slightly below it. (Before 2026-12-01 Gpeak was max(compositeGainDbi(:))
+%   over the supplied grid, which made off-peak EIRP grid-dependent and
+%   up to tens of dB too high on coarse or partial grids; red team RT-13.)
+%   For the R23 default sectorEirpDbm = 78.3 dBm / 100 MHz, the beam peak
+%   is 78.3 dBm / 100 MHz. (See imt_aas_bs_eirp.m for the alternative
 %   conducted-power-plus-gain path used elsewhere in the repo.)
 %
 %   Inputs:
@@ -59,7 +66,13 @@ function [eirpGridDbm, compositeGainDbi] = imtAasEirpGrid(azGridDeg, elGridDeg, 
     compositeDbi = imtAasCompositeGain(azGridDeg, elGridDeg, ...
         steerAzDeg, steerElDeg, params);
 
-    peakDbi = max(compositeDbi(:));
+    % Grid-independent pattern peak (RT-13). The supplied-grid maximum is a
+    % floor so a grid point above the searched peak can never exceed the
+    % sector EIRP.
+    searchPeakDbi = imtAasPatternPeakSearch( ...
+        @(a, e) imtAasCompositeGain(a, e, steerAzDeg, steerElDeg, params), ...
+        steerAzDeg, steerElDeg);
+    peakDbi = max(searchPeakDbi, max(compositeDbi(:)));
     if ~isfinite(peakDbi)
         error('imtAasEirpGrid:nonFinitePeak', ...
             ['Composite gain peak is not finite. This usually means the ' ...

@@ -9,6 +9,10 @@ function [cdf, edges] = eirp_cdf_at_angle(stats, az_deg, el_deg)
 %
 %   CDF(k) = P( EIRP <= EDGES(k+1) ).
 %   The last value is guaranteed to be 1 (numerical floor 1.0).
+%
+%   AZ_DEG / EL_DEG must be finite and within half a grid step of the grid
+%   (1 deg for a single-point grid dimension); otherwise the function
+%   errors instead of returning an edge cell's CDF (RT-24).
 
     [iAz, iEl] = locateCell(stats, az_deg, el_deg);
 
@@ -29,6 +33,25 @@ function [cdf, edges] = eirp_cdf_at_angle(stats, az_deg, el_deg)
 end
 
 function [iAz, iEl] = locateCell(stats, az_deg, el_deg)
-    [~, iAz] = min(abs(stats.azGrid - az_deg));
-    [~, iEl] = min(abs(stats.elGrid - el_deg));
+    iAz = nearestIndex(stats.azGrid, az_deg, 'az_deg');
+    iEl = nearestIndex(stats.elGrid, el_deg, 'el_deg');
+end
+
+function i = nearestIndex(grid, v, name)
+    if ~(isnumeric(v) && isreal(v) && isscalar(v) && isfinite(v))
+        error('eirp_cdf_at_angle:invalidAngle', ...
+            '%s must be a finite real scalar.', name);
+    end
+    grid = double(grid(:));
+    [d, i] = min(abs(grid - v));
+    if numel(grid) > 1
+        tol = 0.5 * max(diff(sort(grid)));
+    else
+        tol = 1;
+    end
+    if d > tol + 1e-9
+        error('eirp_cdf_at_angle:angleOutsideGrid', ...
+            '%s = %g is %g deg from the nearest grid point (limit %g).', ...
+            name, v, d, tol);
+    end
 end

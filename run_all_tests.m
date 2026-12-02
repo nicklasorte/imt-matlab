@@ -80,6 +80,8 @@ function results = run_all_tests()
 %       test_runR23AasEirpCdfGrid_band2p7
 %       test_runR23AasEirpCdfGrid_band2p7_overrides
 %       test_eirp_cdf_at_angle
+%       test_imt2020_pycraf_frozen_reference
+%       test_redteam_20261201
 %
 %   The pycraf comparison tests skip cleanly (rather than failing) when
 %   Python or pycraf is not available; SKIPPED counts as PASS for the
@@ -94,6 +96,12 @@ function results = run_all_tests()
 %   Or programmatically:
 %       r = run_all_tests();
 %       assert(r.allPassed, 'imt-matlab tests failed');
+%
+%   Called with no output argument (for example `matlab -batch
+%   run_all_tests` in CI), a failing suite ends with
+%   error('run_all_tests:failed', ...) after the summary, so the process
+%   exits nonzero (red team RT-29). With an output argument it returns the
+%   struct and never errors.
 
     here = fileparts(mfilename('fullpath'));
     matlabDir = fullfile(here, 'matlab');
@@ -178,7 +186,9 @@ function results = run_all_tests()
         'test_imtBandDefaultParams', ...
         'test_runR23AasEirpCdfGrid_band2p7', ...
         'test_runR23AasEirpCdfGrid_band2p7_overrides', ...
-        'test_eirp_cdf_at_angle' ...
+        'test_eirp_cdf_at_angle', ...
+        'test_imt2020_pycraf_frozen_reference', ...
+        'test_redteam_20261201' ...
     };
 
     nTests = numel(tests);
@@ -259,4 +269,9 @@ function results = run_all_tests()
     fprintf('============================================================\n');
 
     results = struct('perTest', perTest, 'allPassed', allPassed);
+    if nargout == 0 && ~allPassed
+        error('run_all_tests:failed', ...
+            'imt-matlab tests failed: %d failed, %d errored (of %d).', ...
+            nFail, nError, nTests);
+    end
 end

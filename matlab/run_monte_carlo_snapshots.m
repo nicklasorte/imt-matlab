@@ -138,7 +138,10 @@ function out = run_monte_carlo_snapshots(bs, gridPoints, params, simConfig)
             double(numSnapshots));
     end
 
+    % Restore the caller's global RNG state when the run ends (RT-30).
     if ~isempty(seed)
+        callerRngState = rng;
+        restoreCallerRng = onCleanup(@() rng(callerRngState)); %#ok<NASGU>
         rng(seed);
     end
 

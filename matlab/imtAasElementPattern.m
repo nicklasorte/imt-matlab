@@ -58,6 +58,13 @@ function elementGainDbi = imtAasElementPattern(azDeg, elDeg, params)
     else
         kFac = 12;
     end
+    % Physical-range checks (RT-25).
+    validateattributes(G_Emax,    {'numeric'}, {'real','scalar','finite'}, mfilename, 'params.elementGainDbi');
+    validateattributes(A_m,       {'numeric'}, {'real','scalar','finite','nonnegative'}, mfilename, 'params.frontToBackDb');
+    validateattributes(SLA_nu,    {'numeric'}, {'real','scalar','finite','nonnegative'}, mfilename, 'params.sideLobeAttenuationDb');
+    validateattributes(phi_3db,   {'numeric'}, {'real','scalar','finite','positive'}, mfilename, 'params.hBeamwidthDeg');
+    validateattributes(theta_3db, {'numeric'}, {'real','scalar','finite','positive'}, mfilename, 'params.vBeamwidthDeg');
+    validateattributes(kFac,      {'numeric'}, {'real','scalar','finite','positive'}, mfilename, 'params.k');
 
     A_EH = -min(kFac .* (azDeg ./ phi_3db).^2,  A_m   );
     A_EV = -min(kFac .* (elDeg ./ theta_3db).^2, SLA_nu);

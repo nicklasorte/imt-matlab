@@ -158,7 +158,14 @@ function out = imtAasPrbWeights(layerUeIndex, prbCfg)
         case 'random'
             sigma = resolveSpread(spread);
             if sigma > 0
-                e = exp(sigma .* randn(1, Nue));            % RNG: exactly Nue draws
+                z = sigma .* randn(1, Nue);                 % RNG: exactly Nue draws
+                e = exp(z);
+                if ~all(isfinite(e)) || ~(sum(e) > 0)
+                    % Overflow / underflow at large spread (RT-26): use the
+                    % stable softmax. Kept off the normal path so ordinary
+                    % spreads stay bit-identical to earlier runs.
+                    e = exp(z - max(z));
+                end
                 f = e ./ sum(e);
             else
                 f = ones(1, Nue) ./ Nue;                    % NO RNG (equal shares)

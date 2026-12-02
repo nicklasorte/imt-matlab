@@ -181,6 +181,15 @@ function results = recordCase(results, name, label, azim_i, elev_i, A_M, A_P)
 end
 
 function results = skipResult(results, reason)
+    % IMT_REQUIRE_PYCRAF=1 turns a missing-pycraf skip into a failure, for
+    % environments that must run the live gate (red team RT-19).
+    if strcmp(getenv('IMT_REQUIRE_PYCRAF'), '1')
+        results.skipped = false;
+        results.passed  = false;
+        results.reason  = ['IMT_REQUIRE_PYCRAF=1 but ' reason];
+        fprintf('[test_against_pycraf] FAIL: %s\n', results.reason);
+        return
+    end
     results.skipped = true;
     results.reason  = reason;
     % keep .passed = true so MATLAB-only runs are not failed by a skip

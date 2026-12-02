@@ -10,9 +10,12 @@ function results = test_imtAasHeatmapStyle()
 %   applied by default.
 %
 %   This test needs a graphics context. Headless MATLAB has shown graphics
-%   timeouts in this environment, so the ENTIRE plotting block is wrapped in
-%   try/catch: on ANY graphics (or related) error the test records a SKIP,
-%   never a FAIL, so it cannot break a headless run. The deterministic,
+%   timeouts in this environment, so a SKIP is recorded when there is no
+%   JVM, or when the error comes from the graphics system itself
+%   (identifier MATLAB:graphics:*, MATLAB:hg:*, MATLAB:ui*, MATLAB:print:*).
+%   Every other error -- an assertion in this test, or an error from the
+%   EIRP run or the plotters' own code -- is a FAIL (red team RT-20: a
+%   wrong CLim used to be reported as SKIP). The deterministic,
 %   graphics-free coverage of the assumptions table lives in
 %   test_imtAasAssumptionsTable.
 %
@@ -26,6 +29,13 @@ function results = test_imtAasHeatmapStyle()
 
     results = struct('passed', false, 'skipped', false, 'reason', '');
     fprintf('--- test_imtAasHeatmapStyle ---\n');
+
+    if ~usejava('jvm')
+        results.skipped = true;
+        results.reason  = 'graphics unavailable: no JVM';
+        fprintf('  [SKIP] %s\n', results.reason);
+        return;
+    end
 
     try
         stdName = imtAasHeatmapStyle();   % the standard colormap name
@@ -69,10 +79,22 @@ function results = test_imtAasHeatmapStyle()
             close all;
         catch
         end
-        results.skipped = true;
-        results.reason  = sprintf('graphics unavailable: %s', err.message);
-        fprintf('  [SKIP] %s\n', results.reason);
+        if isGraphicsError(err)
+            results.skipped = true;
+            results.reason  = sprintf('graphics unavailable: %s', err.message);
+            fprintf('  [SKIP] %s\n', results.reason);
+        else
+            results.passed = false;
+            results.reason = sprintf('%s: %s', err.identifier, err.message);
+            fprintf('  [FAIL] %s\n', results.reason);
+        end
     end
+end
+
+function tf = isGraphicsError(err)
+% True only for errors raised by the graphics system itself.
+    tf = ~isempty(regexp(err.identifier, ...
+        '^MATLAB:(graphics|hg|ui\w*|print|Figure|figure)', 'once'));
 end
 
 % =====================================================================

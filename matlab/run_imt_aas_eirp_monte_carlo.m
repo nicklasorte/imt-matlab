@@ -31,6 +31,14 @@ function stats = run_imt_aas_eirp_monte_carlo(cfg, mcOpts)
 %       .combineBeams    'max' (default) or 'sum_mW'. With multiple active
 %                        beams per draw, take per-cell maximum EIRP or
 %                        linear-power sum across beams before updating.
+%                        'sum_mW' splits the sector power equally across
+%                        the nB simultaneous beams (each beam at
+%                        txPower - 10*log10(nB)), so the aggregate never
+%                        exceeds the single-beam sector EIRP; 'max' is the
+%                        per-cell envelope of full-power beams. (Before
+%                        2026-12-01 'sum_mW' gave every beam full power,
+%                        overstating the aggregate by 10*log10(nB); red
+%                        team RT-15.)
 %
 %   STATS fields (see update_eirp_histograms for shapes), plus:
 %       .elapsedSeconds  wall-clock seconds spent inside the MC loop.
@@ -39,7 +47,7 @@ function stats = run_imt_aas_eirp_monte_carlo(cfg, mcOpts)
         error('run_imt_aas_eirp_monte_carlo:missingOpts', ...
             'mcOpts struct is required.');
     end
-    if ~isfield(mcOpts, 'numMc') || mcOpts.numMc < 1
+    if ~isfield(mcOpts, 'numMc') || ~isPositiveInteger(mcOpts.numMc)   % RT-22
         error('run_imt_aas_eirp_monte_carlo:badNumMc', ...
             'mcOpts.numMc must be a positive integer.');
     end
@@ -66,11 +74,14 @@ function stats = run_imt_aas_eirp_monte_carlo(cfg, mcOpts)
     if ~isfield(mcOpts, 'mcChunkSize') || isempty(mcOpts.mcChunkSize)
         mcOpts.mcChunkSize = mcOpts.numMc;
     end
-    if mcOpts.mcChunkSize < 1
+    if ~isPositiveInteger(mcOpts.mcChunkSize)                           % RT-22
         error('run_imt_aas_eirp_monte_carlo:badChunkSize', ...
             'mcOpts.mcChunkSize must be a positive integer.');
     end
+    % Restore the caller's global RNG state when the run ends (RT-30).
     if isfield(mcOpts, 'seed') && ~isempty(mcOpts.seed)
+        callerRngState = rng;
+        restoreCallerRng = onCleanup(@() rng(callerRngState)); %#ok<NASGU>
         rng(mcOpts.seed);
     end
 
@@ -150,9 +161,17 @@ function eirp = combineMultiBeam(AZ, EL, azim_i, elev_i, cfg, combineMode)
         case 'max'
             eirp = max(eirpStack, [], 3);
         case 'sum_mw'
-            eirp = 10 .* log10(sum(10.^(eirpStack ./ 10), 3));
+            % Equal split of the sector power across the nB beams (RT-15).
+            eirp = 10 .* log10(sum(10.^(eirpStack ./ 10), 3)) - 10 .* log10(nB);
         otherwise
             error('run_imt_aas_eirp_monte_carlo:badCombine', ...
                 'Unknown combineBeams mode "%s"', combineMode);
     end
+end
+
+function tf = isPositiveInteger(v)
+% Finite, real, scalar, integer-valued, >= 1 (RT-22: 2.5 or NaN used to
+% run the wrong number of draws silently).
+    tf = isnumeric(v) && isreal(v) && isscalar(v) && isfinite(v) && ...
+        v >= 1 && v == floor(v);
 end

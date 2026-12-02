@@ -39,6 +39,7 @@ function A_E = imt2020_single_element_pattern(azim, elev, ...
     validateattributes(SLA_nu,     {'numeric'}, {'real','>=',0,'scalar'});
     validateattributes(phi_3db,    {'numeric'}, {'real','>',0,'scalar'});
     validateattributes(theta_3db,  {'numeric'}, {'real','>',0,'scalar'});
+    validateattributes(k,          {'numeric'}, {'real','>',0,'scalar','finite'});   % RT-25
 
     phi   = azim;
     theta = 90 - elev;

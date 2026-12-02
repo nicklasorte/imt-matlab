@@ -13,13 +13,23 @@ function emaps = eirp_exceedance_maps(stats, thresholds_dBm)
 %       .prob             Naz x Nel x T   (probability of exceedance)
 %       .numMc            scalar (Monte Carlo runs)
 %
-%   Probability is computed as 1 - CDF evaluated at the bin edge nearest
-%   each threshold. Thresholds outside the histogram support saturate to
-%   0 or 1 with a warning.
+%   Probability is computed as 1 - CDF evaluated at the highest bin upper
+%   edge at or below each threshold, i.e. P(EIRP > that edge). For a
+%   threshold that is not on a bin edge this is conservative: it can
+%   overstate the exceedance probability by up to one bin's mass. Put
+%   thresholds on bin edges for an exact value. Thresholds outside the
+%   histogram support saturate to 0 or 1 with a warning; non-finite
+%   thresholds are an error. (The text before 2026-12-01 said "nearest
+%   edge"; red team RT-23.)
 
     edges = stats.binEdges;
     [Naz, Nel, Nbin] = size(stats.counts);
-    thresholds_dBm = thresholds_dBm(:).';
+    if ~(isnumeric(thresholds_dBm) && isreal(thresholds_dBm) && ...
+            ~isempty(thresholds_dBm) && all(isfinite(thresholds_dBm(:))))
+        error('eirp_exceedance_maps:invalidThreshold', ...
+            'thresholds_dBm must be a non-empty finite real numeric vector.');
+    end
+    thresholds_dBm = double(thresholds_dBm(:).');
     T = numel(thresholds_dBm);
 
     % Convert uint32 counts to double for cumsum/division arithmetic.

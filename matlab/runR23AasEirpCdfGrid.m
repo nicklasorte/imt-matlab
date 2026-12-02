@@ -1090,8 +1090,17 @@ function out = runR23AasEirpCdfGrid(varargin)
         pwAgg = struct('counts', zeros(Naz, Nel), 'numSamples', 0, 'numOutOfRange', 0);
     end
 
+    % ---- unknown nested option fields fail closed (RT-16) ------------
+    checkNestedOptionNames(opts);
+
     % ---- seed once and advance the global stream from there --------
+    % The caller's global RNG state is restored when the run ends (RT-30),
+    % so a script that seeds once and calls the runner between its own
+    % draws keeps its own sequence. The run's internal sequence is
+    % unchanged, so chunked == unchunked stays bit-exact.
     if ~isempty(opts.seed)
+        callerRngState = rng;
+        restoreCallerRng = onCleanup(@() rng(callerRngState)); %#ok<NASGU>
         rng(opts.seed);
     end
 
@@ -1117,7 +1126,7 @@ function out = runR23AasEirpCdfGrid(varargin)
     if layeringEnabled
         layAgg = struct( ...
             'totalLayersMin', inf, 'totalLayersMax', -inf, 'totalLayersSum', 0, ...
-            'clipSum', 0, 'rankTally', [], 'config', [], ...
+            'clipSum', 0, 'exceedSum', 0, 'rankTally', [], 'config', [], ...
             'perLayerMin', inf, 'perLayerMax', -inf, 'perLayerSum', 0);
     end
 
@@ -1157,6 +1166,7 @@ function out = runR23AasEirpCdfGrid(varargin)
         % band-integrated dBm/MHz density at a beam center).
         subbandEdges = edges - subbandBandOff;
         NbinSub      = numel(subbandEdges) - 1;
+        subbandBeamMin = inf; subbandBeamMax = -inf; subbandBeamSum = 0;   % RT-28
         subbandStats = struct('azGrid',azGrid, 'elGrid',elGrid, 'binEdges',subbandEdges, ...
             'counts',zeros(Naz,Nel,NbinSub,'uint32'), 'sum_lin_mW',zeros(Naz,Nel), ...
             'min_dBm',inf(Naz,Nel), 'max_dBm',-inf(Naz,Nel), 'numMc',0, ...
@@ -1237,6 +1247,9 @@ function out = runR23AasEirpCdfGrid(varargin)
             layAgg.totalLayersMax = max(layAgg.totalLayersMax, L);
             layAgg.totalLayersSum = layAgg.totalLayersSum + L;
             layAgg.clipSum        = layAgg.clipSum + double(beams.clipped);
+            if isfield(beams, 'ueCountExceedsMaxLayers') && beams.ueCountExceedsMaxLayers
+                layAgg.exceedSum = layAgg.exceedSum + 1;   % RT-17
+            end
             if isempty(layAgg.rankTally)
                 layAgg.rankTally = zeros(1, double(beams.config.maxRank));
                 layAgg.config    = beams.config;
@@ -1274,6 +1287,13 @@ function out = runR23AasEirpCdfGrid(varargin)
                 ueIdx = (1:numel(beams.steerAzDeg)).';
             end
             pw = imtAasPrbWeights(ueIdx, opts.prbWeighting);
+            % A beam with a zero PRB share radiates nothing: drop it rather
+            % than pass -Inf dBm downstream (RT-26).
+            keepBeam = pw.wBeam(:) > 0;
+            if ~all(keepBeam)
+                beams = keepBeamsSubset(beams, keepBeam);
+                pw.wBeam = pw.wBeam(keepBeam);
+            end
             if logical(opts.splitSectorPower)
                 beams.perBeamPeakEirpDbm = params.sectorEirpDbm + 10 * log10(pw.wBeam(:));
             else
@@ -1321,6 +1341,12 @@ function out = runR23AasEirpCdfGrid(varargin)
             subDraw = imtAasSubbandEnvelope(azGrid, elGrid, beams, params, subbandCfg);
             subbandStats = update_eirp_histograms(subbandStats, ...
                 subDraw.perSubbandDensityEnvelope_dBmPerMHz);
+            % Realized beam count this draw (after layering / PRB / UE
+            % count), for the delta reference and validity bound (RT-28).
+            nbDraw = numel(beams.steerAzDeg);
+            subbandBeamMin = min(subbandBeamMin, nbDraw);
+            subbandBeamMax = max(subbandBeamMax, nbDraw);
+            subbandBeamSum = subbandBeamSum + nbDraw;
         end
 
         if computeGain
@@ -1968,6 +1994,52 @@ function out = runR23AasEirpCdfGrid(varargin)
             awVals(:, :, onMask) = onMaps.values;                % NaN preserved for empty cells
         end
 
+        % Exact per-cell mixture quantile (RT-18). The CDF is
+        %   F(x) = (1-p) * 1[x >= floor] + p * F_on(x),
+        % with the off mass as an atom at the per-cell floor. The block
+        % above assumes the floor sits below every on value; where on-state
+        % bins lie below the floor (the 'frame' model's per-cell SSB sweep
+        % level, or a finite scalar floor), low percentiles come from those
+        % bins instead. Region per cell and percentile:
+        %   below floor : Pout/p <= 100*F_on(<floor) and F_on(<floor) > 0
+        %                 -> on quantile at Pout/p (bin mid < floor)
+        %   floor       : otherwise, if Pon <= 100*F_on(<=floor)
+        %   above floor : on quantile at Pon (the block above)
+        % With a floor below all on values (the default -Inf) F_on(<floor)
+        % = F_on(<=floor) = 0, so the result is identical to the block above.
+        awRegion = int8(onMask(:)).';
+        awRegion = repmat(reshape(awRegion, 1, 1, []), NazAw, NelAw, 1);
+        if p < 1
+            mids   = 0.5 .* (stats.binEdges(1:end-1) + stats.binEdges(2:end));
+            nBin   = numel(mids);
+            cnt    = double(reshape(stats.counts, NazAw * NelAw, nBin));
+            tot    = max(sum(cnt, 2), 1);
+            fCell  = repmat(offFloor(:), NazAw * NelAw / numel(offFloor), 1);
+            fLt    = sum(cnt .* (mids < fCell), 2) ./ tot;   % F_on(< floor)
+            fLe    = sum(cnt .* (mids <= fCell), 2) ./ tot;  % F_on(<= floor)
+            Pbelow = Pout ./ p;
+            needBelow = any(fLt > 0);
+            if needBelow
+                belowMaps = eirp_percentile_maps(stats, min(Pbelow, 100));
+            end
+            for j = 1:numel(Pout)
+                vals = reshape(awVals(:, :, j), [], 1);
+                reg  = reshape(awRegion(:, :, j), [], 1);
+                isBelow = (Pbelow(j) / 100 <= fLt) & (fLt > 0);
+                isFloor = ~isBelow & (Pon(j) / 100 <= fLe);
+                if needBelow && any(isBelow)
+                    bv = reshape(belowMaps.values(:, :, j), [], 1);
+                    vals(isBelow) = bv(isBelow);
+                end
+                vals(isFloor) = fCell(isFloor);
+                reg(isBelow)  = -1;
+                reg(isFloor)  = 0;
+                reg(~isBelow & ~isFloor) = 1;
+                awVals(:, :, j)   = reshape(vals, NazAw, NelAw);
+                awRegion(:, :, j) = reshape(reg, NazAw, NelAw);
+            end
+        end
+
         awMaps = struct( ...
             'percentiles', Pout, 'azGrid', stats.azGrid, 'elGrid', stats.elGrid, ...
             'values', awVals, ...
@@ -1975,6 +2047,7 @@ function out = runR23AasEirpCdfGrid(varargin)
             'activityModel', activityModel, ...
             'tddActivityFactor', opts.tddActivityFactor, 'networkLoadingFactor', opts.networkLoadingFactor, ...
             'onPercentileEquivalent', Pon, 'inOnRegion', onMask, 'offFloorDbm', offFloor, ...
+            'cellRegion', awRegion, ...
             'offFloorUses', lower(char(opts.activityOffFloorUses)), ...
             'units', 'dBm/100MHz', ...
             'note', activityModelNote(activityModel));
@@ -2059,6 +2132,15 @@ function out = runR23AasEirpCdfGrid(varargin)
             'mean', layAgg.perLayerSum / max(numMc, 1), ...
             'max',  layAgg.perLayerMax);
         layering.clipCount     = layAgg.clipSum;
+        % Draws where the UE count alone exceeded maxTotalLayers: every UE
+        % kept rank 1 (no UE is dropped), so L exceeded the cap (RT-17).
+        layering.ueCountExceedsMaxLayersDraws = layAgg.exceedSum;
+        if layAgg.exceedSum > 0
+            warning('runR23AasEirpCdfGrid:ueCountExceedsMaxLayers', ...
+                ['In %d of %d draws the UE count exceeded maxTotalLayers; ' ...
+                 'every UE was kept at rank 1 (L = N > maxTotalLayers).'], ...
+                layAgg.exceedSum, numMc);
+        end
         layering.config        = layAgg.config;
         layering.notes = ['Rank / MU-MIMO layering scenario (alternative ', ...
             'to the ITU 3-UE / rank-1 baseline). Each UE served with a rank ', ...
@@ -2164,13 +2246,31 @@ function out = runR23AasEirpCdfGrid(varargin)
         % (tiny, over many draws) grid-miss, so deltaMeasured ~ 10*log10(N).
         perSubbandPeak_dBmPerMHz = params.sectorEirpDbm - subbandBandOff;
         subMaxVal = max(subbandStats.max_dBm(:));
+        % Beam-count basis (RT-28). With a fixed N and no layering / PRB
+        % beam drops, every draw has numBeams beams and the historical
+        % nominal values are kept exactly. Otherwise the delta reference
+        % uses the realized MEAN beam count (equal split) and the validity
+        % bound uses the realized MAX (narrowest allocation in any draw).
+        realizedMean = subbandBeamSum / max(numMc, 1);
+        realizedFixed = (subbandBeamMin == numBeams) && (subbandBeamMax == numBeams);
+        if realizedFixed
+            refBeamPeakDbm = perBeamPeakEirpDbm;
+            deltaNominal_dB = 10 * log10(numBeams);
+            boundBeams = numBeams;
+            beamBasis = 'nominal (every draw had numBeams beams)';
+        else
+            refBeamPeakDbm = params.sectorEirpDbm - 10 * log10(realizedMean);
+            deltaNominal_dB = 10 * log10(realizedMean);
+            boundBeams = subbandBeamMax;
+            beamBasis = ['realized: delta uses the mean beam count, the ' ...
+                'validity bound uses the max beam count over draws'];
+        end
         if ~isfinite(subMaxVal)
             deltaMeasured_dB = NaN;
         else
-            bandServedBeamDensity_dBmPerMHz = perBeamPeakEirpDbm - subbandBandOff;
+            bandServedBeamDensity_dBmPerMHz = refBeamPeakDbm - subbandBandOff;
             deltaMeasured_dB = subMaxVal - bandServedBeamDensity_dBmPerMHz;
         end
-        deltaNominal_dB = 10 * log10(numBeams);
 
         subband = struct();
         subband.subbandMHz                = double(subbandMHz);
@@ -2179,12 +2279,15 @@ function out = runR23AasEirpCdfGrid(varargin)
         subband.deltaNominal_dB           = deltaNominal_dB;
         subband.percentileMaps            = subPmaps;
         subband.stats                     = subbandStats;
-        % Validity bound uses N = numUesPerSector (co-scheduled UEs).
-        boundMHz = subbandBwMHz / max(numBeams, 1);
+        % Validity bound uses the beam count basis above (RT-28).
+        boundMHz = subbandBwMHz / max(boundBeams, 1);
+        subband.realizedNumBeams = struct('min', subbandBeamMin, ...
+            'mean', realizedMean, 'max', subbandBeamMax);
+        subband.numBeamsBasis = beamBasis;
         subband.validity = struct( ...
             'subbandMHz',                   double(subbandMHz), ...
             'bandwidthMHz',                 subbandBwMHz, ...
-            'numBeams',                     numBeams, ...
+            'numBeams',                     boundBeams, ...
             'singleBeamPerSubbandBoundMHz', boundMHz, ...
             'spansMultipleUeAllocations',   double(subbandMHz) > boundMHz + 1e-12, ...
             'note', ['single-beam worst case valid when subbandMHz <= ', ...
@@ -2454,6 +2557,12 @@ function [opts, nestedParams, geom, info] = resolveInputs(args)
     % the runner never reads them, so say so instead of ignoring silently.
     ignoredNames = {'bandwidthMHz', 'channelBandwidth_MHz', 'frequencyMHz', ...
         'frequency_MHz', 'bsHeight_m', 'cellRadius_m'};
+
+    % Unknown flat option names fail closed (red team RT-16): a misspelled
+    % name used to be ignored silently, so the run reported results for
+    % the defaults under the caller's scenario label.
+    checkOptionNames(opts, [knownFlatOptionNames(), ignoredNames], ...
+        'runR23AasEirpCdfGrid');
     present = ignoredNames(isfield(opts, ignoredNames));
     if ~isempty(present)
         warning('runR23AasEirpCdfGrid:ignoredFlatOption', ...
@@ -3352,5 +3461,92 @@ function v = getFieldOr(s, name, default)
         v = s.(name);
     else
         v = default;
+    end
+end
+
+function names = knownFlatOptionNames()
+%KNOWNFLATOPTIONNAMES Flat option names runR23AasEirpCdfGrid reads (RT-16).
+% Keep in step with the getOpt / isfield(opts, ...) reads in this file;
+% test_redteam_20261201 checks that every name read here is listed.
+    names = { ...
+        'aasGeometryPreset', 'activityModel', 'activityOffFloorDbm', ...
+        'activityOffFloorUses', 'activityWeightedCdf', 'arrayCols', ...
+        'arrayRows', 'azGridDeg', 'band', 'beamSelection', 'binEdgesDbm', ...
+        'clampElevation', 'codebookOversample', 'computePointingHeatmap', ...
+        'computePointingHistogram', 'conductedPowerDbm', 'deployment', ...
+        'elGridDeg', 'elementGainDbi', 'environment', 'epre', ...
+        'externalBeamFile', 'externalBeamSelectionMode', ...
+        'externalBeamsetOpts', 'gainBinEdgesDbi', 'layering', ...
+        'maxEirpPerSector_dBm', 'maxUesPerSector', 'mcChunkSize', ...
+        'meanUesPerSector', 'mechanicalDowntiltDeg', 'minUesPerSector', ...
+        'networkLoadingFactor', 'numBeams', 'numMc', 'numUesPerSector', ...
+        'outputCsvPath', 'outputDomain', 'outputFrame', 'outputMetadataPath', ...
+        'params', 'percentiles', 'pointingAzBinEdgesDeg', ...
+        'pointingElBinEdgesDeg', 'pointingWeightedMap', 'powerTier', ...
+        'prbWeighting', 'progressEvery', ...
+        'radiatingSubarrayHorizontalSpacingLambda', ...
+        'radiatingSubarrayVerticalSpacingLambda', 'sectorEirpDbm', 'seed', ...
+        'splitSectorPower', 'ssb', 'subarrayDowntiltDeg', ...
+        'subarrayElementCols', 'subarrayElementRows', ...
+        'subarrayElementVerticalSpacingLambda', 'subband', ...
+        'tddActivityFactor', 'ueCountModel'};
+end
+
+function checkOptionNames(s, allowed, ctx)
+%CHECKOPTIONNAMES Error on a struct field name that is not in ALLOWED.
+    if ~isstruct(s) || isempty(fieldnames(s))
+        return;
+    end
+    f = fieldnames(s);
+    bad = f(~ismember(f, allowed));
+    if isempty(bad)
+        return;
+    end
+    hints = cell(size(bad));
+    for i = 1:numel(bad)
+        m = allowed(strcmpi(allowed, bad{i}));
+        if isempty(m)
+            hints{i} = bad{i};
+        else
+            hints{i} = sprintf('%s (did you mean ''%s''?)', bad{i}, m{1});
+        end
+    end
+    error([ctx ':unknownOption'], ...
+        'Unknown option name(s): %s.', strjoin(hints, ', '));
+end
+
+function checkNestedOptionNames(opts)
+%CHECKNESTEDOPTIONNAMES Error on an unknown field of a nested option struct
+% (RT-16). A misspelled field (for example prbWeighting.sigma or
+% subband.subbandMhz) used to fall back to the default silently.
+    spec = { ...
+        'layering',     {'enable', 'rank', 'layerSpreadDeg', 'maxTotalLayers', 'clipRule'}; ...
+        'prbWeighting', {'enable', 'mode', 'spread', 'weights'}; ...
+        'subband',      {'enable', 'subbandMHz', 'percentiles'}; ...
+        'epre',         {'enable', 'csirsPowerOffsetSsDb', 'dmrsCdmGroupsNoData', ...
+                         'dmrsConfigType', 'dmrsTypeEnh', 'epreRatioState', ...
+                         'includePtrs', 'pdschLayers'}; ...
+        'ssb',          {'enable', 'azPointsDeg', 'azRangeDeg', 'coarseConf', ...
+                         'elPointsDeg', 'elTiersDeg', 'splitSectorPower', 'timeBudget'}};
+    for i = 1:size(spec, 1)
+        nm = spec{i, 1};
+        if isfield(opts, nm) && isstruct(opts.(nm))
+            checkOptionNames(opts.(nm), spec{i, 2}, ...
+                ['runR23AasEirpCdfGrid:' nm]);
+        end
+    end
+end
+
+function beams = keepBeamsSubset(beams, keep)
+%KEEPBEAMSSUBSET Keep only the KEEP beams in every per-beam field (RT-26).
+    perBeam = {'steerAzDeg', 'steerElDeg', 'wasAzClipped', 'wasElClipped', ...
+        'rawSteerAzDeg', 'rawSteerElDeg', 'azGlobalDeg', 'groundRange_m', ...
+        'slantRange_m', 'layerUeIndex', 'perBeamPeakEirpDbm'};
+    n = numel(keep);
+    for i = 1:numel(perBeam)
+        f = perBeam{i};
+        if isfield(beams, f) && numel(beams.(f)) == n
+            beams.(f) = beams.(f)(keep);
+        end
     end
 end

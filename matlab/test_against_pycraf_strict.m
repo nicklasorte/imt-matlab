@@ -15,9 +15,10 @@ function results = test_against_pycraf_strict()
 %   Identical input grids and parameters are used in both languages:
 %       azim grid: -180:10:180
 %       elev grid:  -90:10:90
-%       G_Emax = 8, A_m = 30, SLA_nu = 30,
-%       phi_3db = 65, theta_3db = 65,
-%       d_H = d_V = 0.5, N_H = N_V = 8, rho = 1, k = 12.
+%       G_Emax = 6.4, A_m = 30, SLA_nu = 25,
+%       phi_3db = 90, theta_3db = 65,
+%       d_H = 0.5, d_V = 0.7, N_H = 16, N_V = 8, rho = 0.8, k = 8
+%       (asymmetric since 2026-12-01, red team RT-19).
 %
 %   Beam-pointing cases:
 %       three fixed cases: ( 0,  0), (30, -5), (-45, -10)
@@ -235,6 +236,15 @@ function results = recordCase(results, name, label, azim_i, elev_i, A_M, A_P)
 end
 
 function results = skipResult(results, reason)
+    % IMT_REQUIRE_PYCRAF=1 turns a missing-pycraf skip into a failure, for
+    % environments that must run the live gate (red team RT-19).
+    if strcmp(getenv('IMT_REQUIRE_PYCRAF'), '1')
+        results.skipped = false;
+        results.passed  = false;
+        results.reason  = ['IMT_REQUIRE_PYCRAF=1 but ' reason];
+        fprintf('[test_against_pycraf_strict] FAIL: %s\n', results.reason);
+        return
+    end
     results.skipped = true;
     results.reason  = reason;
     % keep .passed = true so MATLAB-only runs are not failed by a skip
@@ -266,15 +276,18 @@ function s = ifElse(cond, a, b)
 end
 
 function cfg = defaultCfg()
-    cfg.G_Emax    = 8;
+% Deliberately asymmetric (RT-19): with A_m == SLA_nu, phi == theta,
+% N_H == N_V, d_H == d_V, rho = 1 and k = 12, a horizontal / vertical
+% mix-up could not show up even with pycraf installed.
+    cfg.G_Emax    = 6.4;
     cfg.A_m       = 30;
-    cfg.SLA_nu    = 30;
-    cfg.phi_3db   = 65;
+    cfg.SLA_nu    = 25;
+    cfg.phi_3db   = 90;
     cfg.theta_3db = 65;
     cfg.d_H       = 0.5;
-    cfg.d_V       = 0.5;
-    cfg.N_H       = 8;
+    cfg.d_V       = 0.7;
+    cfg.N_H       = 16;
     cfg.N_V       = 8;
-    cfg.rho       = 1;
-    cfg.k         = 12;
+    cfg.rho       = 0.8;
+    cfg.k         = 8;
 end

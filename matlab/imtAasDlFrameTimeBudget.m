@@ -96,8 +96,21 @@ function budget = imtAasDlFrameTimeBudget(cfg)
             'CFG must be a struct (or [] for defaults).');
     end
 
+    % Unknown top-level fields fail closed (RT-16 / RT-27).
+    known = {'scs_kHz', 'tdd', 'ssb', 'sib', 'pdcch', 'loadFactor', 'trs', ...
+        'csirsBeamMgmt', 'prs', 'csirsUe', 'pdsch'};
+    badNames = setdiff(fieldnames(cfg), known);
+    if ~isempty(badNames)
+        error('imtAasDlFrameTimeBudget:unknownField', ...
+            'Unknown frame cfg field(s): %s.', strjoin(badNames.', ', '));
+    end
+
     % ---- numerology (TS 38.211 clause 4.2; mu = log2(scs/15)) --------
     scs_kHz     = getf(cfg, 'scs_kHz', 30);
+    if ~(isnumeric(scs_kHz) && isscalar(scs_kHz) && ismember(scs_kHz, [15 30 60 120 240]))
+        error('imtAasDlFrameTimeBudget:invalidScs', ...
+            'scs_kHz must be one of 15, 30, 60, 120, 240 (TS 38.211 4.2).');
+    end
     mu          = log2(scs_kHz / 15);
     slotsPerSec = 2^mu * 1000;          % slots / s  (1 ms / 2^mu per slot)
     symRate     = slotsPerSec * 14;     % OFDM symbols / s (14 sym/slot, normal CP)
@@ -111,6 +124,16 @@ function budget = imtAasDlFrameTimeBudget(cfg)
     % the DL accounting below is expressed against the full TDD period.
     ulSlots          = getf(tdd, 'ulSlots',          1); %#ok<NASGU>
     periodSlots      = getf(tdd, 'periodSlots',      5);
+    % RT-27: an impossible TDD pattern used to give a DL fraction > 1.
+    isNonNegInt = @(v) isnumeric(v) && isscalar(v) && isfinite(v) && v >= 0 && v == floor(v);
+    if ~(isNonNegInt(dlSlots) && isNonNegInt(specialDlSymbols) && ...
+            isNonNegInt(periodSlots) && periodSlots >= 1 && specialDlSymbols <= 14 && ...
+            dlSlots + double(specialDlSymbols > 0) <= periodSlots)
+        error('imtAasDlFrameTimeBudget:invalidTdd', ...
+            ['tdd must have integer dlSlots >= 0, specialDlSymbols in 0..14, ' ...
+             'periodSlots >= 1, and dlSlots (+1 special slot when it carries ' ...
+             'DL symbols) <= periodSlots.']);
+    end
 
     % DL OFDM-symbol fraction: full DL slots (14 sym each) + the DL symbols
     % carried in the special slot, over the whole TDD period.
@@ -147,6 +170,16 @@ function budget = imtAasDlFrameTimeBudget(cfg)
              'duration 1..3 OFDM symbols (TS 38.211 7.3.2.2).'], coresetSymbols);
     end
     loadFactor = getf(cfg, 'loadFactor', 0.20);
+    if ~(isnumeric(loadFactor) && isscalar(loadFactor) && isfinite(loadFactor) && ...
+            loadFactor >= 0 && loadFactor <= 1)
+        error('imtAasDlFrameTimeBudget:invalidLoadFactor', ...
+            'loadFactor must be a finite scalar in [0, 1] (RT-27).');
+    end
+    if ~(isnumeric(broadcastShare) && isscalar(broadcastShare) && isfinite(broadcastShare) && ...
+            broadcastShare >= 0 && broadcastShare <= 1)
+        error('imtAasDlFrameTimeBudget:invalidBroadcastShare', ...
+            'pdcch.broadcastShare must be a finite scalar in [0, 1].');
+    end
     r_pdcchAll = coresetSymbols * dlSlotRate;            % all PDCCH CORESET symbols
     r_pdcchCss = broadcastShare * r_pdcchAll;            % common search space (always on)
     r_pdcchUss = (1 - broadcastShare) * r_pdcchAll * loadFactor;  % UE search space (load gated)
@@ -209,6 +242,16 @@ function budget = imtAasDlFrameTimeBudget(cfg)
     % (load-independent) so it counts as always-on for the PDSCH headroom,
     % yet it is spatially UE-directed so it maps to the UE class below.
     r_alwaysOn = r_ssb + r_sib + r_pdcchCss + r_trs + r_bm + r_prs + r_csirsUe;
+    % RT-27: always-on signals plus the UE search space cannot need more
+    % DL symbols than the TDD pattern has; otherwise alphaSweep + alphaUe
+    % exceeds the DL fraction (and can exceed 1).
+    if r_alwaysOn + r_pdcchUss > dlSymRate * (1 + 1e-12)
+        error('imtAasDlFrameTimeBudget:alwaysOnExceedsDl', ...
+            ['Always-on signals (SSB, SIB1, CSS PDCCH, TRS, CSI-RS, PRS) plus ' ...
+             'the UE search space need %.4g symbols/s, more than the %.4g DL ' ...
+             'symbols/s the TDD pattern provides. Check ssb.L / ssb.period_ms ' ...
+             'and the other periodic signals.'], r_alwaysOn + r_pdcchUss, dlSymRate);
+    end
     % PDSCH fills the remaining DL symbols, gated by load.
     r_pdsch = max(dlSymRate - r_alwaysOn - r_pdcchUss, 0) * loadFactor;
 
