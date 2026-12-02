@@ -227,3 +227,53 @@ The peak search added for RT-13 has a reach limit (RT-34): beyond about ±64° s
 ## Refuted
 
 25 candidates dropped (7 antenna, 11 runner, 7 tests). They include: pycraf mismatch at exact nulls (both return −Inf); the six-candidate limit dropping a grating lobe (not reproduced in 8,281 steerings per band); extended family exceeding the peak at wide azimuth (not reproduced); integer division elsewhere (none); refrozen goldens hiding an error (the 2.7 GHz golden reproduces independently); the frozen reference not being real pycraf output (regenerates exactly).
+
+## Disposition (fixes on branch `fix/rt-2026-12-02`)
+
+Tests first: `test_redteam_20261202` (one isolated check per finding, hand-worked expected values, brute-force mixture quantiles computed independently of the runner) was committed before the fixes (`318a4c3`). On the unfixed code, 15 of its 18 checks failed with the values reported above. The three that passed are RT-41 to RT-43, which are about missing tests, not wrong code; they were proven by mutation instead (below). All 18 pass after the fixes.
+
+| ID | Disposition |
+|---|---|
+| RT-32 | Fixed. The `'frame'` activity CDF is now an exact three-part mixture computed by the new `imtAasActivityMixtureQuantile`: `alphaIdle` at `activityOffFloorDbm` (default −Inf), `alphaSweep` at the per-cell sweep level, `alphaUe` on traffic. P50 at the default load is now the idle floor in every cell (was the sweep level). When the frame activity model is on, the SSB time-weighted grid uses the same frame budget, so `timeWeighted.alphaUe` equals `activeFraction`; an explicit legacy `ssb.timeBudget` is kept with a warning. `cellRegion` gains −2 for idle. |
+| RT-33 | Fixed. Unknown nested-params fields error (`runR23AasEirpCdfGrid:unknownParamsField`, with a did-you-mean hint) against the union of the 7 GHz and 2.7 GHz default trees; `metadata` stays free-form. Unknown `ssb.timeBudget` fields, frame sub-struct fields, `run_monte_carlo_snapshots` `simConfig` fields, and `run_imt_aas_eirp_monte_carlo` `mcOpts` fields all error. |
+| RT-34 | Fixed. At each window size the peak search re-centers and repeats until its best point stops moving (at most 60 repeats). Steering (90°, −6°) now finds 22.6401 dBi (was 22.3429; dense grid 22.6396). Sweep of 429 steerings per array, azimuth ±116°, elevation −40° to 20°: worst miss 1.9e-5 dB (R23 8×16), 2.0e-5 dB (CTIA 1×6), 3.8e-6 dB (2.7 GHz 4×8). Median cost 5 to 11 ms per beam. The header and `CLAUDE.md` state these measured bounds instead of "well below 1e-5 dB" and "never". |
+| RT-35 | Fixed. Legacy time-budget fields are validated (counts nonnegative, periods positive, SCS in the 38.211 set, fractions in [0, 1]); frame sub-struct counts and periods are validated, and `trs.mapClass` must be `'sweep'` or `'ue'`. |
+| RT-36 | Fixed. All three runners seed with `rng(seed, 'twister')`, and `metadata.rngGenerator = 'twister'`. Default-generator runs are unchanged. |
+| RT-37 | Fixed. `eirp_percentile_maps` compares the CDF with a 1e-9 tolerance, and the legacy activity block snaps `Pon` within 1e-9 of 0 to the off atom. Integer percentiles on integer counts are unchanged. |
+| RT-38 | Fixed. `weights` without a mode means `'fixed'`; `weights` with `'random'` errors; PRB weighting with `splitSectorPower = false` errors. |
+| RT-39 | Fixed. Flags must be logical or 0/1 scalars; `activityOffFloorDbm` must be finite or −Inf; observation elevation outside ±90° errors in `imtAasCompositeGain` and the runner (external beam sets keep their documented gain floor); `csirsPowerOffsetSsDb` must be −3, 0, 3, or 6 dB (TS 38.331 `powerControlOffsetSS`); `deployment.cellRadius_m` and `bsHeight_m` must be finite and positive. |
+| RT-40 | Fixed. The extended pattern validates `rho`, `d_H`, `d_V`, `subarray.d_V`, `subarray.downtiltDeg`, `peakGain_dBi`, and the mechanical tilt; `imt2020_composite_pattern` validates `d_H`, `d_V`, and `G_Emax`. |
+| RT-41 | Fixed. `test_redteam_20261202` compares the legacy finite-floor and the frame activity maps with an independent brute-force mixture quantile, and checks `timeWeighted.avg_dBm` against its formula. `test_activity_weighted_cdf` T8 does the same for the frame model. |
+| RT-42 | Fixed. Known-answer exceedance check: thresholds [2 5 8] on ten 1 dB bins give [0.8 0.5 0.2]. |
+| RT-43 | Fixed. Unit checks for the steering-azimuth side (44.5 dB between +30° and −30°), the `rho = 0.8` gain at the steering direction (10·log10(102.6/128) = −0.96063 dB), every `itu_2p7ghz_4x8` preset value, and preset-to-band-params equality. |
+| RT-44 | Fixed. Paper line 352 gives 62.69 dBm/MHz and the refreeze commit; README's per-beam 78.3 dBm claims and the activity-model description are corrected; "Part 27 limit" wording is gone from the comments and the plan; the `CLAUDE.md` subband claim is qualified for zero shares. |
+| RT-45 | Fixed. The three CRLF files are LF; `test_redteam_20261201` and `test_redteam_20261202` restore the caller's RNG; `verifyR23GoldenReference` tags its temp folder with `tempname`. The old user paths in git history and the public marked draft remain the owner's call. |
+| RT-46 | Fixed. The progress window is closed by an `onCleanup`. (Checked statically: no public option makes the loop throw on demand.) |
+| RT-47 | Fixed in code, not run live. After a successful pycraf import, a pycraf call error is a FAIL. The k-less fallback for the single-element call is used only when `k = 12`, since pycraf's default is 12. The live gate still can't run on the Mac (pycraf won't build for its Python 3.9). |
+
+### Full suite
+
+`run_all_tests` through `generate_r23_mvp_readiness_report` on MATLAB R2025b Update 4, fresh clone of the branch: 80 tests, 78 pass, 0 fail, 0 error, 2 skip (live pycraf). All four golden references still verify at their 1e-6 dB tolerance, so the peak-search change didn't move them and they weren't refrozen; the 2.7 GHz working-paper figures weren't regenerated for the same reason (their numbers are printed to 0.01 dB).
+
+### Mutation check of the new tests
+
+The nine mutants that survived the suite in this review, plus two aimed at the new fixes, were run against `test_redteam_20261202` alone:
+
+| Mutant | Caught by |
+|---|---|
+| `Pbelow = Pout` (RT-41) | RT-41 brute force (26.5 dB) |
+| `isBelow = false` (RT-41) | RT-41 brute force (16.5 dB) |
+| `Pbar = alphaSweep·S + T` (RT-41) | RT-41 time-weighted formula |
+| exceedance `'last'` → `'first'` (RT-42) | RT-42 known answer |
+| `phi_i = −steerAzDeg` (RT-43) | RT-43 azimuth side |
+| 2.7 GHz sub-array tilt 3° → 6° (RT-43) | RT-43 literals and preset-to-band equality |
+| `rho` ignored in the array factor (RT-43) | RT-43 `rho` delta |
+| peak search single pass per size (RT-34) | RT-34 |
+| frame mixture collapsed to one off atom (RT-32) | RT-32a and RT-32c |
+
+All caught. A first attempt at the tilt mutant hit the 7 GHz preset by mistake (same text appears earlier in the file); it was rerun on the 2.7 GHz block.
+
+### Tests changed to the new contract
+
+- `test_activity_weighted_cdf` T8 asserted the old frame behavior (the whole off mass at the sweep level). It now checks the three-part mixture against a brute-force quantile, the region labels, and that one frame budget drives both outputs.
+- `test_r23_validation_artifacts` set a top-level `params.numSnapshots` that the runner always ignored; the RT-33 check rejects it, so the dead line was removed (`params.sim.numSnapshots` is the real setting and stays).
