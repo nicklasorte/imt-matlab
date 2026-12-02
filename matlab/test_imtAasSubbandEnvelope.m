@@ -45,7 +45,10 @@ function results = test_imtAasSubbandEnvelope()
         struct('splitSectorPower', false, 'sectorEirpDbm', p.sectorEirpDbm, ...
                'computeGain', true));
     gainEnv  = secG.maxEnvelopeGainDbi;
-    peakGain = max(gainEnv(:));
+    % Grid-independent pattern peak, capped below by the grid maximum --
+    % the same reference imtAasEirpGrid normalizes to (RT-13).
+    peakGain = max(imtAasPatternPeakSearch( ...
+        @(a, e) imtAasCompositeGain(a, e, 10, -9, p), 10, -9), max(gainEnv(:)));
     expected = (p.sectorEirpDbm - peakGain) - bandOff + gainEnv;
     d2 = abs(r1.perSubbandDensityEnvelope_dBmPerMHz - expected);
     ok2 = isequal(size(r1.perSubbandDensityEnvelope_dBmPerMHz), size(gainEnv)) && ...

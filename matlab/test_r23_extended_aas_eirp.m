@@ -4,7 +4,8 @@ function results = test_r23_extended_aas_eirp()
 %   Covers:
 %       E1. With cfg.patternModel = 'r23_extended_aas',
 %           [eirp,gain] = imt_aas_bs_eirp(0,-9, 0,-9, cfg)
-%           returns gain ~= 32.2 dBi and eirp ~= 78.3 dBm/100MHz.
+%           returns gain and eirp within 0.001 dB below the 32.2 dBi / 78.3 dBm
+%           pattern maximum, which a 0.005 deg window around the beam finds.
 %       E2. A small grid around the beam direction returns finite
 %           gain / EIRP.
 %       E3. Backwards-compat parity: with sub-array degenerate
@@ -26,12 +27,22 @@ function results = test_r23_extended_aas_eirp()
     % E1. peak gain / EIRP at the (panel-frame) beam direction
     % ====================================================================
     [eirp, gain] = imt_aas_bs_eirp(0, -9, 0, -9, cfg);
-    % Observation == beam direction with normalizeToPeakGain = true,
-    % so gain must equal cfg.peakGain_dBi to floating-point precision.
-    results = check(results, abs(gain - 32.2) < 1e-6, ...
-        sprintf('gain at beam dir = %.6f dBi, expected 32.2 (tol 1e-6)', gain));
-    results = check(results, abs(eirp - 78.3) < 1e-6, ...
-        sprintf('EIRP at beam dir = %.6f dBm, expected 78.3 (tol 1e-6)', eirp));
+    % normalizeToPeakGain = true normalizes the pattern MAXIMUM to
+    % cfg.peakGain_dBi (since 2026-12-01, red team RT-14). The maximum sits
+    % a few hundredths of a degree from the beam direction (element-pattern
+    % taper), so the beam direction reads at most a few 1e-5 dB below it.
+    % Checked here: (a) the maximum over a 0.005 deg window around the beam
+    % equals 32.2 dBi / 78.3 dBm within 1e-5 dB; (b) the beam direction is
+    % within 0.001 dB below it and never above.
+    [AZw, ELw] = ndgrid(-0.5:0.005:0.5, -9.5:0.005:-8.5);
+    [eirpW, gainW] = imt_aas_bs_eirp(AZw, ELw, 0, -9, cfg);
+    results = check(results, abs(max(gainW(:)) - 32.2) < 1e-5 && ...
+        gain <= 32.2 + 1e-9 && gain >= 32.2 - 1e-3, ...
+        sprintf('pattern max %.6f dBi (expected 32.2), beam dir %.6f dBi (expected within 0.001 below)', ...
+        max(gainW(:)), gain));
+    results = check(results, abs(max(eirpW(:)) - 78.3) < 1e-5 && ...
+        eirp <= 78.3 + 1e-9 && eirp >= 78.3 - 1e-3, ...
+        sprintf('EIRP max %.6f dBm (expected 78.3), beam dir %.6f dBm', max(eirpW(:)), eirp));
 
     % ====================================================================
     % E2. small grid around the beam returns finite values

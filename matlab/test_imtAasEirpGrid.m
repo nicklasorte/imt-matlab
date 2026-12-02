@@ -62,10 +62,24 @@ function results = test_imtAasEirpGrid()
         'EIRP size %s != expected [%d %d]', mat2str(size(eirp)), Naz, Nel);
     fprintf('  [OK] EIRP grid dims = [%d %d]\n', Naz, Nel);
 
-    % ===== 3. peak EIRP equals 78.3 dBm =====
+    % ===== 3. peak EIRP: 78.3 dBm at the pattern peak, never above =====
+    % Since 2026-12-01 (red team RT-13) each beam is normalized to its
+    % grid-independent pattern peak, so a 2 deg grid that misses the peak
+    % reads below the sector EIRP (the R23 vertical beam is ~3 deg wide; a
+    % 1 deg miss costs ~1.25 dB). Contract: never above the sector EIRP,
+    % within 2 dB below it on this grid.
+    % The exact contract: at the searched pattern-peak direction the EIRP
+    % equals sectorEirpDbm (1e-9 dB).
     peak = max(eirp(:));
-    assert(abs(peak - p.sectorEirpDbm) < 1e-9, ...
-        'peak EIRP %.6f != sectorEirpDbm %.6f', peak, p.sectorEirpDbm);
+    assert(peak <= p.sectorEirpDbm + 1e-9 && peak >= p.sectorEirpDbm - 2, ...
+        'grid peak EIRP %.6f not in [sectorEirpDbm - 2, sectorEirpDbm] (%.6f)', ...
+        peak, p.sectorEirpDbm);
+    [~, pkAz, pkEl] = imtAasPatternPeakSearch( ...
+        @(a, e) imtAasCompositeGain(a, e, steerAz, steerEl, p), steerAz, steerEl);
+    atPeak = imtAasEirpGrid(pkAz, pkEl, steerAz, steerEl, p.sectorEirpDbm, p);
+    assert(abs(atPeak - p.sectorEirpDbm) < 1e-9, ...
+        'EIRP at the pattern peak (%.4f, %.4f) = %.9f != sectorEirpDbm %.6f', ...
+        pkAz, pkEl, atPeak, p.sectorEirpDbm);
     fprintf('  [OK] peak EIRP = %.3f dBm/100MHz (sectorEirpDbm = %.3f)\n', ...
         peak, p.sectorEirpDbm);
 

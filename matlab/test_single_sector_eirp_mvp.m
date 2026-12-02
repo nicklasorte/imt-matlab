@@ -272,7 +272,10 @@ function r = s8_three_identical_beams(r)
         struct('splitSectorPower', true));
 
     peakAgg = max(snap.aggregateEirpDbm(:));
-    okPeak  = abs(peakAgg - bs.eirp_dBm_per_100MHz) < 1e-6;
+    % Never above the sector EIRP; within 2 dB below it when the grid
+    % misses the beam peak (grid-independent normalization, RT-13).
+    okPeak  = peakAgg <= bs.eirp_dBm_per_100MHz + 1e-9 && ...
+              peakAgg >= bs.eirp_dBm_per_100MHz - 2;
 
     expectedPerBeam = bs.eirp_dBm_per_100MHz - 10*log10(3);
     okPerBeam = abs(snap.perBeamPeakEirpDbm - expectedPerBeam) < 1e-9;

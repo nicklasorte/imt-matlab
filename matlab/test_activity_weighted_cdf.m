@@ -204,20 +204,33 @@ function results = test_activity_weighted_cdf()
     okPf = abs(AWf.activeFraction - expBud.alphaUe) < 1e-12 && ...
            strcmp(AWf.activityModel, 'frame');
 
+    % Exact per-cell mixture quantile (RT-18). Per cell and percentile,
+    % AWf.cellRegion is -1 (an on-state bin below the sweep floor), 0 (the
+    % floor itself) or +1 (an on-state bin above it).
+    floorF   = rf.ssb.timeAvg_dBm;
     offMaskF = ~AWf.inOnRegion;
     okHasOff = any(offMaskF);                      % [5 50] fall in the off region
     okFloor  = okHasOff;
-    offIdx   = find(offMaskF);
-    for kk = 1:numel(offIdx)
-        okFloor = okFloor && isequaln(AWf.values(:, :, offIdx(kk)), rf.ssb.timeAvg_dBm);
+    for kk = 1:numel(AWf.percentiles)
+        reg  = AWf.cellRegion(:, :, kk);
+        vals = AWf.values(:, :, kk);
+        okFloor = okFloor && isequaln(vals(reg == 0), floorF(reg == 0)) && ...
+            all(vals(reg == -1) < floorF(reg == -1)) && ...
+            all(vals(reg == 1) > floorF(reg == 1));
     end
+    % Every requested percentile in the off region (Pon <= 0) sits at or
+    % below the floor in every cell.
+    okFloor = okFloor && all(AWf.cellRegion(:, :, offMaskF) <= 0, 'all');
     % The off region radiates the (finite) sweep level, NOT -Inf.
-    okNotInf = all(isfinite(rf.ssb.timeAvg_dBm(:))) && ...
+    okNotInf = all(isfinite(floorF(:))) && ...
                ~any(isinf(AWf.values(:, :, offMaskF)), 'all');
-    % On-region remap still exact against the tested engine on the SAME stats.
+    % Above-floor cells still match the tested engine at Pon on the SAME stats.
     onMaskF = AWf.inOnRegion;
     expOnF  = eirp_percentile_maps(rf.stats, AWf.onPercentileEquivalent(onMaskF));
-    okOnF   = isequaln(AWf.values(:, :, onMaskF), expOnF.values);
+    regOn   = AWf.cellRegion(:, :, onMaskF);
+    valsOn  = AWf.values(:, :, onMaskF);
+    okOnF   = isequaln(valsOn(regOn == 1), expOnF.values(regOn == 1)) && ...
+              all(diff(AWf.values, 1, 3) >= -1e-9, 'all');   % monotone
     ok8 = okPf && okFloor && okNotInf && okOnF;
     results = check(results, ok8, sprintf( ...
         ['T8: frame model p=alphaUe=%.4f; off-region == out.ssb.timeAvg_dBm (not -Inf) ', ...

@@ -129,11 +129,14 @@ function r = p1_one_beam_no_split(r)
 
     okAggFinite    = isfinite(snap.aggregateEirpDbm);
 
-    % With one beam and a single aligned grid cell, peak normalisation
-    % inside imtAasEirpGrid forces the cell value to equal the per-beam
-    % peak. This is the cleanest invariant on aligned aggregate EIRP.
-    okAlignedAtPeak = abs(snap.aggregateEirpDbm - ...
-                          snap.perBeamPeakEirpDbm) < 1e-9;
+    % With one beam and a single grid cell aligned with the beam, the cell
+    % reads the pattern value at the steering direction: never above the
+    % per-beam peak and within 0.01 dB of it (the pattern peak sits a few
+    % hundredths of a degree from the steering direction). Before the
+    % grid-independent normalization (2026-12-01, red team RT-13) a
+    % single-cell grid was forced to the peak in ANY direction.
+    okAlignedAtPeak = snap.aggregateEirpDbm <= snap.perBeamPeakEirpDbm + 1e-9 && ...
+                      snap.aggregateEirpDbm >= snap.perBeamPeakEirpDbm - 0.01;
 
     okAll = okShapePerBeam && okShapeAgg && okShapeMax && ...
             okPerBeamPeak && okSectorPeak && okSplitFlag && ...

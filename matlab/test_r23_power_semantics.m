@@ -206,8 +206,11 @@ function r = s4_eirp_shifts_one_to_one_with_max_eirp(r)
     % maxEirpPerSector_dBm + peakGain_dBi.
     streamMaxHi = max(outHi.stats.max_dBm(:));
     streamMaxLo = max(outLo.stats.max_dBm(:));
-    okPeakHi = abs(streamMaxHi - 78.3) < 1e-6;
-    okPeakLo = abs(streamMaxLo - 75.0) < 1e-6;
+    % Never above maxEirp; within 2 dB below it on this grid (the beam
+    % peak need not fall on a grid point since the grid-independent
+    % normalization, RT-13). A double-counted gain would add ~32 dB.
+    okPeakHi = streamMaxHi <= 78.3 + 1e-9 && streamMaxHi >= 78.3 - 2;
+    okPeakLo = streamMaxLo <= 75.0 + 1e-9 && streamMaxLo >= 75.0 - 2;
 
     okAll = okDeterministic && okStreaming && okPeakHi && okPeakLo;
     r = check(r, okAll, sprintf( ...
@@ -281,9 +284,14 @@ function r = s6_per_beam_split_rule(r)
         okList(j) = abs(out.perBeamPeakEirpDbm - expectedPerBeamPeak) < 1e-9;
 
         % N identical beams aggregate by linear-mW summation back to
-        % the full sectorEirpDbm.
-        okAggList(j) = abs(max(out.aggregateEirpDbm(:)) - p.sectorEirpDbm) ...
-                       < 1e-6;
+        % one full-power beam: never above sectorEirpDbm, and on this
+        % fine grid (which holds the steering direction) within 0.001 dB
+        % of it. The pattern peak sits a few hundredths of a degree from
+        % the steering direction since the grid-independent normalization
+        % (2026-12-01, red team RT-13).
+        aggPk = max(out.aggregateEirpDbm(:));
+        okAggList(j) = aggPk <= p.sectorEirpDbm + 1e-9 && ...
+                       aggPk >= p.sectorEirpDbm - 1e-3;
     end
 
     okAll = all(okList) && all(okAggList);
