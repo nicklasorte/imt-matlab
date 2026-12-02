@@ -389,7 +389,8 @@ density-domain bin edges) and attaches only NEW fields (`out.subband`,
 - **Power-split-independent.** Because a narrowband victim sees one beam at
   full EPRE, the per-subband density depends **only on the beam
   directions** — it is identical with vs without `opts.prbWeighting` (no-RNG
-  fixed config) and with vs without the `opts.layering` power split (fixed
+  fixed config with every share > 0; a zero-share beam is dropped, so it
+  no longer appears in the envelope) and with vs without the `opts.layering` power split (fixed
   rank 1 / spread 0, identity expansion), same seed. It **does** use the
   layer-expanded `L` directions, so it composes with `opts.layering`.
 - **Validity bound.** `subbandMHz > bandwidthMHz / N` sets the
@@ -503,9 +504,13 @@ same split (`txPower - 10*log10(nB)` per beam).
 `compute_eirp_grid`) computes `sectorEirp + G(az,el) - Gpeak`, where
 `Gpeak` is the steered pattern's maximum over the whole sphere from
 `imtAasPatternPeakSearch` (coarse 4°×3° pass, local maxima as candidates,
-three nested 13×13 refinements; capped below by the supplied grid's
-maximum). The EIRP in a direction never depends on which other
-directions were evaluated, and never exceeds the sector EIRP; a grid that
+13×13 windows at three sizes that re-center until they stop moving;
+capped below by the supplied grid's maximum). Measured against a dense
+reference, the search misses the peak by at most about 2e-5 dB for the
+R23 8×16, CTIA 1×6 and 2.7 GHz 4×8 arrays at steering out to ±116°
+azimuth (RT-34 sweep, 2026-12-02), so the EIRP in a direction depends on
+the other evaluated directions by no more than that, and no cell exceeds
+the sector EIRP; a grid that
 misses the peak reads below it (about 1.25 dB on a 2° grid for the ~3°
 R23 vertical beam). **Do not normalize to `max(grid)`** - that was red
 team RT-13 (off-peak EIRP 0.1 dB high on a 1° grid, up to ~10 dB on a 5°

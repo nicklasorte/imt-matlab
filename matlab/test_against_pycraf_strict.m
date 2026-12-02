@@ -101,7 +101,8 @@ function results = test_against_pycraf_strict()
             AZ_np, EL_np, cfg);
         A_P_se = double(A_P_se_q.value);
     catch err
-        results = skipResult(results, sprintf( ...
+        % pycraf imported, so a call error is a real failure (RT-47).
+        results = pycrafCallFailed(results, sprintf( ...
             'pycraf single-element call failed: %s', err.message));
         return
     end
@@ -141,7 +142,7 @@ function results = test_against_pycraf_strict()
                 cfg.rho * cnv.dimless, pyargs('k', cfg.k));
             A_P = double(A_P_q.value);
         catch err
-            results = skipResult(results, sprintf( ...
+            results = pycrafCallFailed(results, sprintf( ...
                 'pycraf composite call failed (%s): %s', cs.name, err.message));
             return
         end
@@ -263,12 +264,27 @@ function A_P_se_q = callPycrafSingleElement(antenna, cnv, u, AZ_np, EL_np, cfg)
             cfg.G_Emax * cnv.dB, cfg.A_m * cnv.dB, cfg.SLA_nu * cnv.dB, ...
             cfg.phi_3db * u.deg, cfg.theta_3db * u.deg, ...
             pyargs('k', cfg.k));
-    catch
+    catch kwErr
+        % The k-less form uses pycraf's default k = 12, so it is a valid
+        % fallback only when the test's k is 12 (RT-47).
+        if cfg.k ~= 12
+            rethrow(kwErr);
+        end
         A_P_se_q = antenna.imt2020_single_element_pattern( ...
             AZ_np * u.deg, EL_np * u.deg, ...
             cfg.G_Emax * cnv.dB, cfg.A_m * cnv.dB, cfg.SLA_nu * cnv.dB, ...
             cfg.phi_3db * u.deg, cfg.theta_3db * u.deg);
     end
+end
+
+function results = pycrafCallFailed(results, reason)
+% After pycraf imported successfully, an error in a pycraf call is a FAIL,
+% not a SKIP: the authoritative gate must not report ALL TESTS PASSED
+% because of a marshalling error (red team RT-47).
+    results.skipped = false;
+    results.passed  = false;
+    results.reason  = reason;
+    fprintf('[test_against_pycraf_strict] FAIL: %s\n', reason);
 end
 
 function s = ifElse(cond, a, b)

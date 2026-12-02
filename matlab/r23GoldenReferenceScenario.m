@@ -33,7 +33,7 @@ function params = r23GoldenReferenceScenario(name)
 %
 %       "band2p7-urban-small-grid-v1"
 %           2.7 GHz band option: r23ScenarioPreset("2p7ghz-urban")
-%           (ITU 1 710-4 990 MHz 4x8 AAS, Part 27 85 dBm / 100 MHz,
+%           (ITU 1 710-4 990 MHz 4x8 AAS, 85 dBm / 100 MHz (rural tier by analogy to Part 27),
 %           2750 MHz, 20 m / 400 m) with the same small sim config as the
 %           urban baseline (numSnapshots=20, az=-60:20:60, el=-10:2:0,
 %           same percentiles) and seed 20261101. goldenRunOptions =

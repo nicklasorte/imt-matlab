@@ -371,7 +371,8 @@ function s = sanitize(name)
 end
 
 function tag = randTag()
-    tag = char('a' + floor(26 * rand(1, 8)));
+% Unique folder tag without drawing from the caller's global RNG (RT-45).
+    [~, tag] = fileparts(tempname);
 end
 
 function safeRmdir(d)

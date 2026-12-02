@@ -37,7 +37,8 @@ function params = r23ScenarioPreset(presetName, varargin)
 %
 %       "2p7ghz-urban"
 %           2.7 GHz band option (built on imtBandDefaultParams('2p7ghz')):
-%           ITU 1 710-4 990 MHz 4x8 AAS antenna, Part 27 power.
+%           ITU 1 710-4 990 MHz 4x8 AAS antenna; power per powerTier (default
+%           rural tier, by analogy to 47 CFR 27.50).
 %           - environment             = "urban"
 %           - cellRadius_m            = 400   (ITU 2-3 GHz table)
 %           - bsHeight_m              = 20    (ITU 2-3 GHz table)

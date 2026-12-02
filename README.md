@@ -322,8 +322,9 @@ and the R23 reference parameters from `imtAasDefaultParams()` (8 x 16
 sub-array layout, 3 vertical elements per sub-array, 0.7 lambda
 intra-sub-array spacing, 2.1 lambda sub-array spacing, 0.5 lambda
 horizontal spacing, 3 deg sub-array downtilt, 6 deg mechanical downtilt,
-6.4 dBi element gain). The peak EIRP of the grid is **78.3 dBm /
-100 MHz**, matching the R23 macro reference.
+6.4 dBi element gain). The beam peak radiates **78.3 dBm / 100 MHz**,
+matching the R23 macro reference; a grid that misses the beam peak reads
+slightly below it, and no cell exceeds it.
 
 ### Where artifacts are written
 
@@ -510,8 +511,9 @@ steering angles, and how many beams were clipped in azimuth / elevation.
 For three representative beams (boresight, sector edge, and a clipped
 or closest UE) it computes the per-(az, el) EIRP grid via
 `imtAasEirpGrid` and reports the peak EIRP. With the R23 reference
-parameters the peak is `78.3 dBm / 100 MHz` for every beam, including
-the clipped ones.
+parameters every beam, including the clipped ones, peaks at
+`78.3 dBm / 100 MHz` at its pattern peak; on a 2 deg grid the grid
+maximum reads up to about 1.1 dB below that, and never above it.
 
 ### Reference deployment defaults
 
@@ -1350,11 +1352,17 @@ F(x) = (1 - p) * [off floor] + p * F_on(traffic)
 | `opts.activityModel` | on-fraction `p` | off-region floor |
 | -------------------- | --------------- | ---------------- |
 | `'legacy'` (default) | `tddActivityFactor * networkLoadingFactor` | scalar `opts.activityOffFloorDbm` (default `-Inf`) |
-| `'frame'`            | `alphaUe` from `imtAasDlFrameTimeBudget` | the **always-on per-cell SSB sweep level** |
+| `'frame'`            | `alphaUe` from `imtAasDlFrameTimeBudget` | split: `alphaSweep` at the per-cell SSB sweep level, `alphaIdle` at `opts.activityOffFloorDbm` |
 
-Under `'frame'` the off region radiates the always-on sweep instead of
-"nothing", so the CDF is consistent with `timeWeighted.avg_dBm` (the
-sweep is physically always on). `opts.activityOffFloorUses` picks the
+Under `'frame'` the CDF is a three-part mixture from one frame budget:
+`alphaUe` of the time on the traffic distribution, `alphaSweep` at the
+SSB sweep level, and `alphaIdle` (nothing radiated) at
+`opts.activityOffFloorDbm` (default `-Inf`). Its linear mean equals
+`timeWeighted.avg_dBm` when the idle floor is `-Inf`, and the SSB
+time-weighted grid uses the same frame budget unless you give it a legacy
+`opts.ssb.timeBudget` (a warning names the mismatch). Before 2026-12-02
+the whole off fraction sat at the sweep level, which read high (red team
+RT-32). `opts.activityOffFloorUses` picks the
 sweep level used: `'timeAvg'` (default, `out.ssb.timeAvg_dBm`) or
 `'envelope'` (`out.ssb.envelope_dBm`). The frame is
 `opts.ssb.timeBudget.frame` when present, else a default frame with
@@ -1370,7 +1378,7 @@ opts.activityWeightedCdf  = true;
 opts.activityModel        = 'frame';     % p = alphaUe, sweep off floor
 opts.ssb                  = struct();    % always-on sweep -> per-cell floor
 result = runR23AasEirpCdfGrid(opts);
-result.activityWeightedPercentileMaps.activeFraction   % == out.timeWeighted.alphaUe
+result.activityWeightedPercentileMaps.activeFraction   % == result.timeWeighted.alphaUe (same frame budget)
 ```
 
 **Consistency guard.** With the default `'legacy'` model, if both the

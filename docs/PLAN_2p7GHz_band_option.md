@@ -44,13 +44,13 @@ the base-station EIRP distribution for a 2.7 GHz IMT deployment in
 | --- | --- | --- |
 | D1 | Antenna source | ITU-R WP 5D 1 710-4 990 MHz AAS table. |
 | D2 | Deployment geometry | BS height and cell radius from the ITU 2-3 GHz deployment table. All other deployment fields inherited. |
-| D3 | Power and bandwidth | Part 27 limit, 65 dBm/MHz EIRP, over a 100 MHz channel (2700-2800 MHz). |
+| D3 | Power and bandwidth | 65 dBm/MHz EIRP (the Part 27 rural-county tier, used by analogy; Part 27 doesn't cover 2700-2800 MHz), over a 100 MHz channel (2700-2800 MHz). |
 | D4 | Duplex and frequency | TDD; `frequencyMHz = 2750`. |
 
 ### Interpretation to confirm
 
-"65 dBm max" is read as **65 dBm/MHz EIRP**. Part 27 base-station limits
-for the comparable bands are set per megahertz: 1640 W/MHz (62.15 dBm/MHz)
+"65 dBm max" is read as **65 dBm/MHz EIRP**. Part 27 base-station EIRP
+rules for the comparable bands are set per megahertz: 1640 W/MHz (62.15 dBm/MHz)
 in general and 3280 W/MHz (65.16 dBm/MHz) in counties with 100 or fewer
 persons per square mile. 65 dBm/MHz is the rounded 3280 W/MHz value.
 
@@ -246,7 +246,7 @@ constants in these files:
   4 x 8 geometry (32 ports, (N1, N2) = (8, 2) per polarization). Confirm it
   is a supported pair in TS 38.214 Table 5.2.2.2.1-2 and add a test.
 - **`opts.subband`:** the headline peak becomes exactly 85.0 - 20 =
-  **65.0 dBm/MHz**, the Part 27 limit. This is a built-in check.
+  **65.0 dBm/MHz**, the assumed tier density. This is an identity of the model, not a compliance check.
 - **`opts.epre`, `opts.prbWeighting`, `opts.layering`:** no change expected.
   `maxTotalLayers = 8` is still valid for 32 ports.
 
@@ -324,7 +324,7 @@ These points are about using the output, not about the code change:
 - **Narrowband density may be the binding metric.** If the radar receiver
   bandwidth is narrow compared with 100 MHz, the band-integrated EIRP
   understates what one receiver sees. `opts.subband` models this, and its
-  peak lands on the Part 27 limit. Take the receiver bandwidths from the
+  peak lands on the assumed 65 dBm/MHz tier density. Take the receiver bandwidths from the
   link budget paper and check the `subbandMHz <= bandwidthMHz / N` validity
   flag.
 - **Downstream handoff.** `export_eirp_percentile_table` writes the

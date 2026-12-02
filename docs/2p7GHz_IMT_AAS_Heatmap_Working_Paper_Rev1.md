@@ -349,7 +349,7 @@ Line numbers refer to commit `2a52aad`, the same commit as most footnote links; 
 | Per-beam peak normalization (scan loss neglected) | `matlab/imtAasEirpGrid.m:66-82`, `matlab/imtAasPatternPeakSearch.m` | All runs | Unit test (`test_imtAasEirpGrid`, `test_redteam_20261201`) |
 | Per-beam power split and linear sum | `matlab/imtAasSectorEirpGridFromBeams.m:255, 279` | `splitSectorPower = true` | Static inspection |
 | Narrowband peak equals the sector peak EIRP (identity) | `matlab/test_runR23AasEirpCdfGrid_band2p7.m:105-116` | `opts.subband` on | Test passes |
-| Golden reference: 64.10 dBm/MHz maximum | `artifacts/golden/band2p7_urban_small_grid_v1/selfcheck.json` | 20 snapshots, coarse grid, commit `e9677fb` | Supplied result; regression anchor only |
+| Golden reference: 62.69 dBm/MHz maximum | `artifacts/golden/band2p7_urban_small_grid_v1/selfcheck.json` | 20 snapshots, coarse grid, refrozen in commit `020c5c0` after the RT-13 fix | Supplied result; regression anchor only |
 | Runs 34, 35, 36, and 39 | `init_run_imt_matlab_rev4.m` (2.7 GHz block) | Commented out | Rev 34 run by the figure script; 35, 36, and 39 not executed |
 | Baseline heatmap in dBm/MHz | `examples/runBand2p7MacroBaseline.m` | Rural or non-rural tier | Asserts the tier and the self-check on every run |
 | Figures 1-5 and results numbers | `examples/makeBand2p7WorkingPaperFigures.m` | Rev 34 | Script asserts and run log |

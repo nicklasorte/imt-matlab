@@ -34,10 +34,11 @@ function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, stee
 %        a lobe. Elevation is clamped to [-90, 90] and azimuth wrapped to
 %        [-180, 180].
 %     4. PEAKDBI is the maximum of every evaluated point.
-%   Measured accuracy (red team RT-34 sweeps, 2026-12-02): against a
-%   0.05 deg reference grid, the miss is below 1e-4 dB for the R23 8x16,
-%   CTIA 1x6, micro 8x8 and 2.7 GHz 4x8 arrays at every steering direction
-%   checked, including steering beyond +/-60 deg azimuth. The final window
+%   Measured accuracy (red team RT-34 sweep, 2026-12-02): 429 steerings per
+%   array, azimuth -116:6:116 and elevation -40:6:20, against dense
+%   reference grids (0.05 deg around the found peak, 0.02 deg around the
+%   1 deg global maximum). Worst miss: 1.9e-5 dB (R23 8x16), 2.0e-5 dB
+%   (CTIA 1x6), 3.8e-6 dB (2.7 GHz 4x8). The final window
 %   step (0.0083 deg) bounds the residual for a smooth peak; arrays much
 %   larger than these (more than about 16 rows at 2 wavelengths) are not
 %   characterized.

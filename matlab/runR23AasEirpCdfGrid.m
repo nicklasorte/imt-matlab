@@ -92,7 +92,7 @@ function out = runR23AasEirpCdfGrid(varargin)
 %           -> 2.7 GHz TDD macro case (2700-2800 MHz, centre 2750 MHz,
 %              100 MHz channel) from imtBandDefaultParams: ITU-R 1 710-
 %              4 990 MHz 4x8 AAS antenna (aasGeometryPreset
-%              'itu_2p7ghz_4x8', 26.22 dBi), 47 CFR Part 27 power
+%              'itu_2p7ghz_4x8', 26.22 dBi), power per powerTier (default rural tier, by analogy to 47 CFR 27.50)
 %              (65 dBm/MHz = 85 dBm / 100 MHz), ITU 2-3 GHz BS height and
 %              cell radius (urban 20 m / 400 m, suburban 25 m / 800 m).
 %           opts.band = '7ghz' is the R23 default made explicit. An
@@ -1227,6 +1227,10 @@ function out = runR23AasEirpCdfGrid(varargin)
 
     tStart = tic;
     [hWaitbar_ml_mc_chunks,hWaitbarMsgQueue_ml_mc_chunks]= ParForWaitbarCreateMH_time('Number of MC: ',numMc);    %%%%%%% Create ParFor Waitbar, this one covers points and chunks
+    % Close the progress window however the loop exits, including an
+    % error inside it (RT-46).
+    closeWaitbarOnExit = onCleanup(@() closeProgressWindow( ...
+        hWaitbar_ml_mc_chunks, hWaitbarMsgQueue_ml_mc_chunks)); %#ok<NASGU>
     nDone = 0;
     while nDone < numMc
         nThis = min(chunkSize, numMc - nDone);
@@ -1435,8 +1439,7 @@ function out = runR23AasEirpCdfGrid(varargin)
         end
         nDone = nDone + nThis;
     end
-    delete(hWaitbarMsgQueue_ml_mc_chunks);
-    close(hWaitbar_ml_mc_chunks);
+    clear closeWaitbarOnExit   % runs closeProgressWindow now
     stats.elapsedSeconds = toc(tStart);
 
     stats.mean_lin_mW = stats.sum_lin_mW ./ max(stats.numMc, 1);
@@ -3711,5 +3714,19 @@ function checkDeploymentValues(p)
                     'params.deployment.%s must be a finite positive scalar.', names{i});
             end
         end
+    end
+end
+
+function closeProgressWindow(hWaitbar, hQueue)
+%CLOSEPROGRESSWINDOW Delete the progress queue and close the waitbar (RT-46).
+    try
+        delete(hQueue);
+    catch
+    end
+    try
+        if ~isempty(hWaitbar) && isvalid(hWaitbar)
+            close(hWaitbar);
+        end
+    catch
     end
 end

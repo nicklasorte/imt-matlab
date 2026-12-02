@@ -79,8 +79,9 @@ function geom = aasGeometryPreset(presetName, varargin)
 %         IMT in 1 710-4 990 MHz" (Table 9 of Annex 4.4 to Doc. 5D/716,
 %         urban/suburban macro): 4x8 sub-arrays
 %         per polarization with 3 elements per sub-array. Sector EIRP is
-%         set to the 47 CFR Part 27 base-station limit of 65 dBm/MHz over
-%         a 100 MHz channel (= 85 dBm / 100 MHz), NOT the ITU table value
+%         set to 65 dBm/MHz over a 100 MHz channel (= 85 dBm / 100 MHz),
+%         the 47 CFR 27.50 rural-county tier used BY ANALOGY (Part 27
+%         doesn't cover 2700-2800 MHz; see imtBandPowerTier), NOT the ITU table value
 %         of 72.28 dBm; conducted power is the EIRP minus the calculated
 %         antenna gain so the power accounting stays self-consistent.
 %             arrayRows                                   = 4
@@ -213,7 +214,7 @@ function geom = aasGeometryPreset(presetName, varargin)
 
         case {'itu_2p7ghz_4x8', 'itu-2p7ghz-4x8', '2p7ghz_4x8', '2p7ghz'}
             canonical = 'itu_2p7ghz_4x8';
-            % ITU-R 1 710-4 990 MHz AAS antenna table; Part 27 power.
+            % ITU-R 1 710-4 990 MHz AAS antenna table; power by analogy to the Part 27 rural tier.
             % 65 dBm/MHz * 100 MHz = 85 dBm sector EIRP. Conducted power
             % = EIRP - (elementGain + 10*log10(subarray) + 10*log10(array)).
             sectorEirp2p7 = 65 + 10 * log10(100);

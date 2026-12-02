@@ -17,6 +17,8 @@ function results = test_redteam_20261201()
     results.passed  = true;
     here = fileparts(mfilename('fullpath'));
     addpath(here);
+    callerRng = rng;
+    cleanupRng = onCleanup(@() rng(callerRng)); %#ok<NASGU>   % RT-45
     wState = warning('off', 'all');
     cleanupWarn = onCleanup(@() warning(wState)); %#ok<NASGU>
 
