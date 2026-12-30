@@ -212,8 +212,9 @@ function writeValidationSummary(path, out)
         fprintf(fid, 'R23 AAS EIRP Validation Snapshot\n');
         fprintf(fid, '================================\n\n');
     else
-        fprintf(fid, '2.7 GHz AAS EIRP Validation Snapshot\n');
-        fprintf(fid, '====================================\n\n');
+        heading = [strrep(imtAasModelLabel(md), 'Extended AAS', 'AAS') ...
+            ' EIRP Validation Snapshot'];
+        fprintf(fid, '%s\n%s\n\n', heading, repmat('=', 1, numel(heading)));
         fprintf(fid, 'Regression anchor only, not a physical result.\n\n');
     end
 

@@ -19,7 +19,9 @@ option** (2700-2800 MHz, ITU 1 710-4 990 MHz 4 x 8 AAS, EIRP assumed by
 analogy to 47 CFR 27.50). See
 [2.7 GHz band option](#27-ghz-band-option-optsband--2p7ghz) for the
 parameters, `examples/runBand2p7MacroBaseline.m` for the baseline macro-cell
-heatmap in dBm/MHz, and `docs/` for the 2.7 GHz working paper.
+heatmap in dBm/MHz, and `docs/` for the 2.7 GHz working paper. A
+[4.9 GHz band option](#49-ghz-band-option-optsband--4p9ghz) covers
+4400-4940 MHz.
 
 ## Layout
 
@@ -63,9 +65,9 @@ matlab/
 ├── test_runR23AasEirpCdfGrid.m        self tests for the R23 EIRP CDF-grid MVP
 ├── test_r23DefaultParams.m            self tests for the centralized parameter builder
 ├── test_r23_parameterized_run.m       self tests for parameterized run / pointing heatmaps
-├── imtBandName.m                      canonical band key ('7ghz' default, '2p7ghz')
+├── imtBandName.m                      canonical band key ('7ghz' default, '2p7ghz', '4p9ghz')
 ├── imtBandDefaultParams.m             nested params for a band and environment
-├── imtBandPowerTier.m                 2.7 GHz EIRP tiers in dBm/MHz
+├── imtBandPowerTier.m                 2.7 and 4.9 GHz EIRP tiers in dBm/MHz
 └── test_runR23AasEirpCdfGrid_band2p7.m self tests for the 2.7 GHz band option
 examples/
 ├── runBand2p7MacroBaseline.m          2.7 GHz macro baseline heatmap, all EIRP in dBm/MHz
@@ -787,6 +789,37 @@ makeBand2p7WorkingPaperFigures();   % rev 34 run, about 3 minutes
 ```
 
 It writes the PNGs and `figure_numbers.json` to `docs/figures/2p7ghz/`.
+
+## 4.9 GHz band option (`opts.band = '4p9ghz'`)
+
+```matlab
+opts = struct('band', '4p9ghz', 'environment', 'urban', 'numMc', 1000);
+result = runR23AasEirpCdfGrid(opts);       % 65 dBm/MHz
+opts.powerTier = 'plus3db';
+result = runR23AasEirpCdfGrid(opts);       % 68 dBm/MHz
+```
+
+| Item | Value | Source |
+| --- | --- | --- |
+| Band | 4400-4940 MHz, center 4670 MHz, TDD, 100 MHz channel | Study choice |
+| Power | `'baseline'` 65 dBm/MHz = 85 dBm / 100 MHz; `'plus3db'` 68 dBm/MHz = 88 dBm / 100 MHz | Study assumptions, not a rule limit or an ITU value |
+| Antenna | 4 x 8 sub-arrays, 26.22 dBi (`itu_4p9ghz_4x8`) | ITU-R 5D/989 Annex 4.4 Table 18; the same values in 5D/716 Annex 4.4 Table 9 |
+| Deployment | Urban 20 m / 400 m; suburban 25 m / 800 m | 5D/989 Annex 4.4 Table 11; 5D/716 Table 6-1 |
+
+- **The baseline heatmap equals the 2.7 GHz rural-tier heatmap** for the
+  same seed. The antenna (in wavelengths), heights, radii, and power are the
+  same, and carrier frequency is metadata only. The bands differ in path loss
+  and receivers, which this repo doesn't model.
+- **`'plus3db'` raises the minimum, maximum, and mean EIRP by 3 dB** in every
+  cell.
+- 65 dBm/MHz is 8.7 to 12.7 dB above the ITU density (72.28 dBm over a 40 to
+  100 MHz channel).
+- Totals are per 100 MHz channel, not for the whole band.
+- A `powerTier` with a different `aasGeometryPreset` errors
+  (`tierPresetConflict`), because that preset brings its own power.
+
+Scenario presets: `4p9ghz-urban` and `4p9ghz-suburban`. Example:
+`examples/runBand4p9EirpCdfGridExample.m`. Test: `test_band4p9`.
 
 ## R23 7/8 GHz Extended AAS EIRP CDF-grid MVP
 

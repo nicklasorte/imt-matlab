@@ -1,9 +1,19 @@
-function [tier, density_dBmPerMHz, basis] = imtBandPowerTier(tier)
-%IMTBANDPOWERTIER Canonical power tier for the 2.7 GHz band option.
+function [tier, density_dBmPerMHz, basis] = imtBandPowerTier(tier, band)
+%IMTBANDPOWERTIER Canonical power tier for the 2.7 and 4.9 GHz band options.
 %
 %   [TIER, DENSITY, BASIS] = imtBandPowerTier(TIER) returns the canonical
 %   tier key, the base-station EIRP density in dBm/MHz, and a provenance
-%   string. TIER is a char or scalar string, matched case-insensitively:
+%   string for the 2.7 GHz band.
+%   [...] = imtBandPowerTier(TIER, BAND) does the same for BAND, '2p7ghz'
+%   (default) or '4p9ghz'. Tiers belong to one band and don't cross over.
+%   TIER is a char or scalar string, matched case-insensitively.
+%
+%   Band '4p9ghz' (4400-4940 MHz):
+%       'baseline' (default when empty) -> 65 dBm/MHz
+%       'plus3db'                       -> 68 dBm/MHz
+%           Both are study assumptions, not a rule limit or an ITU value.
+%
+%   Band '2p7ghz':
 %
 %       'rural' (default when empty)  -> 65 dBm/MHz
 %           By analogy to the 47 CFR 27.50 base-station limit of 3280 W/MHz
@@ -25,12 +35,26 @@ function [tier, density_dBmPerMHz, basis] = imtBandPowerTier(tier)
 %   applies to this band. The two ITU tiers are the ITU sharing-study
 %   density.
 %
-%   Errors with imtBandPowerTier:unknownTier for anything else.
+%   Errors with imtBandPowerTier:unknownTier for anything else, and with
+%   imtBandPowerTier:noTiersForBand for a band without tiers ('7ghz').
 %
 %   See also: imtBandDefaultParams, imtBandName.
 
+    if nargin < 2 || isempty(band)
+        band = '2p7ghz';
+    end
+    band = imtBandName(band);
+    switch band
+        case '2p7ghz'
+            defaultTier = 'rural';
+        case '4p9ghz'
+            defaultTier = 'baseline';
+        otherwise
+            error('imtBandPowerTier:noTiersForBand', ...
+                'Band "%s" has no power tiers.', band);
+    end
     if nargin < 1 || isempty(tier)
-        tier = 'rural';
+        tier = defaultTier;
     end
     if isstring(tier) && isscalar(tier)
         tier = char(tier);
@@ -38,6 +62,28 @@ function [tier, density_dBmPerMHz, basis] = imtBandPowerTier(tier)
     if ~ischar(tier)
         error('imtBandPowerTier:badTier', ...
             'POWERTIER must be a char or scalar string.');
+    end
+
+    if strcmp(band, '4p9ghz')
+        switch lower(strrep(strtrim(tier), ' ', ''))
+            case 'baseline'
+                tier = 'baseline';
+                density_dBmPerMHz = 65;
+                basis = ['Study assumption: 65 dBm/MHz base-station EIRP ' ...
+                    'for 4400-4940 MHz; not a rule limit or an ITU value'];
+            case 'plus3db'
+                tier = 'plus3db';
+                density_dBmPerMHz = 68;
+                basis = ['Study assumption: 65 dBm/MHz baseline +3 dB = ' ...
+                    '68 dBm/MHz base-station EIRP for 4400-4940 MHz; ' ...
+                    'not a rule limit or an ITU value'];
+            otherwise
+                error('imtBandPowerTier:unknownTier', ...
+                    ['Unknown power tier "%s" for band ''4p9ghz''. ' ...
+                     'Supported: ''baseline'' (default, 65 dBm/MHz), ' ...
+                     '''plus3db'' (68 dBm/MHz).'], tier);
+        end
+        return
     end
 
     switch lower(strrep(strtrim(tier), ' ', ''))

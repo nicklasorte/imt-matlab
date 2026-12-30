@@ -127,8 +127,11 @@ function T = imtAasAssumptionsTable(result, opts)
         R = addRow(R, g, 'band',             getf(md, 'band', ''), '', ...
             getf(md, 'bandLabel', ''));
         R = addRow(R, g, 'powerBasis',       getf(md, 'powerBasis', ''), '', '');
-        R = addRow(R, g, 'powerTier',        getf(md, 'powerTier', ''), '', ...
-            'rural | nonrural (2.7 GHz)');
+        tierNote = 'rural | nonrural (2.7 GHz)';
+        if strcmp(getf(md, 'band', ''), '4p9ghz')
+            tierNote = 'baseline | plus3db (4.4-4.94 GHz)';
+        end
+        R = addRow(R, g, 'powerTier',        getf(md, 'powerTier', ''), '', tierNote);
         R = addRow(R, g, 'powerSource',      getf(md, 'powerSource', ''), '', ...
             'bandDefault | preset | nestedOverride | geometryOverride | flatOverride');
         R = addRow(R, g, 'peakEirpDensity',  getf(md, 'peakEirpDensity_dBmPerMHz', []), ...

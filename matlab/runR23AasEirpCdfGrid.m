@@ -95,13 +95,21 @@ function out = runR23AasEirpCdfGrid(varargin)
 %              'itu_2p7ghz_4x8', 26.22 dBi), power per powerTier (default rural tier, by analogy to 47 CFR 27.50)
 %              (65 dBm/MHz = 85 dBm / 100 MHz), ITU 2-3 GHz BS height and
 %              cell radius (urban 20 m / 400 m, suburban 25 m / 800 m).
+%       runR23AasEirpCdfGrid('band', '4p9ghz')
+%           -> 4.4-4.94 GHz TDD macro case (4400-4940 MHz, centre 4670 MHz,
+%              100 MHz channel): aasGeometryPreset 'itu_4p9ghz_4x8',
+%              65 dBm/MHz, or 68 dBm/MHz with 'powerTier', 'plus3db'
+%              (study assumptions), 20 m / 400 m or 25 m / 800 m. A
+%              powerTier with a different geometry preset errors, because
+%              that preset brings its own power.
 %           opts.band = '7ghz' is the R23 default made explicit. An
 %           explicit aasGeometryPreset still wins over the band default;
 %           out.metadata.bandPresetMismatch flags a cross-band preset.
 %           When no band is given, every output is byte-identical to the
 %           historical path and no band metadata fields are added. Nested
 %           params carrying metadata.band (imtBandDefaultParams,
-%           r23ScenarioPreset('2p7ghz-urban'|'2p7ghz-suburban')) select
+%           r23ScenarioPreset('2p7ghz-urban'|'2p7ghz-suburban'|
+%           '4p9ghz-urban'|'4p9ghz-suburban')) select
 %           the band's default geometry automatically.
 %
 %   Beam selection (non-breaking; default 'ideal'):
@@ -1790,6 +1798,8 @@ function out = runR23AasEirpCdfGrid(varargin)
         switch geom.presetName
             case 'itu_2p7ghz_4x8'
                 presetBand = '2p7ghz';
+            case 'itu_4p9ghz_4x8'
+                presetBand = '4p9ghz';
             case {'r23_1x3_default', 'ctia_7ghz_1x6', 'r23_micro_8x8'}
                 presetBand = '7ghz';
         end
@@ -1802,6 +1812,8 @@ function out = runR23AasEirpCdfGrid(varargin)
         bsb = nestedParams.bs;
         if strcmp(opts.band, '2p7ghz')
             metadata.model = '2.7 GHz Extended AAS (ITU 1 710-4 990 MHz table)';
+        elseif strcmp(opts.band, '4p9ghz')
+            metadata.model = '4.4-4.94 GHz Extended AAS (ITU 4 400-4 800 MHz table)';
         end
         metadata.bandLabel        = getFieldOr(nmb, 'bandLabel', ...
             'R23 7.125-8.4 GHz');
@@ -2511,7 +2523,7 @@ function [opts, nestedParams, geom, info] = resolveInputs(args)
     end
     explicitBandKey = bandKey;
 
-    % Power tier (2.7 GHz only). Applied when this function builds the
+    % Power tier (2.7 and 4.9 GHz only). Applied when this function builds the
     % nested params; checked against supplied nested params below.
     tierRaw = peekNameValue(rest, 'powerTier');
     if isempty(tierRaw) && isstruct(opts) && isfield(opts, 'powerTier') && ...
@@ -2520,7 +2532,18 @@ function [opts, nestedParams, geom, info] = resolveInputs(args)
     end
     tierArgs = {};
     if ~isempty(tierRaw)
-        tierArgs = {'powerTier', imtBandPowerTier(tierRaw)};
+        % Tiers belong to a band: use the explicit band, else the band of
+        % supplied nested params. With 7 GHz or no band the raw tier goes
+        % on, and the powerTierRequiresBand checks below reject it.
+        tierBand = bandKey;
+        if isempty(tierBand)
+            tierBand = suppliedParamsBand(nestedParams, opts, rest);
+        end
+        if isempty(tierBand) || strcmp(tierBand, '7ghz')
+            tierArgs = {'powerTier', tierRaw};
+        else
+            tierArgs = {'powerTier', imtBandPowerTier(tierRaw, tierBand)};
+        end
     end
 
     % If no nested params yet and an "environment" hint may be in the
@@ -2604,15 +2627,15 @@ function [opts, nestedParams, geom, info] = resolveInputs(args)
              'the band option.'], explicitBandKey, nestedBand);
     end
     if ~isempty(tierArgs)
-        if ~strcmp(nestedBand, '2p7ghz')
+        if strcmp(nestedBand, '7ghz')
             error('runR23AasEirpCdfGrid:powerTierRequiresBand', ...
-                '''powerTier'' applies only to band ''2p7ghz''.');
+                '''powerTier'' applies only to bands ''2p7ghz'' and ''4p9ghz''.');
         end
         if info.nestedSupplied
-            nestedTier = 'rural';
+            nestedTier = imtBandPowerTier('', nestedBand);
             if isfield(nestedParams.metadata, 'powerTier') && ...
                     ~isempty(nestedParams.metadata.powerTier)
-                nestedTier = imtBandPowerTier(nestedParams.metadata.powerTier);
+                nestedTier = imtBandPowerTier(nestedParams.metadata.powerTier, nestedBand);
             end
             if ~strcmp(nestedTier, tierArgs{2})
                 error('runR23AasEirpCdfGrid:powerTierParamsMismatch', ...
@@ -2633,12 +2656,28 @@ function [opts, nestedParams, geom, info] = resolveInputs(args)
 
     if strcmp(bandKey, '2p7ghz')
         info.bandDefaultPreset = 'itu_2p7ghz_4x8';
+    elseif strcmp(bandKey, '4p9ghz')
+        info.bandDefaultPreset = 'itu_4p9ghz_4x8';
     end
     if isempty(geomPresetName)
         geomPresetName = info.bandDefaultPreset;
     end
     geomOverrideArgs = structToNameValueCell(geomOverrides);
     geom = aasGeometryPreset(geomPresetName, geomOverrideArgs{:});
+    if strcmp(bandKey, '4p9ghz') && ...
+            ~strcmp(geom.presetName, info.bandDefaultPreset)
+        % A tier set by name, or a non-default tier carried by nested
+        % params, would be dropped silently: another preset doesn't use it.
+        carriedTier = imtBandPowerTier(getFieldOr( ...
+            nestedParams.metadata, 'powerTier', ''), '4p9ghz');
+        if ~isempty(tierArgs) || ~strcmp(carriedTier, 'baseline')
+            error('runR23AasEirpCdfGrid:tierPresetConflict', ...
+                ['powerTier ''%s'' applies only to aasGeometryPreset ' ...
+                 '''%s'', not to ''%s''. Drop the tier or the preset; to ' ...
+                 'set the power of another preset, use sectorEirpDbm.'], ...
+                carriedTier, info.bandDefaultPreset, geom.presetName);
+        end
+    end
     if isstruct(geomOverrides)
         info.geomOverrideNames = fieldnames(geomOverrides).';
     end
@@ -2830,7 +2869,12 @@ function [nestedParams, powerSource] = applyGeometryPresetToNested(nestedParams,
         eirpOverridden = any(strcmp(ovr, 'sectorEirpDbm'));
         condOverridden = any(strcmp(ovr, 'conductedPowerDbm'));
 
-        if eirpOverridden || condOverridden
+        % 4.9 GHz: a conducted-power override alone must not replace the
+        % tier's sector EIRP with the preset's 85 dBm.
+        condOnly4p9 = condOverridden && ~eirpOverridden && ...
+            isDefaultPreset && strcmp(geom.presetName, 'itu_4p9ghz_4x8');
+
+        if (eirpOverridden || condOverridden) && ~condOnly4p9
             if eirpOverridden
                 powerSource = 'geometryOverride';
             end
@@ -2862,6 +2906,9 @@ function [nestedParams, powerSource] = applyGeometryPresetToNested(nestedParams,
             if hasGeomEirp, b.maxEirpPerSector_dBm = double(geom.sectorEirpDbm); end
             if hasGeomCond, b.conductedPower_dBm   = double(geom.conductedPowerDbm); end
         end
+        if condOnly4p9 && hasGeomCond
+            b.conductedPower_dBm = double(geom.conductedPowerDbm);
+        end
         nestedParams.bs = b;
     end
 end
@@ -2880,12 +2927,29 @@ function ref = nestedBandDefault(nestedParams)
         if isfield(md, 'band') && ~isempty(md.band)
             band = imtBandName(md.band);
         end
-        if strcmp(band, '2p7ghz') && isfield(md, 'powerTier') && ~isempty(md.powerTier)
+        if ~strcmp(band, '7ghz') && isfield(md, 'powerTier') && ~isempty(md.powerTier)
             tierArgs = {'powerTier', md.powerTier};
         end
         ref = imtBandDefaultParams(band, nestedParams.deployment.environment, tierArgs{:});
     catch
         ref = [];
+    end
+end
+
+function band = suppliedParamsBand(nestedParams, opts, rest)
+%SUPPLIEDPARAMSBAND Band of nested params given directly or as 'params',
+%   or '' when none are given or they carry no band.
+    band = '';
+    p = nestedParams;
+    if isempty(p) && isstruct(opts) && isfield(opts, 'params')
+        p = opts.params;
+    end
+    if isempty(p)
+        p = peekNameValue(rest, 'params');
+    end
+    if isstruct(p) && isfield(p, 'metadata') && isstruct(p.metadata) && ...
+            isfield(p.metadata, 'band') && ~isempty(p.metadata.band)
+        band = imtBandName(p.metadata.band);
     end
 end
 

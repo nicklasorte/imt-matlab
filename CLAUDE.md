@@ -414,9 +414,10 @@ This is distinct from the `opts.ssb` broadcast duty-cycle model, the
 `opts.prbWeighting` bandwidth weighting, and the `opts.beamSelection`
 codebook path.
 
-## Band option (`opts.band`) — 2.7 GHz parameter set, no new antenna math
+## Band option (`opts.band`) — 2.7 and 4.9 GHz parameter sets, no new antenna math
 
-`runR23AasEirpCdfGrid` accepts `opts.band` (`'7ghz'` default, `'2p7ghz'`).
+`runR23AasEirpCdfGrid` accepts `opts.band` (`'7ghz'` default, `'2p7ghz'`,
+`'4p9ghz'`).
 `imtBandName` canonicalizes aliases; `imtBandDefaultParams(band, env)`
 returns the nested params (`'7ghz'` is `isequal` to `r23DefaultParams`);
 the band picks the default geometry preset (`'2p7ghz'` ->
@@ -448,7 +449,16 @@ the band picks the default geometry preset (`'2p7ghz'` ->
   `User override (...)`. Default runs are byte-identical.
 - **Fail closed.** Explicit band vs supplied nested params mismatch ->
   `runR23AasEirpCdfGrid:bandParamsMismatch`; `powerTier` without band
-  `'2p7ghz'` or against nested params with another tier -> error.
+  `'2p7ghz'` or `'4p9ghz'`, or against nested params with another tier ->
+  error.
+- **4.9 GHz (`'4p9ghz'`).** 4400-4940 MHz, center 4670 MHz, 100 MHz
+  channel. Same ITU 4x8 panel, heights, and radii as 2.7 GHz
+  (`itu_4p9ghz_4x8`; 5D/989 Annex 4.4 Tables 11 and 18). Tiers `'baseline'`
+  (65 dBm/MHz) and `'plus3db'` (68 dBm/MHz) are study assumptions; don't
+  describe them as Part 27 or ITU values. Same seed: baseline stats are
+  `isequal` to the 2.7 GHz rural tier, and `'plus3db'` is +3 dB in every
+  cell (`test_band4p9`). Tiers don't cross bands; a tier with another
+  geometry preset errors (`tierPresetConflict`).
 - Only `runR23AasEirpCdfGrid` (camelCase family) is band-aware. The
   snake_case Monte Carlo and single-sector MVP families stay 7 GHz.
 

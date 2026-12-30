@@ -100,6 +100,14 @@ function geom = aasGeometryPreset(presetName, varargin)
 %         Total physical elements across two polarizations = 192.
 %         Calculated antenna gain ~= 26.22 dBi (= 6.4 + 10*log10(3*32)).
 %
+%     "itu_4p9ghz_4x8"
+%         4.4-4.94 GHz (4400-4940 MHz, TDD) macro AAS. The same panel and
+%         default power as "itu_2p7ghz_4x8": Table 18 of Annex 4.4 to Doc.
+%         5D/989 (4 400-4 800 MHz) and Table 9 of Annex 4.4 to Doc. 5D/716
+%         (1 710-4 990 MHz) give the same macro antenna. The 65 dBm/MHz
+%         sector EIRP (85 dBm / 100 MHz) is a study assumption; see
+%         imtBandPowerTier for the +3 dB tier.
+%
 %     "custom"
 %         All required geometry fields must be supplied as Name,Value
 %         overrides. Use this for explicit sensitivity studies.
@@ -212,8 +220,15 @@ function geom = aasGeometryPreset(presetName, varargin)
                 'conductedPowerDbm',                        37.0);
             requireAllFields = false;
 
-        case {'itu_2p7ghz_4x8', 'itu-2p7ghz-4x8', '2p7ghz_4x8', '2p7ghz'}
-            canonical = 'itu_2p7ghz_4x8';
+        case {'itu_2p7ghz_4x8', 'itu-2p7ghz-4x8', '2p7ghz_4x8', '2p7ghz', ...
+              'itu_4p9ghz_4x8', 'itu-4p9ghz-4x8', '4p9ghz_4x8', '4p9ghz'}
+            % The 2.7 and 4.9 GHz macro panels are the same ITU table row
+            % set, and both presets default to 65 dBm/MHz.
+            if contains(lower(char(presetName)), '4p9ghz')
+                canonical = 'itu_4p9ghz_4x8';
+            else
+                canonical = 'itu_2p7ghz_4x8';
+            end
             % ITU-R 1 710-4 990 MHz AAS antenna table; power by analogy to the Part 27 rural tier.
             % 65 dBm/MHz * 100 MHz = 85 dBm sector EIRP. Conducted power
             % = EIRP - (elementGain + 10*log10(subarray) + 10*log10(array)).
@@ -243,7 +258,7 @@ function geom = aasGeometryPreset(presetName, varargin)
             error('aasGeometryPreset:unknownPreset', ...
                 ['Unknown aasGeometryPreset "%s". Supported: ' ...
                  '"r23_1x3_default", "ctia_7ghz_1x6", "r23_micro_8x8", ' ...
-                 '"itu_2p7ghz_4x8", "custom".'], ...
+                 '"itu_2p7ghz_4x8", "itu_4p9ghz_4x8", "custom".'], ...
                 presetName);
     end
 
@@ -302,14 +317,14 @@ function geom = aasGeometryPreset(presetName, varargin)
         end
     end
 
-    % Sanity check for the named 2.7 GHz preset: 2 pol x 4 x 8 x 3 = 192
+    % Sanity check for the named 2.7 and 4.9 GHz presets: 2 pol x 4 x 8 x 3 = 192
     % physical elements unless explicitly overridden.
-    if strcmp(canonical, 'itu_2p7ghz_4x8') && ~geom.hasOverrides
+    if any(strcmp(canonical, {'itu_2p7ghz_4x8', 'itu_4p9ghz_4x8'})) && ~geom.hasOverrides
         if geom.totalPhysicalElementsAcrossPolarizations ~= 192
             error('aasGeometryPreset:band2p7ElementCountMismatch', ...
-                ['itu_2p7ghz_4x8 preset must yield 192 physical elements ' ...
+                ['%s preset must yield 192 physical elements ' ...
                  'across two polarizations (got %d). This indicates a ' ...
-                 'preset-table regression.'], ...
+                 'preset-table regression.'], canonical, ...
                 geom.totalPhysicalElementsAcrossPolarizations);
         end
     end

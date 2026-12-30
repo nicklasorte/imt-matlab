@@ -544,6 +544,43 @@ opts.gainBinEdgesDbi=[-60:0.1:40];     % finer than default -100:0.5:40
 % opts.outputFrame='panel';
 % % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+% rev_num=56 %%%%%%4.4-4.94 GHz urban, 65 dBm/MHz (85 dBm/100 MHz, study assumption)
+% opts=struct();
+% opts.band='4p9ghz';
+% opts.environment='urban';
+% opts.numMc=2000;
+% opts.seed=rev_num;
+% opts.azGridDeg=-180:2:180;
+% opts.elGridDeg=-90:1:90;
+% opts.binEdgesDbm=[-100:0.1:120];
+% opts.percentiles=unique(sort(horzcat([1:1:99],[0.1:0.1:1],[99:0.1:99.9],0.01, 99.99)));
+% opts.outputFrame='panel';
+% % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% rev_num=57 %%%%%%4.4-4.94 GHz suburban, 65 dBm/MHz (25 m, 800 m)
+% opts=struct();
+% opts.band='4p9ghz';
+% opts.environment='suburban';
+% opts.numMc=2000;
+% opts.seed=rev_num;
+% opts.azGridDeg=-180:2:180;
+% opts.elGridDeg=-90:1:90;
+% opts.binEdgesDbm=[-100:0.1:120];
+% opts.percentiles=unique(sort(horzcat([1:1:99],[0.1:0.1:1],[99:0.1:99.9],0.01, 99.99)));
+% opts.outputFrame='panel';
+% % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% rev_num=58 %%%%%%4.4-4.94 GHz urban, +3 dB option: 68 dBm/MHz (88 dBm/100 MHz)
+% opts=struct();
+% opts.band='4p9ghz';
+% opts.powerTier='plus3db';
+% opts.environment='urban';
+% opts.numMc=2000;
+% opts.seed=rev_num;
+% opts.azGridDeg=-180:2:180;
+% opts.elGridDeg=-90:1:90;
+% opts.binEdgesDbm=[-100:0.1:120];
+% opts.percentiles=unique(sort(horzcat([1:1:99],[0.1:0.1:1],[99:0.1:99.9],0.01, 99.99)));
+% opts.outputFrame='panel';
+% % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %%%%%%%%%%%%%%%%%%%THESE HAVE NOT RUN YET
 

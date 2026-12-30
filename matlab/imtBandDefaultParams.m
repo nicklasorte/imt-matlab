@@ -14,12 +14,18 @@ function params = imtBandDefaultParams(band, environment, varargin)
 %       '2p7ghz'  | '2.7ghz' | '2700-2800mhz'
 %           2.7 GHz TDD macro case, 2700-2800 MHz, centre 2750 MHz,
 %           100 MHz channel.
+%       '4p9ghz'  | '4.9ghz' | '4.4-4.94ghz' | '4400-4940mhz'
+%           4.4-4.94 GHz TDD macro case, 4400-4940 MHz, centre 4670 MHz,
+%           100 MHz channel.
 %
-%   ENVIRONMENT: as for r23DefaultParams. The 2.7 GHz band supports only
+%   ENVIRONMENT: as for r23DefaultParams. The 2.7 and 4.9 GHz bands support
+%   only
 %   'urban' / 'macroUrban' and 'suburban' / 'macroSuburban'.
 %
-%   'powerTier' (2.7 GHz only): 'rural' (default), 'nonrural', 'itu10mhz',
-%   or 'itu20mhz' (see imtBandPowerTier). Passing it with BAND '7ghz'
+%   'powerTier' (see imtBandPowerTier):
+%       2.7 GHz: 'rural' (default), 'nonrural', 'itu10mhz', 'itu20mhz'.
+%       4.9 GHz: 'baseline' (default, 65 dBm/MHz), 'plus3db' (68 dBm/MHz).
+%   Passing it with BAND '7ghz'
 %   raises imtBandDefaultParams:powerTierRequiresBand.
 %
 %   2.7 GHz parameter sources:
@@ -51,9 +57,24 @@ function params = imtBandDefaultParams(band, environment, varargin)
 %       deployment field is inherited from r23DefaultParams.
 %     * TDD activity factor 0.75 and network loading 0.20 are unchanged.
 %
+%   4.9 GHz parameter sources:
+%     * Antenna: the same 4x8 panel. ITU-R WP 5D, Annex 4.4 to Doc.
+%       5D/989, Table 18 (4 400-4 800 MHz, macro); Annex 4.4 to Doc.
+%       5D/716, Table 9 (1 710-4 990 MHz) has the same values and covers
+%       the whole band.
+%     * Power: study assumptions, 65 dBm/MHz (85 dBm / 100 MHz) or +3 dB.
+%       The ITU density is 72.28 dBm over a 40 to 100 MHz channel =
+%       56.26 to 52.28 dBm/MHz (5D/716 Table 9 row 1.13 and Note 6,
+%       Table 6-1).
+%     * Deployment: urban 20 m / 0.4 km, suburban 25 m / 0.8 km (5D/989
+%       Table 11; 5D/716 Table 6-1, AAS row).
+%     With the same antenna, heights, radii and power, the 4.9 GHz
+%     baseline EIRP is identical to the 2.7 GHz 'rural' EIRP for the same
+%     seed. Carrier frequency is metadata only in this model.
+%
 %   The antenna geometry written here matches aasGeometryPreset(
-%   'itu_2p7ghz_4x8'), which runR23AasEirpCdfGrid selects by default when
-%   the band is '2p7ghz'.
+%   'itu_2p7ghz_4x8') or 'itu_4p9ghz_4x8', which runR23AasEirpCdfGrid
+%   selects by default for the band.
 %
 %   Antenna-face EIRP only: no path loss, clutter, receiver, I/N, or
 %   multi-site aggregation.
@@ -100,14 +121,15 @@ function params = imtBandDefaultParams(band, environment, varargin)
     if strcmp(bandKey, '7ghz')
         if ~isempty(powerTier)
             error('imtBandDefaultParams:powerTierRequiresBand', ...
-                '''powerTier'' applies only to band ''2p7ghz''.');
+                '''powerTier'' applies only to bands ''2p7ghz'' and ''4p9ghz''.');
         end
         return;
     end
 
-    [powerTier, eirpDensityLimit_dBmPerMHz, powerBasis] = imtBandPowerTier(powerTier);
+    [powerTier, eirpDensityLimit_dBmPerMHz, powerBasis] = ...
+        imtBandPowerTier(powerTier, bandKey);
 
-    % ---- 2.7 GHz ------------------------------------------------------
+    % ---- 2.7 and 4.9 GHz: same ITU macro panel, heights and radii ------
     switch lower(params.deployment.environment)
         case 'urban'
             bsHeight_m   = 20;
@@ -117,8 +139,8 @@ function params = imtBandDefaultParams(band, environment, varargin)
             cellRadius_m = 800;
         otherwise
             error('imtBandDefaultParams:unsupportedEnvironment', ...
-                ['Environment "%s" is not defined for band ''2p7ghz''. ' ...
-                 'Supported: ''urban'', ''suburban''.'], environment);
+                ['Environment "%s" is not defined for band ''%s''. ' ...
+                 'Supported: ''urban'', ''suburban''.'], environment, bandKey);
     end
 
     channelBandwidth_MHz       = 100;
@@ -142,8 +164,19 @@ function params = imtBandDefaultParams(band, environment, varargin)
     params.bs.conductedPower_dBm         = conducted_dBm;
     params.bs.peakGain_dBi               = peakGain_dBi;
     params.bs.channelBandwidth_MHz       = channelBandwidth_MHz;
-    params.bs.frequency_MHz              = 2750;
-    params.bs.frequencyRange_MHz         = [2700 2800];
+    switch bandKey
+        case '2p7ghz'
+            params.bs.frequency_MHz      = 2750;
+            params.bs.frequencyRange_MHz = [2700 2800];
+            geometryPreset               = 'itu_2p7ghz_4x8';
+        case '4p9ghz'
+            params.bs.frequency_MHz      = 4670;
+            params.bs.frequencyRange_MHz = [4400 4940];
+            geometryPreset               = 'itu_4p9ghz_4x8';
+        otherwise
+            error('imtBandDefaultParams:bandNotImplemented', ...
+                'Band ''%s'' has no parameter set.', bandKey);
+    end
     params.bs.duplex                     = 'TDD';
     params.bs.eirpDensityLimit_dBmPerMHz = eirpDensityLimit_dBmPerMHz;
 
@@ -159,10 +192,17 @@ function params = imtBandDefaultParams(band, environment, varargin)
     params.aas.mechanicalDowntilt_deg                   = 6;
     params.aas.conductedPowerPerSubarrayBeforeOhmic_dBm = conducted_dBm - ...
         10 * log10(numRows * numColumns * numPolarizations);
-    params.aas.aasGeometryPreset                        = 'itu_2p7ghz_4x8';
+    params.aas.aasGeometryPreset                        = geometryPreset;
 
     % metadata / provenance
-    params.metadata.band             = '2p7ghz';
+    params.metadata.band             = bandKey;
+    params.metadata.powerBasis       = powerBasis;
+    params.metadata.powerTier        = powerTier;
+    if strcmp(bandKey, '4p9ghz')
+        params.metadata = metadata4p9(params.metadata, ...
+            eirpDensityLimit_dBmPerMHz, sectorEirp_dBm, conducted_dBm);
+        return
+    end
     params.metadata.bandLabel        = '2.7 GHz (2700-2800 MHz, TDD)';
     params.metadata.sourceDefault    = sprintf(['2.7 GHz macro: ITU-R 5D/716 ' ...
         'Annex 4.4 Table 9 AAS antenna (1 710-4 990 MHz); power %.4g dBm/MHz ' ...
@@ -171,8 +211,6 @@ function params = imtBandDefaultParams(band, environment, varargin)
     params.metadata.antennaSource    = ['ITU-R WP 5D, Annex 4.4 to Doc. 5D/716, ' ...
         'Table 9, Beamforming antenna characteristics for IMT in ' ...
         '1 710-4 990 MHz (urban/suburban macro)'];
-    params.metadata.powerBasis       = powerBasis;
-    params.metadata.powerTier        = powerTier;
     params.metadata.powerAssumptionNote = sprintf(['Mixed assumption: ' ...
         'ITU 1 710-4 990 MHz 4x8 panel (sized for 72.28 dBm over 10 or 20 MHz) ' ...
         'driven to %.4g dBm / 100 MHz. Conducted power %.4g dBm (%.0f W) ' ...
@@ -186,4 +224,36 @@ function params = imtBandDefaultParams(band, environment, varargin)
         'one-site / one-sector; sector EIRP set by an assumed power ' ...
         'tier by analogy to 47 CFR 27.50, not the ITU table value of ' ...
         '72.28 dBm over 10 or 20 MHz'];
+end
+
+function md = metadata4p9(md, density_dBmPerMHz, sectorEirp_dBm, conducted_dBm)
+%METADATA4P9 Labels and provenance for the 4.9 GHz band.
+    md.bandLabel        = '4.4-4.94 GHz (4400-4940 MHz, TDD)';
+    md.sourceDefault    = sprintf(['4.4-4.94 GHz macro: ITU-R 5D/989 Annex ' ...
+        '4.4 Table 18 AAS antenna (4 400-4 800 MHz; same values in 5D/716 ' ...
+        'Table 9, 1 710-4 990 MHz); power %.4g dBm/MHz (%s tier, see ' ...
+        'powerBasis); Table 11 BS height and cell radius'], ...
+        density_dBmPerMHz, md.powerTier);
+    md.antennaSource    = ['ITU-R WP 5D, Annex 4.4 to Doc. 5D/989, Table 18 ' ...
+        '(4 400-4 800 MHz, macro); Annex 4.4 to Doc. 5D/716, Table 9 ' ...
+        '(1 710-4 990 MHz, macro) has the same values'];
+    % ITU density: 72.28 dBm over 100 or 40 MHz = 52.28 or 56.26 dBm/MHz.
+    ituDensity = 72.28 - 10 * log10([100 40]);
+    md.powerAssumptionNote = sprintf(['Mixed assumption: ITU 4x8 panel ' ...
+        '(72.28 dBm over a 40 to 100 MHz channel, %.2f-%.2f dBm/MHz) ' ...
+        'driven to %.4g dBm / 100 MHz, %.1f to %.1f dB above the ITU ' ...
+        'density. Conducted power %.4g dBm (%.0f W) at boresight; holding ' ...
+        'the sector EIRP at wide steering angles implies more.'], ...
+        ituDensity(1), ituDensity(2), sectorEirp_dBm, ...
+        density_dBmPerMHz - ituDensity(2), density_dBmPerMHz - ituDensity(1), ...
+        conducted_dBm, 10^((conducted_dBm - 30) / 10));
+    md.deploymentSource = ['ITU-R 5D/989 Annex 4.4 Table 11, 4.4-4.8 GHz ' ...
+        'macro (height, radius; same values in 5D/716 Table 6-1, 3-6 GHz); ' ...
+        'other deployment fields inherited'];
+    md.notes = ['antenna-face EIRP only; ' ...
+        'no path loss / no clutter / no receiver / no aggregation; ' ...
+        'one-site / one-sector; EIRP per 100 MHz channel, not for the ' ...
+        'whole band; sector EIRP is a study assumption; the baseline ' ...
+        'heatmap equals the 2.7 GHz rural-tier heatmap because the ' ...
+        'antenna, geometry and power are the same'];
 end

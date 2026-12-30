@@ -58,6 +58,13 @@ function params = r23ScenarioPreset(presetName, varargin)
 %           - channelBandwidth_MHz    = 100
 %           - randomSeed              = 20261102
 %
+%       "4p9ghz-urban", "4p9ghz-suburban"
+%           4.4-4.94 GHz band option (imtBandDefaultParams('4p9ghz')):
+%           ITU 4x8 AAS antenna, 65 dBm/MHz = 85 dBm / 100 MHz (study
+%           assumption), 4400-4940 MHz.
+%           - urban: 400 m, 20 m, 10 BS/km2, randomSeed 20261231
+%           - suburban: 800 m, 25 m, 2.4 BS/km2, randomSeed 20261232
+%
 %   Optional name-value overrides (forwarded into the corresponding
 %   nested params field; unknown names raise an error):
 %       'numUesPerSector'        -> params.ue.numUesPerSector
@@ -72,6 +79,8 @@ function params = r23ScenarioPreset(presetName, varargin)
 %                                   'nonrural' (62.15 dBm/MHz = 82.15 dBm),
 %                                   'itu10mhz' (82.28 dBm), 'itu20mhz'
 %                                   (79.27 dBm);
+%                                   4.9 GHz presets: 'baseline' (default,
+%                                   85 dBm), 'plus3db' (88 dBm);
 %                                   see imtBandPowerTier. A maxEirpPerSector_dBm
 %                                   override still wins over the tier.
 %
@@ -114,7 +123,7 @@ function params = r23ScenarioPreset(presetName, varargin)
         error('r23ScenarioPreset:missingPreset', ...
             ['PRESETNAME is required. Supported presets: ' ...
              '"urban-baseline", "suburban-baseline", "2p7ghz-urban", ' ...
-             '"2p7ghz-suburban".']);
+             '"2p7ghz-suburban", "4p9ghz-urban", "4p9ghz-suburban".']);
     end
     if isstring(presetName) && isscalar(presetName)
         presetName = char(presetName);
@@ -198,11 +207,49 @@ function params = r23ScenarioPreset(presetName, varargin)
                                  'by analogy to 47 CFR 27.50), Table 5-1 ' ...
                                  '2-3 GHz BS height / cell radius'];
 
+        case {'4p9ghz-urban', '4p9ghz_urban', '4p9ghzurban'}
+            band              = '4p9ghz';
+            canonicalName     = '4p9ghz-urban';
+            scenarioCategory  = 'band-4p9ghz';
+            environment       = 'urban';
+            cellRadius_m      = 400;
+            bsHeight_m        = 20;
+            bsDensityPerKm2   = 10;
+            numUesPerSector   = 3;
+            maxEirpDbm        = 65 + 10 * log10(100);
+            channelBwMHz      = 100;
+            randomSeed        = 20261231;
+            sourceReference   = ['4.4-4.94 GHz macro urban: ITU-R 5D/989 ' ...
+                                 'Annex 4.4 Table 18 AAS antenna (4x8 ' ...
+                                 'sub-array), power per powerTier (default ' ...
+                                 '65 dBm/MHz = 85 dBm / 100 MHz, study ' ...
+                                 'assumption), Table 11 BS height / cell ' ...
+                                 'radius'];
+
+        case {'4p9ghz-suburban', '4p9ghz_suburban', '4p9ghzsuburban'}
+            band              = '4p9ghz';
+            canonicalName     = '4p9ghz-suburban';
+            scenarioCategory  = 'band-4p9ghz';
+            environment       = 'suburban';
+            cellRadius_m      = 800;
+            bsHeight_m        = 25;
+            bsDensityPerKm2   = 2.4;
+            numUesPerSector   = 3;
+            maxEirpDbm        = 65 + 10 * log10(100);
+            channelBwMHz      = 100;
+            randomSeed        = 20261232;
+            sourceReference   = ['4.4-4.94 GHz macro suburban: ITU-R 5D/989 ' ...
+                                 'Annex 4.4 Table 18 AAS antenna (4x8 ' ...
+                                 'sub-array), power per powerTier (default ' ...
+                                 '65 dBm/MHz = 85 dBm / 100 MHz, study ' ...
+                                 'assumption), Table 11 BS height / cell ' ...
+                                 'radius'];
+
         otherwise
             error('r23ScenarioPreset:unknownPreset', ...
                 ['Unknown scenario preset "%s". Supported presets: ' ...
                  '"urban-baseline", "suburban-baseline", "2p7ghz-urban", ' ...
-                 '"2p7ghz-suburban".'], presetName);
+                 '"2p7ghz-suburban", "4p9ghz-urban", "4p9ghz-suburban".'], presetName);
     end
 
     % ---- caller overrides (parsed first: powerTier shapes the base) ---
@@ -212,7 +259,7 @@ function params = r23ScenarioPreset(presetName, varargin)
     if strcmp(band, '7ghz')
         if isfield(overrides, 'powerTier')
             error('r23ScenarioPreset:powerTierRequiresBand', ...
-                '''powerTier'' applies only to the 2.7 GHz presets.');
+                '''powerTier'' applies only to the 2.7 and 4.9 GHz presets.');
         end
         params = r23DefaultParams(environment);
     elseif isfield(overrides, 'powerTier')
@@ -360,7 +407,12 @@ function validateOverrideValue(name, value)
                     '%s must be a finite positive scalar.', name);
             end
         case 'powerTier'
-            imtBandPowerTier(value);   % errors on an unknown tier
+            % Checked against the preset's band by imtBandDefaultParams.
+            % Empty selects the band's default tier.
+            if ~(isempty(value) || ischar(value) || (isstring(value) && isscalar(value)))
+                error('imtBandPowerTier:badTier', ...
+                    'POWERTIER must be a char or scalar string.');
+            end
         case 'randomSeed'
             if ~(isnumeric(value) && isscalar(value) && isfinite(value))
                 error('r23ScenarioPreset:badOverrideValue', ...
