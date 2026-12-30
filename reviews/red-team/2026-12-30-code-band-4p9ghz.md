@@ -1,9 +1,9 @@
 # Red team review: 4.9 GHz band code
 
 - **Date:** 2026-12-30
-- **Target:** `feat/band-4p9ghz` at `7f98dac`
+- **Target:** `feat/band-4p9ghz`, first build (before the fixes in `b88bd92`)
 - **Reviewer:** independent agent, same model family as the drafter
-- **Verdict:** don't ship as reviewed. All seven findings are addressed in the next commit.
+- **Verdict:** don't ship as reviewed. All seven findings are addressed in `b88bd92`.
 - **Prior review:** `reviews/red-team/2026-12-30-plan-band-4p9ghz.md` (plan)
 
 ## Findings
@@ -24,6 +24,15 @@ raises `powerTierRequiresBand` instead of `unknownTier`.
 **Open, outside this change:** C-02 also affects the existing 2.7 GHz option.
 `powerTier = 'nonrural'` with only `conductedPowerDbm` overridden runs at
 85 dBm, not 82.15 dBm. The 2.7 GHz behavior is unchanged here.
+
+## Checks run after the fixes
+
+| Check | Result |
+|---|---|
+| `test_band4p9` in MATLAB R2025b | 15 of 15 checks pass |
+| 41 parameter outputs for 7 and 2.7 GHz, before and after | `isequal` |
+| Planted errors | 11 of 11 caught, in Octave 8.4 with stand-ins for MATLAB-only functions |
+| Code Analyzer | No new messages in the changed files |
 
 ## Not checked by the reviewer
 

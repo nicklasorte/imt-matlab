@@ -1,8 +1,9 @@
 # Plan: add a 4.9 GHz band option
 
-**Status:** DRAFT // PRE-DECISIONAL. Plan reviewed, fixed, and approved for
-build on 2026-12-30, written against commit `0a9372e`. Review:
-`reviews/red-team/2026-12-30-plan-band-4p9ghz.md`.
+**Status:** DRAFT // PRE-DECISIONAL. **Built** on
+2026-12-30 in `b88bd92`. Written against commit `0a9372e`. Reviews:
+`reviews/red-team/2026-12-30-plan-band-4p9ghz.md` and
+`reviews/red-team/2026-12-30-code-band-4p9ghz.md`.
 
 **Goal:** `runR23AasEirpCdfGrid` accepts `opts.band = '4p9ghz'` and returns
 the base-station EIRP distribution for one 100 MHz channel in
@@ -96,7 +97,7 @@ states the gap and cites S2.
 | `matlab/imtBandPowerTier.m` | Add an optional second argument, `band` (default `'2p7ghz'`, so existing calls are unchanged). Add tiers `'baseline'` and `'plus3db'` for 4.9 GHz only. Error `noTiersForBand` for 7 GHz, reached only by a direct call: callers check the band first, so the existing `powerTierRequiresBand` errors don't change. |
 | `matlab/imtBandDefaultParams.m` | Move the band-specific values into one `switch` on the band. Shared code writes the fields. 2.7 GHz output stays `isequal`. |
 | `matlab/aasGeometryPreset.m` | Add `itu_4p9ghz_4x8` (alias `4p9ghz`), and extend the 192-element check to it. |
-| `matlab/runR23AasEirpCdfGrid.m` | Resolve the tier for the right band; extend the band checks, default preset, preset-to-band map, model string, override detection (`nestedBandDefault` must forward the 4.9 GHz tier), and help text. Error `tierPresetConflict` when a 4.9 GHz `powerTier` is given with a geometry preset that supplies its own power; otherwise the +3 dB is dropped silently. 2.7 GHz behavior stays as it is. |
+| `matlab/runR23AasEirpCdfGrid.m` | Resolve the tier for the right band; extend the band checks, default preset, preset-to-band map, model string, override detection (`nestedBandDefault` must forward the 4.9 GHz tier), and help text. Error `tierPresetConflict` when a 4.9 GHz `powerTier`, given by name or carried by nested params, meets another geometry preset; otherwise the +3 dB is dropped silently. 2.7 GHz behavior stays as it is. |
 | `matlab/r23ScenarioPreset.m` | Add `4p9ghz-urban` and `4p9ghz-suburban` with their own seeds. Validate `powerTier` against the preset's band. |
 | `matlab/imtAasModelLabel.m`, `matlab/exportR23ValidationSnapshot.m`, `matlab/imtAasAssumptionsTable.m` | Label 4.9 GHz runs as 4.4-4.94 GHz. |
 | `init_run_imt_matlab_rev4.m` | Add commented run blocks with unused `rev_num` values. |

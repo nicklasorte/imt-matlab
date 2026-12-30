@@ -68,8 +68,10 @@ matlab/
 ├── imtBandName.m                      canonical band key ('7ghz' default, '2p7ghz', '4p9ghz')
 ├── imtBandDefaultParams.m             nested params for a band and environment
 ├── imtBandPowerTier.m                 2.7 and 4.9 GHz EIRP tiers in dBm/MHz
+├── test_band4p9.m                     self tests for the 4.9 GHz band option
 └── test_runR23AasEirpCdfGrid_band2p7.m self tests for the 2.7 GHz band option
 examples/
+├── runBand4p9EirpCdfGridExample.m     4.4-4.94 GHz example at 65 and 68 dBm/MHz
 ├── runBand2p7MacroBaseline.m          2.7 GHz macro baseline heatmap, all EIRP in dBm/MHz
 └── makeBand2p7WorkingPaperFigures.m   Figures 1-5 and figure_numbers.json for the working paper
 docs/
