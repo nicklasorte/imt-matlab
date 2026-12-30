@@ -43,9 +43,10 @@ function stats = update_eirp_histograms(stats, eirp_dBm)
 
     % --- linear (mW) sum for arithmetic mean of linear power ---------------
     if size(eirp_dBm, 1) ~= size(stats.counts, 1) || ...
-            size(eirp_dBm, 2) ~= size(stats.counts, 2) || ~ismatrix(eirp_dBm)
+            size(eirp_dBm, 2) ~= size(stats.counts, 2) || ...
+            size(stats.counts, 3) ~= Nbin || ~ismatrix(eirp_dBm)
         error('update_eirp_histograms:sizeMismatch', ...
-            'eirp_dBm must be Naz x Nel, like the first two dimensions of stats.counts.');
+            'stats.counts must be Naz x Nel x Nbin for an Naz x Nel eirp_dBm and Nbin bins.');
     end
 
     stats.sum_lin_mW = stats.sum_lin_mW + 10.^(eirp_dBm ./ 10);

@@ -15,10 +15,7 @@ function beamPrep = imtAasBeamGridPrep(azGridDeg, elGridDeg, params)
 %   See also imtAasGainPrep, imtAasGainFromPrep.
 
     beamPrep = [];
-    if isfield(params, 'externalBeamset') && isstruct(params.externalBeamset) && ...
-            isfield(params.externalBeamset, 'enable') && ...
-            ~isempty(params.externalBeamset.enable) && ...
-            any(logical(params.externalBeamset.enable))
+    if ~isempty(imtAasResolveExternalBeamset(params, 'imtAasCompositeGain'))
         return
     end
     azVec = double(azGridDeg(:).');
