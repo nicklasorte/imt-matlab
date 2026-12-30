@@ -123,6 +123,18 @@ explicit about exposing `EIRP(grid_point, snapshot)`. Defaults are kept
 modest (37 x 9 x 100 ~= 33k doubles); for large grids prefer the
 streaming `runR23AasEirpCdfGrid` runner.
 
+**Fast gain path.** `imtAasGainPrep` holds everything about the pattern that
+doesn't depend on the beam (tilted angles, element pattern, sub-array factor,
+row and column phase vectors); `imtAasGainFromPrep` forms one beam with two
+matrix-vector products. The runner builds `imtAasBeamGridPrep` once per run
+and passes it as `opts.beamPrep`. `imtAasArrayFactor` keeps the direct
+`N_H x N_V` sum as the independent reference: **change the antenna math in
+both places**, and keep `test_gain_prep` passing. Evaluate beams one at a
+time (matrix-vector), so a beam's result doesn't depend on how many beams
+share the draw. `update_eirp_histograms` increments counts by linear index;
+don't bring back an `accumarray` over the whole histogram. Under
+`matlab -batch` the runner opens no progress window.
+
 ## SSB broadcast sweep option (`opts.ssb`) — never touches the traffic stats
 
 `runR23AasEirpCdfGrid` has an optional, **default-off** SSB broadcast

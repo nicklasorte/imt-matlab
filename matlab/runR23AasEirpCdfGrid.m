@@ -1240,12 +1240,17 @@ function out = runR23AasEirpCdfGrid(varargin)
         tiltForCoverage = params.mechanicalDowntiltDeg;
     end
 
+    % Progress window, except under matlab -batch: nobody sees it there, and
+    % opening it took longer than the draws of a short run.
+    showProgress = ~batchStartupOptionUsed;
+    if showProgress
+        [hWaitbar_ml_mc_chunks,hWaitbarMsgQueue_ml_mc_chunks]= ParForWaitbarCreateMH_time('Number of MC: ',min(numMc,100));    %%%%%%% Create ParFor Waitbar, this one covers points and chunks
+        % Close the progress window however the loop exits, including an
+        % error inside it (RT-46).
+        closeWaitbarOnExit = onCleanup(@() closeProgressWindow( ...
+            hWaitbar_ml_mc_chunks, hWaitbarMsgQueue_ml_mc_chunks)); %#ok<NASGU>
+    end
     tStart = tic;
-    [hWaitbar_ml_mc_chunks,hWaitbarMsgQueue_ml_mc_chunks]= ParForWaitbarCreateMH_time('Number of MC: ',min(numMc,100));    %%%%%%% Create ParFor Waitbar, this one covers points and chunks
-    % Close the progress window however the loop exits, including an
-    % error inside it (RT-46).
-    closeWaitbarOnExit = onCleanup(@() closeProgressWindow( ...
-        hWaitbar_ml_mc_chunks, hWaitbarMsgQueue_ml_mc_chunks)); %#ok<NASGU>
     nDone = 0;
     while nDone < numMc
         nThis = min(chunkSize, numMc - nDone);
@@ -1455,7 +1460,8 @@ function out = runR23AasEirpCdfGrid(varargin)
         % At most 100 progress updates per run: redrawing the window on
         % every draw cost more than a draw on small grids.
         nTicks = min(numMc, 100);
-        if floor(it * nTicks / numMc) > floor((it - 1) * nTicks / numMc)
+        if showProgress && ...
+                floor(it * nTicks / numMc) > floor((it - 1) * nTicks / numMc)
             hWaitbarMsgQueue_ml_mc_chunks.send(0);
         end
         end
