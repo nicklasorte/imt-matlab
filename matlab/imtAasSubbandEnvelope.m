@@ -148,6 +148,7 @@ function result = imtAasSubbandEnvelope(azGridDeg, elGridDeg, beams, params, cfg
         'returnPerBeam',    false, ...
         'sectorEirpDbm',    sectorEirpDbm, ...
         'computeGain',      false);
+    sectorOpts.beamPrep = getf(cfg, 'beamPrep', []);   % optional, see imtAasBeamGridPrep
     sec = imtAasSectorEirpGridFromBeams(azGridDeg, elGridDeg, beams, params, sectorOpts);
 
     bandOffsetDb = 10 * log10(bandwidthMHz);

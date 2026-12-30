@@ -263,15 +263,29 @@ function out = imtAasSectorEirpGridFromBeams(azGridDeg, elGridDeg, beams, params
     % One pattern evaluation per beam in BOTH modes (no duplicate compute).
     % The default (computeGain == false) branch is byte-identical to the
     % historical single-output call, so the EIRP path is unchanged.
+    % Beam-independent parts of the pattern: reuse the caller's (the Monte
+    % Carlo runner builds them once per run) or build them for this call.
+    if isfield(opts, 'beamPrep') && ~isempty(opts.beamPrep)
+        beamPrep = opts.beamPrep;
+        if ~isequal(beamPrep.azGridDeg, azVec) || ...
+                ~isequal(beamPrep.elGridDeg, elVec) || ...
+                ~isequal(beamPrep.grid.params, params)
+            error('imtAasSectorEirpGridFromBeams:beamPrepMismatch', ...
+                'opts.beamPrep was built for a different grid or params.');
+        end
+    else
+        beamPrep = imtAasBeamGridPrep(azVec, elVec, params);
+    end
+
     perBeamEirpDbm = zeros(Naz, Nel, numBeams);
     if computeGain, perBeamGainDbi = zeros(Naz, Nel, numBeams); end
     for i = 1:numBeams
         if computeGain
             [perBeamEirpDbm(:, :, i), perBeamGainDbi(:, :, i)] = imtAasEirpGrid( ...
-                azVec, elVec, steerAz(i), steerEl(i), perBeamPeakVec(i), params);
+                azVec, elVec, steerAz(i), steerEl(i), perBeamPeakVec(i), params, beamPrep);
         else
             perBeamEirpDbm(:, :, i) = imtAasEirpGrid( ...
-                azVec, elVec, steerAz(i), steerEl(i), perBeamPeakVec(i), params);
+                azVec, elVec, steerAz(i), steerEl(i), perBeamPeakVec(i), params, beamPrep);
         end
     end
 

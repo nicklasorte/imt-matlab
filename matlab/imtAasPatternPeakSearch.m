@@ -1,4 +1,4 @@
-function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, steerAzDeg, steerElDeg)
+function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, steerAzDeg, steerElDeg, coarseGainDbi)
 %IMTAASPATTERNPEAKSEARCH Grid-independent maximum of an antenna pattern.
 %
 %   [PEAKDBI, PEAKAZDEG, PEAKELDEG] = imtAasPatternPeakSearch(GAINFCN, ...
@@ -17,6 +17,10 @@ function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, stee
 %               frame as STEERAZDEG / STEERELDEG. Output size = size(AZ).
 %   STEERAZDEG, STEERELDEG   scalar steering direction [deg], the first
 %               candidate location of the peak.
+%
+%   [...] = imtAasPatternPeakSearch(..., COARSEGAINDBI) uses the supplied
+%   gain on the coarse grid of step 1 (same size as imtAasPeakCoarseGrid)
+%   instead of evaluating GAINFCN there.
 %
 %   Method (deterministic, no RNG):
 %     1. Coarse global pass: azimuth -180:4:180, elevation -90:3:90.
@@ -50,8 +54,17 @@ function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, stee
     validateattributes(steerAzDeg, {'numeric'}, {'real', 'scalar', 'finite'});
     validateattributes(steerElDeg, {'numeric'}, {'real', 'scalar', 'finite'});
 
-    [AZc, ELc] = ndgrid(-180:4:180, -90:3:90);
-    Gc = evalPaired(gainFcn, AZc, ELc);
+    [AZc, ELc] = imtAasPeakCoarseGrid();
+    if nargin >= 4 && ~isempty(coarseGainDbi)
+        if ~isequal(size(coarseGainDbi), size(AZc))
+            error('imtAasPatternPeakSearch:badCoarseGain', ...
+                'coarseGainDbi must match the imtAasPeakCoarseGrid size.');
+        end
+        Gc = coarseGainDbi;
+        Gc(~isfinite(Gc)) = -Inf;
+    else
+        Gc = evalPaired(gainFcn, AZc, ELc);
+    end
 
     % Local maxima of the coarse grid (azimuth wraps; az = 180 duplicates
     % -180, so it is dropped before the comparison).
@@ -103,33 +116,20 @@ function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, stee
             if isempty(ia)
                 break
             end
-            nA = numel(ia);
-            A = zeros(13, 13 * nA);
-            E = zeros(13, 13 * nA);
-            for t = 1:nA
-                c = ia(t);
-                cols = (t - 1) * 13 + (1:13);
-                A(:, cols) = wrapAz(candAz(c) + h .* U);
-                E(:, cols) = min(max(candEl(c) + h .* V, -90), 90);
-            end
+            % One column of 169 points per active candidate.
+            A = wrapAz(candAz(ia).' + h .* U(:));
+            E = min(max(candEl(ia).' + h .* V(:), -90), 90);
             G = evalPaired(gainFcn, A, E);
-            for t = 1:nA
-                c = ia(t);
-                cols = (t - 1) * 13 + (1:13);
-                Gw = G(:, cols);
-                [gmax, k] = max(Gw(:));
-                if gmax > best(c)
-                    best(c) = gmax;
-                    Aw = A(:, cols);
-                    Ew = E(:, cols);
-                    moved = Aw(k) ~= candAz(c) || Ew(k) ~= candEl(c);
-                    candAz(c) = Aw(k);
-                    candEl(c) = Ew(k);
-                    active(c) = moved;
-                else
-                    active(c) = false;
-                end
-            end
+
+            [gmax, k] = max(G, [], 1);
+            lin    = sub2ind(size(G), k, 1:numel(ia));
+            better = gmax.' > best(ia);
+            moved  = A(lin).' ~= candAz(ia) | E(lin).' ~= candEl(ia);
+            up       = ia(better);
+            best(up)   = gmax(better).';
+            candAz(up) = A(lin(better)).';
+            candEl(up) = E(lin(better)).';
+            active(ia) = better & moved;
         end
     end
     [bmax, cBest] = max(best);

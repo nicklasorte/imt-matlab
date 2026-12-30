@@ -1,5 +1,5 @@
 function [eirpGridDbm, compositeGainDbi] = imtAasEirpGrid(azGridDeg, elGridDeg, ...
-        steerAzDeg, steerElDeg, sectorEirpDbm, params)
+        steerAzDeg, steerElDeg, sectorEirpDbm, params, beamPrep)
 %IMTAASEIRPGRID Peak-normalized AAS sector EIRP distribution over az/el.
 %
 %   EIRPGRIDDBM = imtAasEirpGrid(AZGRIDDEG, ELGRIDDEG, ...
@@ -36,6 +36,8 @@ function [eirpGridDbm, compositeGainDbi] = imtAasEirpGrid(azGridDeg, elGridDeg, 
 %       sectorEirpDbm          reference peak sector EIRP, dBm / 100 MHz.
 %                              [] or omitted -> params.sectorEirpDbm.
 %       params                 imtAasDefaultParams() struct (or override).
+%       beamPrep               optional imtAasBeamGridPrep output for the
+%                              same grid and params, to skip repeated work.
 %
 %   Output:
 %       eirpGridDbm            EIRP per direction [dBm / 100 MHz], shape
@@ -63,15 +65,24 @@ function [eirpGridDbm, compositeGainDbi] = imtAasEirpGrid(azGridDeg, elGridDeg, 
             'sectorEirpDbm must be a real finite scalar [dBm].');
     end
 
-    compositeDbi = imtAasCompositeGain(azGridDeg, elGridDeg, ...
-        steerAzDeg, steerElDeg, params);
+    if nargin >= 7 && ~isempty(beamPrep)
+        % Precomputed beam-independent parts (imtAasBeamGridPrep).
+        compositeDbi = imtAasGainFromPrep(beamPrep.grid, steerAzDeg, steerElDeg);
+        coarseDbi    = imtAasGainFromPrep(beamPrep.coarse, steerAzDeg, steerElDeg);
+        gainFcn = @(a, e) imtAasGainFromPrep( ...
+            imtAasGainPrep(a, e, params, false), steerAzDeg, steerElDeg);
+    else
+        compositeDbi = imtAasCompositeGain(azGridDeg, elGridDeg, ...
+            steerAzDeg, steerElDeg, params);
+        coarseDbi = [];
+        gainFcn = @(a, e) imtAasCompositeGain(a, e, steerAzDeg, steerElDeg, params);
+    end
 
     % Grid-independent pattern peak (RT-13). The supplied-grid maximum is a
     % floor so a grid point above the searched peak can never exceed the
     % sector EIRP.
-    searchPeakDbi = imtAasPatternPeakSearch( ...
-        @(a, e) imtAasCompositeGain(a, e, steerAzDeg, steerElDeg, params), ...
-        steerAzDeg, steerElDeg);
+    searchPeakDbi = imtAasPatternPeakSearch(gainFcn, ...
+        steerAzDeg, steerElDeg, coarseDbi);
     peakDbi = max(searchPeakDbi, max(compositeDbi(:)));
     if ~isfinite(peakDbi)
         error('imtAasEirpGrid:nonFinitePeak', ...

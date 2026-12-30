@@ -50,6 +50,19 @@ function compositeGainDbi = imtAasCompositeGain(azGridDeg, elGridDeg, ...
             'elGrid values must be within [-90, 90] deg (elevation, not polar angle).');
     end
 
+    % Observation-frame selection (default 'global').
+    %   'global'/'sector' -> rotate the observation grid into the panel frame.
+    %   'panel'           -> the supplied az/el are already panel-frame.
+    % Analytic pattern (default): beam-independent part, then one beam. An
+    % enabled external beam set replaces both factors and continues below.
+    obsFrame = resolveObservationFrame(params, 'imtAasCompositeGain');
+    extBeamset = resolveExternalBeamset(params, 'imtAasCompositeGain');
+    if isempty(extBeamset)
+        compositeGainDbi = imtAasGainFromPrep( ...
+            imtAasGainPrep(azGridDeg, elGridDeg, params), steerAzDeg, steerElDeg);
+        return
+    end
+
     [AZ, EL] = imtAasNormalizeGrid(azGridDeg, elGridDeg);
 
     if isfield(params, 'mechanicalDowntiltDeg') && ...
@@ -58,20 +71,6 @@ function compositeGainDbi = imtAasCompositeGain(azGridDeg, elGridDeg, ...
     else
         tiltDeg = 0;
     end
-
-    % Observation-frame selection (non-breaking; default 'global').
-    %   'global'/'sector' -> rotate the observation grid into the panel
-    %                        frame (historical behavior, byte-identical).
-    %   'panel'           -> treat the supplied az/el as already panel-frame
-    %                        (skip the observation-grid rotation).
-    obsFrame = resolveObservationFrame(params, 'imtAasCompositeGain');
-
-    % External beam set (non-breaking; default absent/disabled).
-    %   Absent / empty / enable=false -> byte-identical to the historical
-    %   analytic element-pattern + array-factor path below.
-    %   enable=true -> the delivered vendor patterns REPLACE both factors.
-    extBeamset = resolveExternalBeamset(params, 'imtAasCompositeGain');
-    useExternal = ~isempty(extBeamset);
 
     % The BEAM-STEERING direction is ALWAYS rotated from the sector frame
     % into the panel frame, regardless of the observation-frame choice.
@@ -105,24 +104,16 @@ function compositeGainDbi = imtAasCompositeGain(azGridDeg, elGridDeg, ...
         ELpanel = ELpanel(:);
     end
 
-    if useExternal
-        % The delivered patterns are ABSOLUTE composite gain: they already
-        % contain the element pattern, the sub-array factor and the array
-        % factor, so imtAasElementPattern / imtAasArrayFactor are skipped
-        % entirely rather than added on top. AZpanel/ELpanel and the
-        % steering are PANEL-FRAME, matching the beam set's own
-        % convention (its metadata tilt fields are all 0), so the pattern
-        % is not rotated a second time here.
-        compositeGainDbi = imtAasExternalBeamGain(AZpanel, ELpanel, ...
-            steerAzPanel, steerElPanel, extBeamset.beamset, ...
-            struct('mode', extBeamset.mode));
-    else
-        elementDb = imtAasElementPattern(AZpanel, ELpanel, params);
-        arrayDb   = imtAasArrayFactor( ...
-            AZpanel, ELpanel, steerAzPanel, steerElPanel, params);
-
-        compositeGainDbi = elementDb + arrayDb;
-    end
+    % The delivered patterns are ABSOLUTE composite gain: they already
+    % contain the element pattern, the sub-array factor and the array
+    % factor, so imtAasElementPattern / imtAasArrayFactor are skipped
+    % entirely rather than added on top. AZpanel/ELpanel and the
+    % steering are PANEL-FRAME, matching the beam set's own
+    % convention (its metadata tilt fields are all 0), so the pattern
+    % is not rotated a second time here.
+    compositeGainDbi = imtAasExternalBeamGain(AZpanel, ELpanel, ...
+        steerAzPanel, steerElPanel, extBeamset.beamset, ...
+        struct('mode', extBeamset.mode));
     if reshapeForArrayFactor
         compositeGainDbi = reshape(compositeGainDbi, outShape);
     end

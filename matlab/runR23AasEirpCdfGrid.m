@@ -1145,6 +1145,9 @@ function out = runR23AasEirpCdfGrid(varargin)
         'returnPerBeam',    computePointing, ...
         'sectorEirpDbm',    params.sectorEirpDbm, ...
         'computeGain',      computeGain);
+    % Everything about the pattern that doesn't depend on the beam, once per
+    % run ([] for external beam sets, which don't use it).
+    sectorOpts.beamPrep = imtAasBeamGridPrep(azGrid, elGrid, params);
 
     progressEvery = double(opts.progressEvery);
     numMc         = double(opts.numMc);
@@ -1238,7 +1241,7 @@ function out = runR23AasEirpCdfGrid(varargin)
     end
 
     tStart = tic;
-    [hWaitbar_ml_mc_chunks,hWaitbarMsgQueue_ml_mc_chunks]= ParForWaitbarCreateMH_time('Number of MC: ',numMc);    %%%%%%% Create ParFor Waitbar, this one covers points and chunks
+    [hWaitbar_ml_mc_chunks,hWaitbarMsgQueue_ml_mc_chunks]= ParForWaitbarCreateMH_time('Number of MC: ',min(numMc,100));    %%%%%%% Create ParFor Waitbar, this one covers points and chunks
     % Close the progress window however the loop exits, including an
     % error inside it (RT-46).
     closeWaitbarOnExit = onCleanup(@() closeProgressWindow( ...
@@ -1384,7 +1387,9 @@ function out = runR23AasEirpCdfGrid(varargin)
         % narrowband victim sees the best-aligned beam at full EPRE. Accumulates
         % into its OWN streaming histogram; `stats` is NOT touched. No RNG.
         if subbandEnabled
-            subDraw = imtAasSubbandEnvelope(azGrid, elGrid, beams, params, subbandCfg);
+            subDrawCfg = subbandCfg;
+            subDrawCfg.beamPrep = sectorOpts.beamPrep;
+            subDraw = imtAasSubbandEnvelope(azGrid, elGrid, beams, params, subDrawCfg);
             subbandStats = update_eirp_histograms(subbandStats, ...
                 subDraw.perSubbandDensityEnvelope_dBmPerMHz);
             % Realized beam count this draw (after layering / PRB / UE
@@ -1447,7 +1452,12 @@ function out = runR23AasEirpCdfGrid(varargin)
                      'elapsed=%.2fs ETA=%.2fs\n'], ...
                 it, numMc, 100 * it / numMc, tElapsed, tRemaining);
         end
-        hWaitbarMsgQueue_ml_mc_chunks.send(0);
+        % At most 100 progress updates per run: redrawing the window on
+        % every draw cost more than a draw on small grids.
+        nTicks = min(numMc, 100);
+        if floor(it * nTicks / numMc) > floor((it - 1) * nTicks / numMc)
+            hWaitbarMsgQueue_ml_mc_chunks.send(0);
+        end
         end
         nDone = nDone + nThis;
     end

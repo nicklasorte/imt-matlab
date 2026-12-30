@@ -42,6 +42,12 @@ function stats = update_eirp_histograms(stats, eirp_dBm)
     end
 
     % --- linear (mW) sum for arithmetic mean of linear power ---------------
+    if size(eirp_dBm, 1) ~= size(stats.counts, 1) || ...
+            size(eirp_dBm, 2) ~= size(stats.counts, 2) || ~ismatrix(eirp_dBm)
+        error('update_eirp_histograms:sizeMismatch', ...
+            'eirp_dBm must be Naz x Nel, like the first two dimensions of stats.counts.');
+    end
+
     stats.sum_lin_mW = stats.sum_lin_mW + 10.^(eirp_dBm ./ 10);
 
     % --- min / max ---------------------------------------------------------
@@ -78,15 +84,12 @@ function stats = update_eirp_histograms(stats, eirp_dBm)
             'One or more EIRP values could not be assigned to a histogram bin.');
     end
 
-    [Naz, Nel] = size(eirp_dBm);
-    azIdx = repmat((1:Naz).', 1, Nel);
-    elIdx = repmat( 1:Nel,    Naz, 1);
-
-    linIdx = sub2ind([Naz, Nel, Nbin], azIdx(:), elIdx(:), binIdx(:));
-    % accumarray returns double; cast to uint32 before adding to uint32 counts.
-    counts_flat = stats.counts(:);
-    counts_flat = counts_flat + uint32(accumarray(linIdx, 1, [Naz*Nel*Nbin, 1]));
-    stats.counts = reshape(counts_flat, [Naz, Nel, Nbin]);
+    % Each cell gets exactly one count per draw, so the linear indices are
+    % unique and a direct indexed increment is exact. (An accumarray over
+    % the whole Naz x Nel x Nbin histogram did the same work on every bin.)
+    numCells = numel(eirp_dBm);
+    linIdx   = (1:numCells).' + numCells .* (binIdx(:) - 1);
+    stats.counts(linIdx) = stats.counts(linIdx) + 1;
 
     stats.numMc = stats.numMc + 1;
 end
