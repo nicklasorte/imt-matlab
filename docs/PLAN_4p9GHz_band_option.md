@@ -1,9 +1,11 @@
 # Plan: add a 4.9 GHz band option
 
-**Status:** DRAFT // PRE-DECISIONAL. **Built** on
-2026-12-30 in `b88bd92`. Written against commit `0a9372e`. Reviews:
-`reviews/red-team/2026-12-30-plan-band-4p9ghz.md` and
-`reviews/red-team/2026-12-30-code-band-4p9ghz.md`.
+**Status:** DRAFT // PRE-DECISIONAL. **Built and merged to `main`** on
+2026-12-30: band option in `b88bd92`, conducted-power fix in `40c4305`,
+speedup in `d8d3f78`. Written against commit `0a9372e`. Reviews:
+`reviews/red-team/2026-12-30-plan-band-4p9ghz.md`,
+`reviews/red-team/2026-12-30-code-band-4p9ghz.md`, and
+`reviews/red-team/2026-12-30-vectorize.md`.
 
 **Goal:** `runR23AasEirpCdfGrid` accepts `opts.band = '4p9ghz'` and returns
 the base-station EIRP distribution for one 100 MHz channel in
