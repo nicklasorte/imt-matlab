@@ -2818,7 +2818,8 @@ function [nestedParams, powerSource] = applyGeometryPresetToNested(nestedParams,
 %   (r23ToImtAasParams) reads it.
 %
 %   Sector EIRP / conducted power precedence:
-%     1. A sectorEirpDbm / conductedPowerDbm GEOMETRY OVERRIDE wins.
+%     1. A sectorEirpDbm / conductedPowerDbm GEOMETRY OVERRIDE wins, each
+%        for its own quantity.
 %     2. When the preset is the band's default preset, the nested params
 %        are authoritative for power (they already carry the band default,
 %        a power tier, or a caller edit such as a r23ScenarioPreset
@@ -2869,12 +2870,12 @@ function [nestedParams, powerSource] = applyGeometryPresetToNested(nestedParams,
         eirpOverridden = any(strcmp(ovr, 'sectorEirpDbm'));
         condOverridden = any(strcmp(ovr, 'conductedPowerDbm'));
 
-        % 4.9 GHz: a conducted-power override alone must not replace the
-        % tier's sector EIRP with the preset's 85 dBm.
-        condOnly4p9 = condOverridden && ~eirpOverridden && ...
-            isDefaultPreset && strcmp(geom.presetName, 'itu_4p9ghz_4x8');
+        % With the band's default preset, a conducted-power override alone
+        % must not replace the nested sector EIRP (a power tier or a caller
+        % edit) with the preset's own value.
+        condOnly = condOverridden && ~eirpOverridden && isDefaultPreset;
 
-        if (eirpOverridden || condOverridden) && ~condOnly4p9
+        if (eirpOverridden || condOverridden) && ~condOnly
             if eirpOverridden
                 powerSource = 'geometryOverride';
             end
@@ -2906,7 +2907,7 @@ function [nestedParams, powerSource] = applyGeometryPresetToNested(nestedParams,
             if hasGeomEirp, b.maxEirpPerSector_dBm = double(geom.sectorEirpDbm); end
             if hasGeomCond, b.conductedPower_dBm   = double(geom.conductedPowerDbm); end
         end
-        if condOnly4p9 && hasGeomCond
+        if condOnly && hasGeomCond
             b.conductedPower_dBm = double(geom.conductedPowerDbm);
         end
         nestedParams.bs = b;

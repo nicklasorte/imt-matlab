@@ -21,9 +21,10 @@
 **Recorded change:** an invalid `powerTier` given with 7 GHz or no band now
 raises `powerTierRequiresBand` instead of `unknownTier`.
 
-**Open, outside this change:** C-02 also affects the existing 2.7 GHz option.
-`powerTier = 'nonrural'` with only `conductedPowerDbm` overridden runs at
-85 dBm, not 82.15 dBm. The 2.7 GHz behavior is unchanged here.
+**Also fixed:** C-02 affected the existing 2.7 GHz and 7 GHz options too. With
+`powerTier = 'nonrural'` and only `conductedPowerDbm` overridden, a 2.7 GHz
+run used 85 dBm instead of 82.15 dBm. The nested sector EIRP is now kept in
+every band. Test O10 in `test_runR23AasEirpCdfGrid_band2p7_overrides`.
 
 ## Checks run after the fixes
 
