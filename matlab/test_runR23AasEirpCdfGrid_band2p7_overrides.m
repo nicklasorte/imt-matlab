@@ -39,6 +39,10 @@ function results = test_runR23AasEirpCdfGrid_band2p7_overrides()
 %            notes keep the R23 wording; assumptions table gains the band
 %            rows only for band runs.
 %
+%       O10. A conductedPowerDbm override alone keeps the sector EIRP of the
+%            nested params: 'nonrural' stays 82.1484 dBm (it was replaced by
+%            the preset's 85 dBm), and an edited 7 GHz EIRP stays 72.28 dBm.
+%
 %   Returns struct with .passed (logical) and .summary (cellstr).
 
     results.summary = {};
@@ -210,6 +214,22 @@ function results = test_runR23AasEirpCdfGrid_band2p7_overrides()
           strcmp(imtAasModelLabel(r9), 'R23 Extended AAS') && ...
           any(grp2 == "Band & power basis") && ~any(grp7 == "Band & power basis");
     results = check(results, ok9, 'O9: 2.7 GHz notes / label / assumptions table say 2.7 GHz; band-absent unchanged');
+
+    % ---- O10: conducted override alone keeps the sector EIRP -------------
+    % By hand: 10*log10(1640e3) + 20 = 82.1484 dBm.
+    oA = o3; oA.powerTier = 'nonrural'; oA.conductedPowerDbm = 50;
+    mA = runR23AasEirpCdfGrid(oA).metadata;
+    pB = p7; pB.bs.maxEirpPerSector_dBm = 72.28;
+    mB = runR23AasEirpCdfGrid(pB, 'conductedPowerDbm', 40).metadata;
+    oC = gs; oC.conductedPowerDbm = 40;
+    mC = runR23AasEirpCdfGrid(oC).metadata;
+    ok10 = abs(mA.sectorEirpDbm - 82.1484) <= 1e-4 && mA.txPowerDbmPer100MHz == 50 && ...
+           strcmp(mA.powerTier, 'nonrural') && ...
+           abs(mB.sectorEirpDbm - 72.28) <= tol && mB.txPowerDbmPer100MHz == 40 && ...
+           abs(mC.sectorEirpDbm - 78.3) <= tol && mC.txPowerDbmPer100MHz == 40;
+    results = check(results, ok10, sprintf( ...
+        'O10: conducted override alone keeps EIRP (%.4f, %.2f, %.2f dBm)', ...
+        mA.sectorEirpDbm, mB.sectorEirpDbm, mC.sectorEirpDbm));
 
     fprintf('\n--- test_runR23AasEirpCdfGrid_band2p7_overrides summary ---\n');
     for k = 1:numel(results.summary)
