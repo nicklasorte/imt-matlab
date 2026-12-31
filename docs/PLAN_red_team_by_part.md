@@ -101,7 +101,7 @@ Part 12 also covers two Python files. Part 13 covers the papers, plans, and othe
 
 ### Who owns each runner line
 
-`runR23AasEirpCdfGrid.m` is 3,817 lines, so its parts are split by line. Line numbers are for commit `fc6fa4c`.
+`runR23AasEirpCdfGrid.m` is 3,817 lines, so its parts are split by line. Line numbers are for commit `fc6fa4c`. The wave 1 fixes moved them, so update this table before wave 2.
 
 | Lines | Part |
 |---|---|
@@ -882,11 +882,11 @@ Don't commit or push.
 
 | Part | Report | Findings (critical / major / minor) | Fixed in |
 |---|---|---|---|
-| 1 | `reviews/red-team/2026-12-30-part-01.md` | 0 / 0 / 5 | Not fixed yet |
+| 1 | `reviews/red-team/2026-12-30-part-01.md` | 0 / 0 / 5 | `77d2273`, `1b6aab3` |
 | 2 | Not started | | |
-| 3 | `reviews/red-team/2026-12-30-part-03.md` | 0 / 5 / 4 | Not fixed yet |
-| 4 | `reviews/red-team/2026-12-30-part-04.md` | 0 / 2 / 4 | Not fixed yet |
-| 5 | `reviews/red-team/2026-12-30-part-05.md` | 0 / 1 / 5 | Not fixed yet |
+| 3 | `reviews/red-team/2026-12-30-part-03.md` | 0 / 5 / 4 | `77d2273`, `1b6aab3` |
+| 4 | `reviews/red-team/2026-12-30-part-04.md` | 0 / 2 / 4 | `77d2273`, `1b6aab3` |
+| 5 | `reviews/red-team/2026-12-30-part-05.md` | 0 / 1 / 5 | `77d2273`, `1b6aab3` |
 | 6 | Not started | | |
 | 7 | Not started | | |
 | 8 | Not started | | |

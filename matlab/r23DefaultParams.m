@@ -83,7 +83,7 @@ function params = r23DefaultParams(environment)
             tag                  = 'microUrban';
             cellRadius_m         = 180;
             bsHeight_m           = 6;
-            bsDensityPerKm2      = 30;
+            bsDensityPerKm2      = 30;    % study assumption, not an ITU value (RT-308)
             belowRooftopFraction = 1.0;   % small cell sits below rooftop
         case 'microsuburban'
             % ITU-R R23 7.125-8.4 GHz Small cell outdoor / Micro suburban.
@@ -93,7 +93,7 @@ function params = r23DefaultParams(environment)
             tag                  = 'microSuburban';
             cellRadius_m         = 300;
             bsHeight_m           = 6;
-            bsDensityPerKm2      = 10;
+            bsDensityPerKm2      = 10;    % study assumption, not an ITU value (RT-308)
             belowRooftopFraction = 1.0;   % small cell sits below rooftop
         otherwise
             error('r23DefaultParams:unknownEnvironment', ...

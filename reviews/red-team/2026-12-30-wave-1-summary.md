@@ -51,3 +51,45 @@ Three separate reviewers each got a copy of part 1, 3, or 5 with three planted e
 
 - The source of the CTIA panel numbers (90.8 dBm, 58.6 dBm). No document is named.
 - The progress window in an interactive session.
+
+## Disposition (branch `fix/wave-1`)
+
+Tests came first: `test_redteam_20261230` was committed (`d3198fc`) before the fixes. On the unfixed code in Octave, 34 entries failed, 3 of them only because Octave lacks `histcounts2`. All 27 findings are addressed. Two need more input or a rerun, listed under "Still open."
+
+| Findings | Fix |
+|---|---|
+| RT-301, RT-302, RT-306, RT-307 | The runner compares nested power with the default of the same band, tier, and channel width. Source text, notes, and the assumptions table are built from the power that ran |
+| RT-303 | A power tier is a density (owner decision). The EIRP and conducted power follow the channel width: 65 dBm/MHz is 88.01 dBm over 200 MHz. An explicit EIRP wins |
+| RT-304, RT-401 | Micro uses 5 m, one sector, P0 of -87.2 dBm, and 90-120° coverage |
+| RT-305, RT-310, RT-601 | A band preset without its band, an edited nested antenna field, and a deployment or environment that disagrees with the geometry are errors. `'deployment'` works as a name-value pair |
+| RT-402 | Vertical coverage in the nested params sets the elevation limits. Horizontal coverage must match `sectorHalfWidthDeg` |
+| RT-403, RT-404 | Bad UE geometry is an error. Metadata gives the share of beams at a limit |
+| RT-406 | `applyLimits = false` works. Micro deployments are an error in the macro-only wrapper |
+| RT-101 | Large arrays use a finer coarse grid. Worst miss on 98 random arrays up to 32 x 32 is 2.4e-4 dB, down from 4.15 dB. Preset arrays are unchanged |
+| RT-103, RT-104, RT-105 | Azimuth wraps in the panel frame, `imtAasEirpGrid` checks `beamPrep`, and the help states the paired-column rule |
+| RT-501 | The weighted map moves steering angles into the panel frame and records its frame |
+| RT-502, RT-503 | Gain bins start at -150 dBi in the entry and figure scripts. Percentiles below 1 or above 99 that only return the smallest or largest draw give a warning, and metadata lists every such percentile |
+| RT-504, RT-506 | Decimal thresholds match their bin edges, values that the histogram can't decide are NaN, and tiny percentiles return an occupied bin |
+| RT-102, RT-309, RT-405, RT-505 | New tests, including 40 gains from an independent Python model |
+| RT-308 | The help says that the CTIA values have no public source on record |
+
+### Review of the fixes
+
+A fresh reviewer found 1 major and 7 minor problems in the first version (`77d2273`). The major one: an explicit 85 dBm EIRP was lost when returned params ran again at another channel width. All 8 are fixed in `1b6aab3`. The reviewer also planted 10 errors, and the new tests caught only 1. After more tests, 9 of those errors and 3 others were planted again, and all 12 were caught.
+
+### Results in MATLAB R2025b
+
+- `run_all_tests` on `1b6aab3`: 84 tests, 82 pass, 0 fail, 2 skip (pycraf). One check was added after that, and its test file passes.
+- Default and option runs before and after the fixes: 15 of 15 macro cases have identical counts, sums, minimums, maximums, and percentiles. The micro case changed, as intended.
+
+### Tests changed to the new contract
+
+- `test_runR23AasEirpCdfGrid_band2p7_overrides` O6 sets 85 dBm explicitly, because a 20 MHz channel alone now keeps 65 dBm/MHz.
+- `test_r23_parameterized_run` T13 used a macro urban label on suburban geometry, which is now an error.
+
+### Still open
+
+- **RT-308:** the source of the CTIA panel numbers.
+- **RT-502:** the 2.7 GHz paper figures haven't been rerun with the wider gain bins. Its quoted gains aren't affected.
+- **7 GHz channel width:** 7 GHz has no power tier, so its 78.3 dBm stays fixed when the channel width changes. Note 3 of Table 19 in Annex 4.4 to Doc. 5D/989 says to keep the power density instead.
+- **By-hand edits:** nested params edited by hand to 85 dBm and another channel width at the same time can't be told from an unedited default, so the tier density applies. Use the `maxEirpPerSector_dBm` option.
