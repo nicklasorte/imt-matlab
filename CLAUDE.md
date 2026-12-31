@@ -540,6 +540,13 @@ run warns (`checkOptionsInUse`, `warnNestedWithoutEffect`). `out.nestedParams`
 holds the values that the run used, flat options included, so it repeats the
 run. The runners restore the caller's global RNG state after a seeded run.
 
+Functions that accepted bad inputs have `arguments` blocks (`test_argument_checks`).
+For a new block: declare defaults as `[]` and keep the `nargin` / `isempty` lines,
+so that `[]` still means the default. Use `mustBe*` validators, not a class
+declaration, because a class converts the value. Leave an argument unchecked in
+the block when the body already checks it, so that its error identifier stays.
+Use `mustBeStructOrEmpty` for a settings struct.
+
 ## Angle conventions (matched to pycraf and M.2101)
 
 - External `azim ∈ [-180°, 180°]`, `elev ∈ [-90°, 90°]`

@@ -127,8 +127,8 @@ function cuts = imtAasPatternCuts(azGridDeg, elGridDeg, eirpGridDbm, ...
     cuts.peakEirpDbm               = peakVal;
     cuts.peakAzDeg                 = azVec(peakAzIdx);
     cuts.peakElDeg                 = elVec(peakElIdx);
-    if nargin > 5 && ~isempty(bandwidthMHz)
-        imtAasPer1MHzDb(bandwidthMHz);               % errors on a bad width
+    if nargin > 5
+        imtAasPer1MHzDb(bandwidthMHz);               % errors on a bad width; [] is the default
         cuts.bandwidthMHz          = bandwidthMHz;
     end
 end
