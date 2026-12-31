@@ -4,7 +4,8 @@
 `fc6fa4c`. An independent reviewer red teamed this plan the same day, and its 9
 major and 11 minor findings are addressed here. Wave 1 has run, and
 its fixes are merged; see `reviews/red-team/2026-12-30-wave-1-summary.md`. Wave 2
-has run on commit `43345df`; see `reviews/red-team/2026-12-30-wave-2-summary.md`.
+has run on commit `43345df`, and its fixes are on `fix/wave-2`; see
+`reviews/red-team/2026-12-30-wave-2-summary.md`.
 
 **Goal:** Check every MATLAB file in the repo once, in pieces small enough for
 one reviewer to run and break. Each piece has its own prompt.
@@ -884,14 +885,14 @@ Don't commit or push.
 | Part | Report | Findings (critical / major / minor) | Fixed in |
 |---|---|---|---|
 | 1 | `reviews/red-team/2026-12-30-part-01.md` | 0 / 0 / 5 | `77d2273`, `1b6aab3` |
-| 2 | `reviews/red-team/2026-12-30-part-02.md` | 0 / 1 / 8 | Not fixed yet |
+| 2 | `reviews/red-team/2026-12-30-part-02.md` | 0 / 1 / 8 | `fix/wave-2` |
 | 3 | `reviews/red-team/2026-12-30-part-03.md` | 0 / 5 / 4 | `77d2273`, `1b6aab3` |
 | 4 | `reviews/red-team/2026-12-30-part-04.md` | 0 / 2 / 4 | `77d2273`, `1b6aab3` |
 | 5 | `reviews/red-team/2026-12-30-part-05.md` | 0 / 1 / 5 | `77d2273`, `1b6aab3` |
-| 6 | `reviews/red-team/2026-12-30-part-06.md` | 0 / 8 / 9 | Not fixed yet |
-| 7 | `reviews/red-team/2026-12-30-part-07.md` | 0 / 1 / 8 | Not fixed yet |
-| 8 | `reviews/red-team/2026-12-30-part-08.md` | 0 / 5 / 8 | Not fixed yet |
-| 9 | `reviews/red-team/2026-12-30-part-09.md` | 0 / 4 / 9 | Not fixed yet |
+| 6 | `reviews/red-team/2026-12-30-part-06.md` | 0 / 8 / 9 | `fix/wave-2` |
+| 7 | `reviews/red-team/2026-12-30-part-07.md` | 0 / 1 / 8 | `fix/wave-2` |
+| 8 | `reviews/red-team/2026-12-30-part-08.md` | 0 / 5 / 8 | `fix/wave-2` |
+| 9 | `reviews/red-team/2026-12-30-part-09.md` | 0 / 4 / 9 | `fix/wave-2` |
 | 10 | Not started | | |
 | 11 | Not started | | |
 | 12 | Not started | | |
