@@ -28,13 +28,14 @@ function r = goldenCells(r)
         ok = verifyR23GoldenReference(g{k}, 'GoldenDir', d).passed && any(T(:, 3) > 0) && any(abs(T(:, 2)) > 90);
         for grid = 1:2
             row = find(T(:, 1) == grid); val = 4:size(T, 2);
-            for e = 1:4
+            for e = 1:5
                 U = T;
                 switch e
                     case 1, [~, i] = min(U(row, 8)); [~, j] = max(U(row, 8)); U(row([i j]), val) = U(row([j i]), val);
                     case 2, az = unique(U(row, 2)); [~, p] = ismember([flip_(U(row, 2), az) U(row, 3)], U(row, 2:3), 'rows'); U(row, val) = U(row(p), val);
                     case 3, el = unique(U(row, 3)); [~, p] = ismember([U(row, 2) flip_(U(row, 3), el)], U(row, 2:3), 'rows'); U(row, val) = U(row(p), val);
                     case 4, U(row, 6:end) = U(row, 6:end) - 0.5;
+                    case 5, U(row(3), 8) = NaN;             % one lost cell
                 end
                 writeCells(f, U);
                 ok = ok && ~verifyR23GoldenReference(g{k}, 'GoldenDir', d).passed;
@@ -78,10 +79,17 @@ function r = skips(r)
     w("tmp_rt_bad", "r = struct('passed', false, 'skipped', true, 'reason', 'x');");
     w("tmp_rt_none", "r = struct('summary', 1);");
     w("tmp_rt_skip", "r = struct('passed', true, 'skipped', true, 'reason', 'x');");
+    w("tmp_rt_empty", "r = struct('passed', []);");
+    w("tmp_rt_vec", "r = struct('passed', [true false]);");
+    w("tmp_rt_part", "r = struct('passed', true, 'skippedChecks', {{'E3'}});");
     w("tmp_rt_ok", "r = struct('passed', true);"); rehash
     [~, a] = evalc('run_all_tests({''tmp_rt_bad''})');
     [~, b] = evalc('run_all_tests({''tmp_rt_none''})');
     [t, s] = evalc('run_all_tests({''tmp_rt_skip'', ''tmp_rt_ok''})');
+    [~, x] = evalc('run_all_tests({''tmp_rt_empty''})'); [~, y] = evalc('run_all_tests({''tmp_rt_vec''})');
+    [u, z] = evalc('run_all_tests({''tmp_rt_part''})');
+    r = recordCheck(r, ~x.allPassed && ~y.allPassed && z.allPassed && ~contains(u, 'ALL TESTS PASSED'), ...
+        'RT-1103: a result that isn''t one true or false fails, and a skipped check is reported');
     r = recordCheck(r, ~a.allPassed && ~b.allPassed && s.allPassed && ...
         contains(t, 'NO FAILURES, 1 SKIPPED') && ~contains(t, 'ALL TESTS PASSED'), ...
         'RT-1103: a skip can''t hide a failure or a missing result');

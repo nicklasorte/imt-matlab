@@ -76,6 +76,21 @@ function r = units(r)
     f = plotImtAasPatternCuts(cuts); ax = axesOf(f.horizontal); l = findobj(ax, 'Type', 'line');
     r = recordCheck(r, abs(max([l.YData]) - max([max(cuts.horizontalCutAtSteerElDbm) - 20, ax.YLim])) < 1 && ...
         contains(str(ax.YLabel), 'dBm/1 MHz'), 'RT-1202: pattern cuts are in dBm/1 MHz');
+    cuts = imtAasPatternCuts(-60:60, -30:10, zeros(121, 41) + 80, 0, -9, 200);
+    f = plotImtAasPatternCuts(cuts); l = findobj(axesOf(f.vertical), 'Type', 'line');
+    m = arrayfun(@(h) h.YData(1), l(arrayfun(@(h) numel(h.YData) == 41, l)));
+    r = recordCheck(r, abs(m - (80 - 10*log10(200))) < 1e-9, 'RT-1202: pattern cuts use the channel width');
+    c = struct('angleDeg', 1:3, 'actualDbm', [60 70 65], 'referenceDbm', [60 70 65], 'errorDb', [0 0 0], ...
+        'maxAbsErrorDb', 0, 'rmsErrorDb', 0, 'bandwidthMHz', 200, 'pass', true);
+    f = plotImtAasReferenceComparison(c); l = findobj(f, 'Type', 'line');
+    m = max(arrayfun(@(h) max(h.YData), l(arrayfun(@(h) numel(h.YData) == 3, l))));
+    p = [tempname '.png']; d = onCleanup(@() delete(p)); %#ok<NASGU>
+    o = run_single_sector_eirp_demo(struct('gridPoints', struct('azGridDeg', 0:10:20, 'elGridDeg', -10:5:0), ...
+        'numSnapshots', 3, 'verbose', false, 'savePlot', true, 'show', true, 'plotPath', p));
+    [~, ~, v] = hottest(gcf);
+    r = recordCheck(r, abs(m - (70 - 10*log10(200))) < 1e-9 && ...
+        abs(v - (max(max(o.cdfOut.percentileEirpDbm(:, :, o.cdfOut.percentiles == 95))) - 20)) < 1e-9, ...
+        'RT-1202: the comparison plot and the demo plot are in dBm/1 MHz');
     close all force
 end
 
@@ -100,9 +115,11 @@ function r = hotCells(r)
         q = plotImtAasSectorEirpGrid(s);
         F = {a.mean, a.percentiles.p050, b.percentiles.p050, p.azimuth, p.elevation, h.joint, ...
             plotR23AasPointingWeightedMap(o), plotImtAasEirpGrid(az, el, M), q.aggregate, q.envelope, q.perBeam{1}};
+        want = [50 50 70 70 70 NaN 50 50 50 50 50];            % EIRP less 20 dB; gain and angle unchanged
         bad = 0;
         for k = 1:numel(F)
-            [x, y] = hottest(F{k}); ax = axesOf(F{k});
+            [x, y, v] = hottest(F{k}); ax = axesOf(F{k});
+            bad = bad + (isfinite(want(k)) && abs(v - want(k)) > 1e-9);
             inCell = abs(x - el(j)) < 3 && abs(y - az(i)) < 1e-6 || abs(x - el(j)) < 1e-6 && abs(y - az(i)) < 1e-6;
             bad = bad + ~(inCell && strcmp(ax.YDir, 'normal') && strcmp(ax.XDir, 'normal') && ...
                 contains(lower(str(ax.XLabel)), 'elevation') && contains(lower(str(ax.YLabel)), 'azimuth'));
@@ -176,6 +193,12 @@ function r = savedRun(r)
     o4 = opts; o4.numMc = 4; d = imtAasCheckSavedRun(f, o4);
     o5 = opts; o5.aasGeometryPreset = 'ctia_7ghz_1x6'; e = imtAasCheckSavedRun(f, o5);
     r = recordCheck(r, a && ~b && ~d && ~e, 'RT-1205: also for a file without the saved options');
+    q = r23ScenarioPreset('urban-baseline'); q.sim.numSnapshots = 3; q.sim.azGrid_deg = -20:10:20; q.sim.elGrid_deg = -10:5:0;
+    result = runR23AasEirpCdfGrid(struct('params', q)); save(f, 'result');
+    s = r23ScenarioPreset('suburban-baseline'); s.sim = q.sim;
+    a = imtAasCheckSavedRun(f, struct('params', q)); b = imtAasCheckSavedRun(f, struct('params', s));
+    [~, why] = imtAasCheckSavedRun(f, struct('seed', 1));
+    r = recordCheck(r, a && ~b && contains(why, 'numMc'), 'RT-1205: it compares nested params, and names what it can''t check');
 end
 
 function r = keys(r)
@@ -190,14 +213,14 @@ end
 
 function r = staticText(r)
     root = fileparts(fileparts(mfilename('fullpath')));
-    d = [dir(fullfile(root, 'matlab', 'plot*.m')); dir(fullfile(root, 'plot_*.m')); ...
-         dir(fullfile(root, 'init_run_*.m')); dir(fullfile(root, 'examples', '*.m'))];
+    d = [dir(fullfile(root, 'matlab', '*.m')); dir(fullfile(root, '*.m')); dir(fullfile(root, 'examples', '*.m'))];
+    d = d(~startsWith({d.name}, 'test_'));
     bad = '';
     for k = 1:numel(d)
         L = splitlines(string(fileread(fullfile(d(k).folder, d(k).name))));
         L = L(~startsWith(strtrim(L), "%"));
         lab = contains(L, ["label(", "title(", "cbl ", "cbLabel", "Label.String"]) & contains(L, 'EIRP');
-        hit = lab & contains(L, 'dBm') & ~contains(L, "1 MHz");
+        hit = (lab & contains(L, 'dBm') | contains(L, 'EIRP [dBm') & ~contains(L, 'printf')) & ~contains(L, "1 MHz");
         if any(hit), bad = [bad ' ' d(k).name]; end %#ok<AGROW>
     end
     r = recordCheck(r, isempty(bad), ['RT-1202: no plot label has another EIRP unit.' bad]);

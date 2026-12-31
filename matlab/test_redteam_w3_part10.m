@@ -151,7 +151,9 @@ function r = runtime(r)
         'quiet', true, 'runFullGrid', true, 'fullGridNumMc', 2));
     x = p.extrapolation; q = (x.numMc1e3 / 1e3) / (x.measuredFullGridSeconds / 2);
     h = help('profile_aas_monte_carlo_runtime');
-    r = recordCheck(r, q > 0.2 && q < 5 && contains(h, 'numMc1e4') && ~contains(h, 'fullGridSeconds '), ...
+    n = 361 * 181;
+    sumOk = abs(x.numMc1e3 / 1e3 - (x.fixedSecondsPerDraw + n * x.secondsPerCellPerDraw)) < 1e-9 && x.fixedSecondsPerDraw > 0;
+    r = recordCheck(r, sumOk && q > 0.2 && q < 5 && contains(h, 'numMc1e4') && ~contains(h, 'fullGridSeconds '), ...
         sprintf('RT-1010: the full-grid time estimate is within a factor of 5 (%.2f)', q));
 end
 
