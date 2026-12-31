@@ -25,9 +25,16 @@ function ps = r23PowerSemanticsSelfCheck(observedMax_dBm, ...
 %                             (default 1e-6 dB)
 %       'WarnShortfall_dB'    threshold below which a soft-warn fires
 %                             (default 3.0 dB)
+%       'NumBeams'            largest number of beams in a draw (default 1).
+%                             With no power split, each beam has the full
+%                             sector EIRP, so NumBeams aligned beams can add
+%                             up to sectorEirpDbm + 10*log10(NumBeams)
+%                             (red team RT-606). Not used with a split.
 %
 %   Output PS struct:
 %       .expectedSectorPeakEirp_dBm   sector peak EIRP budget
+%       .limit_dBm                    hard-fail limit: the sector peak, or
+%                                     with no split the sum of the beams
 %       .expectedPerBeamPeakEirp_dBm  expected per-beam peak EIRP
 %       .observedMaxGridEirp_dBm      observed grid max EIRP
 %       .peakShortfall_dB             expected per-beam peak minus observed
@@ -38,7 +45,7 @@ function ps = r23PowerSemanticsSelfCheck(observedMax_dBm, ...
 %       .message                      human-readable summary
 %
 %   Decision rules:
-%       fail : observed > sector peak EIRP budget + tolerance_dB
+%       fail : observed > limit + tolerance_dB
 %              (this would mean power double-counting / aggregation /
 %              normalization error)
 %       warn : peakShortfall_dB > WarnShortfall_dB
@@ -51,6 +58,7 @@ function ps = r23PowerSemanticsSelfCheck(observedMax_dBm, ...
 
     tolerance_dB     = 1e-6;
     warnShortfall_dB = 3.0;
+    numBeams         = 1;
     if ~isempty(varargin)
         if mod(numel(varargin), 2) ~= 0
             error('r23PowerSemanticsSelfCheck:badArgs', ...
@@ -65,6 +73,8 @@ function ps = r23PowerSemanticsSelfCheck(observedMax_dBm, ...
                     tolerance_dB = double(value);
                 case 'warnshortfall_db'
                     warnShortfall_dB = double(value);
+                case 'numbeams'
+                    numBeams = double(value);
                 otherwise
                     error('r23PowerSemanticsSelfCheck:badArgs', ...
                         'Unknown option "%s".', name);
@@ -82,16 +92,22 @@ function ps = r23PowerSemanticsSelfCheck(observedMax_dBm, ...
         peakShortfall_dB = expectedSectorPeak_dBm - observedMax_dBm;
     end
 
-    excess_dB = observedMax_dBm - expectedSectorPeak_dBm;
+    limit_dBm = expectedSectorPeak_dBm;
+    limitName = 'sector peak';
+    if ~splitSectorPower && numBeams > 1
+        limit_dBm = expectedSectorPeak_dBm + 10 * log10(numBeams);
+        limitName = sprintf('sum of %d full-power beams', numBeams);
+    end
+    excess_dB = observedMax_dBm - limit_dBm;
 
     if isfinite(observedMax_dBm) && excess_dB > tolerance_dB
         status  = 'fail';
         message = sprintf( ...
             ['power self-check FAIL: observedMaxGridEirp_dBm=%.4f ' ...
-             'exceeds sector peak %.4f dBm by %.4f dB (tolerance ' ...
+             'exceeds %s %.4f dBm by %.4f dB (tolerance ' ...
              '%.4g dB). This indicates power double-counting / ' ...
              'aggregation / normalization error.'], ...
-            observedMax_dBm, expectedSectorPeak_dBm, ...
+            observedMax_dBm, limitName, limit_dBm, ...
             excess_dB, tolerance_dB);
     elseif isfinite(observedMax_dBm) && peakShortfall_dB > warnShortfall_dB
         status  = 'warn';
@@ -115,6 +131,7 @@ function ps = r23PowerSemanticsSelfCheck(observedMax_dBm, ...
 
     ps = struct();
     ps.expectedSectorPeakEirp_dBm  = expectedSectorPeak_dBm;
+    ps.limit_dBm                   = limit_dBm;
     ps.expectedPerBeamPeakEirp_dBm = expectedPerBeamPeak_dBm;
     ps.observedMaxGridEirp_dBm     = observedMax_dBm;
     ps.peakShortfall_dB            = peakShortfall_dB;

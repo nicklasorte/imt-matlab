@@ -10,6 +10,7 @@ function imtAasCheckTimeBudget(tb)
 %     - a field name that neither budget has
 %     - a FRAME field that isn't a struct, [] included
 %     - FRAME together with simple-budget fields
+%   Unknown fields inside FRAME error too.
 %
 %   channelBandwidth_MHz belongs to the simple budget. The frame budget has
 %   its own field with the same name.
@@ -35,6 +36,7 @@ function imtAasCheckTimeBudget(tb)
             ['timeBudget.frame must be a struct. Use struct() for the default ' ...
              'frame, or leave the field out for the simple budget.']);
     end
+    imtAasCheckFrameNames(tb.frame);
     mixed = intersect(names, simple);
     if ~isempty(mixed)
         error('imtAasCheckTimeBudget:mixedBudgets', ...

@@ -103,9 +103,9 @@ function offsets = imtAasEpreOffsets(cfg)
     % PDSCH data EPRE) is the negation, hence non-negative. Config type 1
     % supports only 1..2 CDM groups without data; config type 2 supports
     % 1..3 (3 CDM groups is type-2 only).
-    if ~ismember(dmrsConfigType, [1 2])
+    if ~(isnumeric(dmrsConfigType) && isscalar(dmrsConfigType) && ismember(dmrsConfigType, [1 2]))
         error('imtAasEpreOffsets:invalidDmrsConfigType', ...
-            'dmrsConfigType must be 1 or 2 (got %g).', dmrsConfigType);
+            'dmrsConfigType must be 1 or 2.');
     end
     if ~(isscalar(dmrsCdmGroupsNoData) && isfinite(dmrsCdmGroupsNoData) && ...
             ismember(dmrsCdmGroupsNoData, [1 2 3]))

@@ -118,21 +118,20 @@ function r = rt804(r)
     ok = f(4).ptrsBoostDb == 6 && abs(f(4).ptrsBoostOverTotalDb - (6 - 10*log10(4))) <= 1e-12 && ...
         f(4).hottestBoostDb <= 0.01 && f(1).hottestBoostDb == 0;
     r = recordCheck(r, ok, 'RT-804: +6 dB on one of four layers is 0 dB over the total');
-    warning('on', 'runR23AasEirpCdfGrid:epreLayersMismatch');
-    r = recordCheck(r, strcmp(warnedId(@() run('epre', struct('includePtrs', true, 'pdschLayers', 4))), ...
-        'runR23AasEirpCdfGrid:epreLayersMismatch'), 'RT-804: more PT-RS layers than the run has warns');
-    warning('on', 'runR23AasEirpCdfGrid:epreLayersMismatch');
-    r = recordCheck(r, ~strcmp(warnedId(@() run('layering', struct('rank', 4, 'maxTotalLayers', 12), ...
-        'epre', struct('includePtrs', true, 'pdschLayers', 4))), ...
-        'runR23AasEirpCdfGrid:epreLayersMismatch'), 'RT-804: rank 4 with four PT-RS layers doesn''t');
+    id = 'runR23AasEirpCdfGrid:epreLayersMismatch';
+    r = recordCheck(r, warns(@() run('epre', struct('includePtrs', true, 'pdschLayers', 4)), id), 'RT-804: more PT-RS layers than the run has warns');
+    r = recordCheck(r, ~warns(@() run('layering', struct('rank', 4, 'maxTotalLayers', 12), ...
+        'epre', struct('includePtrs', true, 'pdschLayers', 4)), id), 'RT-804: rank 4 with four PT-RS layers doesn''t');
 end
 
-function id = warnedId(f) %#ok<INUSD>
-% Identifier of the last warning that F raises. Turns warnings off after.
-    lastwarn('');
-    evalc('f();');
-    [~, id] = lastwarn;
-    warning('off', 'all');
+function tf = warns(f, id)
+% True when F raises the warning ID. It becomes an error, so a later warning
+% can't hide it.
+    state = warning;
+    warning('error', id); %#ok<CTPCT>
+    tf = strcmp(thrownId(f), id);
+    warning('on', id);
+    warning(state);
 end
 
 function r = rt805(r)
@@ -152,11 +151,9 @@ function r = rt806(r)
     id = 'runR23AasEirpCdfGrid:activityModelMismatch';
     f = @(p) run('ssb', struct(), 'activityWeightedCdf', true, ...
         'tddActivityFactor', 1, 'networkLoadingFactor', p);
-    warning('on', id);
-    a = warnedId(@() f((0.75 - 32/560) * 0.2));
-    warning('on', id);
-    b = warnedId(@() f((0.75 - 32/560) * 0.2 + 0.0022));
-    r = recordCheck(r, ~strcmp(a, id) && strcmp(b, id), ...
+    a = warns(@() f((0.75 - 32/560) * 0.2), id);
+    b = warns(@() f((0.75 - 32/560) * 0.2 + 0.0022), id);
+    r = recordCheck(r, ~a && b, ...
         'RT-806: the check compares with the budget that the grid uses');
 end
 
@@ -182,9 +179,8 @@ function r = rt808(r)
         strcmp(f('ssb', struct('L', 65)), [n 'invalidSsbCount']), 'RT-808: a bad SSB count errors');
     r = recordCheck(r, strcmp(f('ssb', struct('period_ms', 7)), [n 'invalidSsbPeriod']), ...
         'RT-808: an SSB period that isn''t in TS 38.331 errors');
-    warning('on', [n 'ssbCountAboveCandidates']);
-    r = recordCheck(r, strcmp(warnedId(@() imtAasDlFrameTimeBudget(struct('ssb', ...
-        struct('L', 12), 'sib', struct('symbolsPerSsbPeriod', 12)))), [n 'ssbCountAboveCandidates']), ...
+    r = recordCheck(r, warns(@() imtAasDlFrameTimeBudget(struct('ssb', ...
+        struct('L', 12), 'sib', struct('symbolsPerSsbPeriod', 12))), [n 'ssbCountAboveCandidates']), ...
         'RT-808: more than 8 SSBs at 30 kHz warns');
 end
 

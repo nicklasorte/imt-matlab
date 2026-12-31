@@ -37,7 +37,21 @@ function out = runR23AasEirpCdfGrid(varargin)
 %        opts.outputDomain, opts.gainBinEdgesDbi,
 %        opts.activityWeightedCdf, opts.activityModel,
 %        opts.activityOffFloorUses, opts.tddActivityFactor,
-%        opts.networkLoadingFactor, opts.activityOffFloorDbm.
+%        opts.networkLoadingFactor, opts.activityOffFloorDbm,
+%        opts.band ('7ghz' default, '2p7ghz', '4p9ghz'; see
+%        imtBandDefaultParams), opts.powerTier (2.7 and 4.9 GHz; see
+%        imtBandPowerTier), opts.outputFrame ('global' default, 'sector'
+%        (the same), or 'panel': the frame of the az / el grid),
+%        opts.externalBeamFile, opts.externalBeamSelectionMode,
+%        opts.externalBeamsetOpts (for beamSelection = 'external'),
+%        opts.ssb, opts.epre, opts.layering, opts.prbWeighting,
+%        opts.subband (structs, described below), and
+%        opts.params (a complete nested params struct, see style 2).
+%      An unknown name errors. An empty value gives the default. Of a
+%      repeated name-value name, the last one counts. An option that needs
+%      another one (for example, codebookOversample without beamSelection =
+%      'codebook') warns, and externalBeamFile without beamSelection =
+%      'external' errors.
 %      The flat OPTS struct also accepts the same AAS geometry fields as
 %      the name-value form:
 %        opts.aasGeometryPreset,
@@ -49,6 +63,8 @@ function out = runR23AasEirpCdfGrid(varargin)
 %        opts.subarrayDowntiltDeg, opts.mechanicalDowntiltDeg,
 %        opts.elementGainDbi,
 %        opts.sectorEirpDbm, opts.conductedPowerDbm.
+%      conductedPowerDbm changes only the metadata. The sector EIRP sets the
+%      EIRP grids.
 %      When both the flat-opts and name-value forms supply the same
 %      geometry field in one call, the name-value form wins (matches the
 %      override-merge semantics used for the non-geometry fields).
@@ -519,8 +535,11 @@ function out = runR23AasEirpCdfGrid(varargin)
 %
 %   Output (OUT struct):
 %       .params             imtAasDefaultParams-shaped struct used.
-%       .nestedParams       full nested r23DefaultParams struct used (for
-%                           reproduction / metadata).
+%       .nestedParams       full nested r23DefaultParams struct with the
+%                           values that the run used, flat options included.
+%                           Pass it back in to repeat the run. Repeat the
+%                           geometry options and the optional layers too:
+%                           they aren't nested fields.
 %       .sector             imtAasSingleSectorParams(deployment, params).
 %       .opts               resolved flat opts struct (with defaults).
 %       .stats              streaming aggregator (counts, sum_lin_mW,
@@ -740,8 +759,14 @@ function out = runR23AasEirpCdfGrid(varargin)
     % deployment values must be physical (RT-39).
     if resolveInfo.nestedSupplied
         checkNestedParamsNames(nestedParams);
+        checkEnvironmentGeometry(nestedParams);
+        warnNestedWithoutEffect(nestedParams);
     end
     checkDeploymentValues(nestedParams);
+    checkNestedNumbers(nestedParams);
+    % Options that the caller set, before the defaults fill in the rest.
+    given = fieldnames(opts).';
+    given = given(~cellfun(@(f) isempty(opts.(f)), given));
     if isfield(nestedParams.bs, 'feederLoss_dB') && ~isempty(nestedParams.bs.feederLoss_dB) && ...
             any(double(nestedParams.bs.feederLoss_dB(:)) ~= 0)
         warning('runR23AasEirpCdfGrid:feederLossIgnored', ...
@@ -840,6 +865,13 @@ function out = runR23AasEirpCdfGrid(varargin)
     opts.numMc       = getOpt(opts, 'numMc',       nestedParams.sim.numSnapshots);
     opts.azGridDeg   = getOpt(opts, 'azGridDeg',   nestedParams.sim.azGrid_deg);
     opts.elGridDeg   = getOpt(opts, 'elGridDeg',   nestedParams.sim.elGrid_deg);
+    for gridName = {'azGridDeg', 'elGridDeg'}                           % RT-614
+        v = opts.(gridName{1});
+        if ~(isnumeric(v) && isreal(v) && isvector(v) && all(isfinite(v)))
+            error('runR23AasEirpCdfGrid:invalidGrid', ...
+                '%s must be a vector of finite real angles [deg].', gridName{1});
+        end
+    end
     if isnumeric(opts.elGridDeg) && any(abs(double(opts.elGridDeg(:))) > 90 + 1e-9)
         error('runR23AasEirpCdfGrid:invalidElevation', ...
             'elGridDeg values must be within [-90, 90] deg (elevation, not polar angle) (RT-39).');
@@ -910,6 +942,11 @@ function out = runR23AasEirpCdfGrid(varargin)
 
     opts.clampElevation      = getOpt(opts, 'clampElevation',      true);
     opts.progressEvery       = getOpt(opts, 'progressEvery',       0);
+    v = opts.progressEvery;                                             % RT-614
+    if ~(isnumeric(v) && isreal(v) && isscalar(v) && isfinite(v) && v >= 0 && v == floor(v))
+        error('runR23AasEirpCdfGrid:invalidProgressEvery', ...
+            'progressEvery must be a nonnegative integer (0 = no progress output).');
+    end
     opts.mcChunkSize         = getOpt(opts, 'mcChunkSize',         ...
                                         min(double(opts.numMc), 500));
     opts.outputCsvPath       = getOpt(opts, 'outputCsvPath',       '');
@@ -1030,11 +1067,12 @@ function out = runR23AasEirpCdfGrid(varargin)
         error('runR23AasEirpCdfGrid:invalidActivityOffFloor', ...
             'opts.activityOffFloorDbm must be a finite scalar or -Inf (RT-39).');
     end
-    if opts.activityWeightedCdf
-        opts.activityModel        = validateActivityModel(opts.activityModel);
-        opts.activityOffFloorUses = validateActivityOffFloorUses(opts.activityOffFloorUses);
-        validateActivityFactor(opts.tddActivityFactor,    'tddActivityFactor');
-        validateActivityFactor(opts.networkLoadingFactor, 'networkLoadingFactor');
+    opts.activityModel        = validateActivityModel(opts.activityModel);
+    opts.activityOffFloorUses = validateActivityOffFloorUses(opts.activityOffFloorUses);
+    for name = {'tddActivityFactor', 'networkLoadingFactor'}
+        if opts.activityWeightedCdf || ismember(name{1}, given)
+            validateActivityFactor(opts.(name{1}), name{1});
+        end
     end
 
     % ---- variable per-snapshot UE-count model (non-breaking; default
@@ -1059,9 +1097,11 @@ function out = runR23AasEirpCdfGrid(varargin)
     opts.meanUesPerSector = getOpt(opts, 'meanUesPerSector', double(opts.numUesPerSector));
     ueCountModel    = lower(char(opts.ueCountModel));
     ueCountVariable = ~strcmp(ueCountModel, 'fixed');
-    if ueCountVariable
+    if ueCountVariable || any(ismember( ...
+            {'minUesPerSector', 'maxUesPerSector', 'meanUesPerSector'}, given))
         validateUeCountModelParams(opts);
     end
+    checkOptionsInUse(opts, given, computeGain, ueCountVariable);
 
     % ---- propagate maxEirpPerSector override into params ------------
     if isnumeric(opts.maxEirpPerSector_dBm) && isscalar(opts.maxEirpPerSector_dBm) ...
@@ -1789,9 +1829,16 @@ function out = runR23AasEirpCdfGrid(varargin)
         observedMax_dBm = max(finiteMaxStats(:));
     end
     selfCheck = struct();
+    noSplitBeams = 1;
+    if ~opts.splitSectorPower && ~prbWeightingEnabled      % PRB weights split the power
+        noSplitBeams = numBeams;
+        if ueCountVariable
+            noSplitBeams = double(opts.maxUesPerSector);
+        end
+    end
     selfCheck.powerSemantics = r23PowerSemanticsSelfCheck( ...
         observedMax_dBm, params.sectorEirpDbm, perBeamPeakEirpDbm, ...
-        logical(opts.splitSectorPower));
+        logical(opts.splitSectorPower), 'NumBeams', noSplitBeams);
     if strcmp(selfCheck.powerSemantics.status, 'fail')
         error('runR23AasEirpCdfGrid:powerSelfCheckFail', ...
             '%s', selfCheck.powerSemantics.message);
@@ -2116,6 +2163,21 @@ function out = runR23AasEirpCdfGrid(varargin)
 
     % ---- assemble output --------------------------------------------
     out = struct();
+    % Return the values that the run used, so that a run from
+    % out.nestedParams gives the same result (RT-607). Geometry options have
+    % to be repeated: the geometry preset isn't a nested field.
+    nestedParams.ue.numUesPerSector          = double(opts.numUesPerSector);
+    nestedParams.bs.tddActivityFactor        = opts.tddActivityFactor;
+    nestedParams.bs.networkLoadingFactor     = opts.networkLoadingFactor;
+    nestedParams.sim.numSnapshots            = opts.numMc;
+    nestedParams.sim.randomSeed              = opts.seed;
+    nestedParams.sim.azGrid_deg              = opts.azGridDeg;
+    nestedParams.sim.elGrid_deg              = opts.elGridDeg;
+    nestedParams.sim.binEdges_dBm            = opts.binEdgesDbm;
+    nestedParams.sim.percentiles             = opts.percentiles;
+    nestedParams.sim.splitSectorPower        = opts.splitSectorPower;
+    nestedParams.sim.computePointingHeatmap  = opts.computePointingHeatmap;
+    params.numUesPerSector = double(opts.numUesPerSector);
     out.params         = paramsForExport(params);
     out.nestedParams   = nestedParams;
     out.sector         = sector;
@@ -2614,7 +2676,9 @@ function out = runR23AasEirpCdfGrid(varargin)
 
     % ---- optional metadata sidecar ----------------------------------
     if ~isempty(opts.outputMetadataPath)
-        writeMetadataSidecar(metadata, opts.outputMetadataPath);
+        % out.metadata, not metadata: the optional layers add their fields
+        % to it after the loop (RT-605).
+        writeMetadataSidecar(out.metadata, opts.outputMetadataPath);
     end
 end
 
@@ -2756,12 +2820,37 @@ function [opts, nestedParams, geom, info] = resolveInputs(args)
         end
     end
 
-    % If a nested params field was passed inside flat opts, prefer it.
-    if isstruct(opts) && isfield(opts, 'params') && isstruct(opts.params) && ...
-            looksLikeNestedParams(opts.params)
-        nestedParams = opts.params;
+    % Nested params given as the 'params' option. Anything else in that
+    % option used to be ignored, and the run used the defaults (RT-603).
+    if isfield(opts, 'params')
+        if ~isempty(opts.params)
+            if info.nestedSupplied
+                error('runR23AasEirpCdfGrid:paramsGivenTwice', ...
+                    'Nested params were given twice: as the first input and as the ''params'' option.');
+            end
+            need = {'deployment', 'ue', 'bs', 'aas', 'sim'};
+            if isstruct(opts.params) && isscalar(opts.params)
+                need = need(~cellfun(@(s) isfield(opts.params, s) && ...
+                    isstruct(opts.params.(s)), need));
+            end
+            if ~isempty(need)
+                error('runR23AasEirpCdfGrid:badParams', ...
+                    ['The ''params'' option must be a complete nested params struct ' ...
+                     '(start from r23DefaultParams). Missing: %s.'], strjoin(need, ', '));
+            end
+            nestedParams = opts.params;
+            info.nestedSupplied = true;
+        end
         opts = rmfield(opts, 'params');
-        info.nestedSupplied = true;
+    end
+    if info.nestedSupplied && isfield(nestedParams, 'sim') && isstruct(nestedParams.sim)
+        % An empty sim value means the default (RT-615).
+        simDefault = r23DefaultParams().sim;
+        for f = fieldnames(nestedParams.sim).'
+            if isempty(nestedParams.sim.(f{1})) && isfield(simDefault, f{1})
+                nestedParams.sim.(f{1}) = simDefault.(f{1});
+            end
+        end
     end
 
     % Fail closed when an explicit band disagrees with supplied nested
@@ -2939,6 +3028,9 @@ function [presetName, overrides, restOut] = extractGeometryNameValues(rest)
             if isstring(v) && isscalar(v)
                 v = char(v);
             end
+            if isempty(v)
+                v = '';                      % the default preset (RT-615)
+            end
             if ~ischar(v)
                 error('runR23AasEirpCdfGrid:badGeometryPreset', ...
                     'aasGeometryPreset must be a char/string scalar.');
@@ -2949,7 +3041,12 @@ function [presetName, overrides, restOut] = extractGeometryNameValues(rest)
         else
             for f = 1:numel(geomFieldNames)
                 if strcmp(nm, geomFieldNames{f})
-                    overrides.(geomFieldNames{f}) = rest{k+1};
+                    % An empty value means the default (RT-615).
+                    if ~isempty(rest{k+1})
+                        overrides.(geomFieldNames{f}) = rest{k+1};
+                    elseif isfield(overrides, geomFieldNames{f})
+                        overrides = rmfield(overrides, geomFieldNames{f});
+                    end
                     keep(k)   = false;
                     keep(k+1) = false;
                     break;
@@ -3244,6 +3341,8 @@ function tf = looksLikeNestedParams(s)
 end
 
 function v = peekNameValue(rest, name)
+%PEEKNAMEVALUE Value of NAME. The last of a repeated name wins, as for the
+%   other options (RT-612).
     v = '';
     for k = 1:2:numel(rest)-1
         nm = rest{k};
@@ -3252,7 +3351,6 @@ function v = peekNameValue(rest, name)
         end
         if ischar(nm) && strcmpi(nm, name)
             v = rest{k+1};
-            return;
         end
     end
 end
@@ -3701,7 +3799,7 @@ function ssb = resolveSsbOpts(raw)
     if isfield(ssb, 'timeBudget') && ~isempty(ssb.timeBudget)
         imtAasCheckTimeBudget(ssb.timeBudget);      % sweep on or off (RT-608, RT-807)
     end
-    ssb.enable = logical(ssb.enable);
+    ssb.enable = enableFlag(ssb.enable, 'ssb');
 end
 
 function epre = resolveEpreOpts(raw)
@@ -3719,7 +3817,7 @@ function epre = resolveEpreOpts(raw)
     end
     epre = raw;
     if ~isfield(epre, 'enable') || isempty(epre.enable); epre.enable = true; end
-    epre.enable = logical(epre.enable);
+    epre.enable = enableFlag(epre.enable, 'epre');
 end
 
 function layering = resolveLayeringOpts(raw)
@@ -3740,7 +3838,7 @@ function layering = resolveLayeringOpts(raw)
     if ~isfield(layering, 'enable') || isempty(layering.enable)
         layering.enable = true;
     end
-    layering.enable = logical(layering.enable);
+    layering.enable = enableFlag(layering.enable, 'layering');
 end
 
 function prbWeighting = resolvePrbWeightingOpts(raw)
@@ -3762,7 +3860,7 @@ function prbWeighting = resolvePrbWeightingOpts(raw)
     if ~isfield(prbWeighting, 'enable') || isempty(prbWeighting.enable)
         prbWeighting.enable = true;
     end
-    prbWeighting.enable = logical(prbWeighting.enable);
+    prbWeighting.enable = enableFlag(prbWeighting.enable, 'prbWeighting');
 end
 
 function subband = resolveSubbandOpts(raw)
@@ -3783,7 +3881,142 @@ function subband = resolveSubbandOpts(raw)
     if ~isfield(subband, 'enable') || isempty(subband.enable)
         subband.enable = true;
     end
-    subband.enable = logical(subband.enable);
+    subband.enable = enableFlag(subband.enable, 'subband');
+end
+
+function v = enableFlag(v, name)
+%ENABLEFLAG The same rule as for the flat flags: a scalar true/false or 1/0.
+    if ~(isscalar(v) && (islogical(v) || (isnumeric(v) && isreal(v) && ismember(v, [0 1]))))
+        error('runR23AasEirpCdfGrid:invalidFlag', ...
+            'opts.%s.enable must be a logical scalar (true/false or 1/0).', name);
+    end
+    v = logical(v);
+end
+
+function checkOptionsInUse(opts, given, computeGain, ueCountVariable)
+%CHECKOPTIONSINUSE Options that need another option (RT-609).
+%   A vendor beam file without its mode is an error, because the run would
+%   use the analytic pattern. The others warn, after their values pass the
+%   same checks as when they're in use.
+    external = strcmp(opts.beamSelection, 'external');
+    if ismember('externalBeamFile', given) && ~external
+        error('runR23AasEirpCdfGrid:externalFileNeedsMode', ...
+            ['externalBeamFile is set, but beamSelection is ''%s'', so the file ' ...
+             'wouldn''t be used. Add beamSelection = ''external''.'], opts.beamSelection);
+    end
+    edgeNames = {'gainBinEdgesDbi', 'pointingAzBinEdgesDeg', 'pointingElBinEdgesDeg'};
+    for i = 1:numel(edgeNames)
+        v = opts.(edgeNames{i});
+        if ~(isnumeric(v) && isreal(v) && isvector(v) && numel(v) >= 2 && ...
+                all(isfinite(v)) && all(diff(double(v(:))) > 0))
+            error('runR23AasEirpCdfGrid:invalidBinEdges', ...
+                '%s must be at least two finite, increasing bin edges.', edgeNames{i});
+        end
+    end
+    rules = { ...
+        external, 'beamSelection = ''external''', {'externalBeamSelectionMode', 'externalBeamsetOpts'}; ...
+        strcmp(opts.beamSelection, 'codebook'), 'beamSelection = ''codebook''', {'codebookOversample'}; ...
+        opts.activityWeightedCdf, 'activityWeightedCdf = true', ...
+            {'activityModel', 'activityOffFloorUses', 'activityOffFloorDbm', ...
+             'tddActivityFactor', 'networkLoadingFactor'}; ...
+        ueCountVariable, 'a variable ueCountModel', ...
+            {'minUesPerSector', 'maxUesPerSector', 'meanUesPerSector'}; ...
+        computeGain, 'outputDomain = ''gain'' or ''both''', {'gainBinEdgesDbi'}; ...
+        opts.computePointingHistogram, 'computePointingHistogram = true', ...
+            {'pointingAzBinEdgesDeg', 'pointingElBinEdgesDeg'}};
+    for i = 1:size(rules, 1)
+        unused = intersect(rules{i, 3}, given);
+        if ~rules{i, 1} && ~isempty(unused)
+            warning('runR23AasEirpCdfGrid:optionHasNoEffect', ...
+                '%s has no effect without %s.', strjoin(unused, ', '), rules{i, 2});
+        end
+    end
+end
+
+function checkEnvironmentGeometry(p)
+%CHECKENVIRONMENTGEOMETRY Error when the environment was edited but not the
+%   geometry (RT-602). The label would say 'suburban' over urban results. The
+%   sign is a height and radius that are both another environment's defaults.
+    if ~isfield(p, 'deployment') || ~isstruct(p.deployment) || ...
+            ~all(isfield(p.deployment, {'environment', 'bsHeight_m', 'cellRadius_m'}))
+        return
+    end
+    pair = @(q) {q.deployment.bsHeight_m, q.deployment.cellRadius_m};
+    own  = nestedBandDefault(p);
+    if isempty(own) || isequal(pair(p), pair(own))
+        return
+    end
+    for env = {'urban', 'suburban', 'microUrban', 'microSuburban'}
+        q = p; q.deployment.environment = env{1};
+        ref = nestedBandDefault(q);
+        if ~isempty(ref) && isequal(pair(p), pair(ref))
+            error('runR23AasEirpCdfGrid:environmentGeometryMismatch', ...
+                ['deployment.environment is ''%s'', but the BS height (%g m) and cell ' ...
+                 'radius (%g m) are the ''%s'' defaults. Build the params for the ' ...
+                 'environment (for example, r23DefaultParams(''%s'')).'], ...
+                char(p.deployment.environment), p.deployment.bsHeight_m, ...
+                p.deployment.cellRadius_m, env{1}, char(p.deployment.environment));
+        end
+    end
+end
+
+function warnNestedWithoutEffect(p)
+%WARNNESTEDWITHOUTEFFECT Warn about edited params that this runner doesn't use (RT-613).
+    names = { ...
+        'deployment', {'bsDensityPerKm2', 'belowRooftopFraction', 'numSectorsPerSite', ...
+                       'sectorAzimuthsDeg', 'sectorAzimuthDeg', 'interSiteDistance_m'}; ...
+        'ue',         {'maxOutputPower_dBm', 'antennaGain_dBi', 'bodyLoss_dB', ...
+                       'indoorFraction', 'p0Pusch_dBmPerRb', 'alpha'}; ...
+        'bs',         {'networkLoadingOptions'}; ...
+        'aas',        {'model', 'polarization', 'elementGainIncludesOhmicLoss', ...
+                       'arrayOhmicLoss_dB', 'conductedPowerPerSubarrayBeforeOhmic_dBm'}};
+    ref = nestedBandDefault(p);
+    if isempty(ref)
+        return
+    end
+    edited = {};
+    for i = 1:size(names, 1)
+        s = names{i, 1};
+        for f = names{i, 2}
+            if isfield(p.(s), f{1}) && isfield(ref.(s), f{1}) && ...
+                    ~isequal(p.(s).(f{1}), ref.(s).(f{1}))
+                edited{end+1} = [s '.' f{1}]; %#ok<AGROW>
+            end
+        end
+    end
+    if ~isempty(edited)
+        warning('runR23AasEirpCdfGrid:nestedParamHasNoEffect', ...
+            'This runner doesn''t use the edited params %s. The EIRP doesn''t change.', ...
+            strjoin(edited, ', '));
+    end
+end
+
+function checkNestedNumbers(p)
+%CHECKNESTEDNUMBERS Finite real scalars, and the pointing statistic (RT-614, RT-616).
+    for f = {'frequency_MHz', 'conductedPower_dBm', 'peakGain_dBi'}
+        if isfield(p.bs, f{1}) && ~isempty(p.bs.(f{1}))
+            v = p.bs.(f{1});
+            if ~(isnumeric(v) && isreal(v) && isscalar(v) && isfinite(v)) || ...
+                    (strcmp(f{1}, 'frequency_MHz') && v <= 0)
+                error('runR23AasEirpCdfGrid:invalidBsValue', ...
+                    'params.bs.%s must be a finite real scalar.', f{1});
+            end
+        end
+    end
+    if isfield(p.aas, 'horizontalCoverage_deg') && ~isempty(p.aas.horizontalCoverage_deg)
+        v = p.aas.horizontalCoverage_deg;
+        if ~(isnumeric(v) && isreal(v) && numel(v) <= 2 && all(isfinite(v)))
+            error('runR23AasEirpCdfGrid:coverageMismatch', ...
+                'params.aas.horizontalCoverage_deg must be one or two finite angles [deg].');
+        end
+    end
+    if isfield(p, 'sim') && isfield(p.sim, 'pointingSummaryStatistic')
+        v = p.sim.pointingSummaryStatistic;
+        if ~((ischar(v) || (isstring(v) && isscalar(v))) && strcmpi(v, 'meanAcrossSnapshots'))
+            error('runR23AasEirpCdfGrid:badPointingStatistic', ...
+                'params.sim.pointingSummaryStatistic: only ''meanAcrossSnapshots'' is calculated.');
+        end
+    end
 end
 
 function frame = resolveOutputFrame(opts)
@@ -4045,7 +4278,10 @@ function checkNestedOptionNames(opts)
                          'dmrsConfigType', 'dmrsTypeEnh', 'epreRatioState', ...
                          'includePtrs', 'pdschLayers'}; ...
         'ssb',          {'enable', 'azPointsDeg', 'azRangeDeg', 'coarseConf', ...
-                         'elPointsDeg', 'elTiersDeg', 'splitSectorPower', 'timeBudget'}};
+                         'elPointsDeg', 'elTiersDeg', 'splitSectorPower', 'timeBudget'}; ...
+        'externalBeamsetOpts', {'allowTiltMetadata', 'cachePath', 'computeChecksum', ...
+                         'geometry', 'requireGeometryMatch', 'useCache', ...
+                         'validateEnvelope', 'verbose'}};   % imtAasLoadExternalBeamset
     for i = 1:size(spec, 1)
         nm = spec{i, 1};
         if isfield(opts, nm) && isstruct(opts.(nm))
@@ -4146,8 +4382,15 @@ function checkDeploymentValues(p)
             end
         end
     end
-    % UE geometry (red team RT-403).
     isNum = @(v) isnumeric(v) && isreal(v) && isscalar(v) && isfinite(v);
+    if isfield(p.deployment, 'sectorHalfWidthDeg') && ~isempty(p.deployment.sectorHalfWidthDeg)
+        v = p.deployment.sectorHalfWidthDeg;
+        if ~isNum(v) || v <= 0 || v > 180                               % RT-604
+            error('runR23AasEirpCdfGrid:invalidDeployment', ...
+                'params.deployment.sectorHalfWidthDeg must be above 0 and at most 180 deg.');
+        end
+    end
+    % UE geometry (red team RT-403).
     if isfield(p.deployment, 'minUeDistance_m')
         v = p.deployment.minUeDistance_m;
         if ~isNum(v) || v < 0 || (isfield(p.deployment, 'cellRadius_m') && ...

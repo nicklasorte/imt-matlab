@@ -25,12 +25,14 @@ function id = idOf(varargin)
     id = thrownId(@() run(varargin{:}));
 end
 
-function id = warnedId(f) %#ok<INUSD>
-    state = warning; c = onCleanup(@() warning(state)); %#ok<NASGU>
-    warning('on', 'all');
-    lastwarn('');
-    evalc('f();');
-    [~, id] = lastwarn;
+function tf = warns(f, id)
+% True when F raises the warning ID. It becomes an error, so a later warning
+% can't hide it.
+    state = warning;
+    warning('error', id); %#ok<CTPCT>
+    tf = strcmp(thrownId(f), id);
+    warning('on', id);
+    warning(state);
 end
 
 function r = rt602(r)
@@ -131,7 +133,7 @@ function r = rt609(r)
         {'externalBeamSelectionMode', 'exhaustive'}, {'externalBeamsetOpts', struct('verbose', false)}};
     miss = '';
     for i = 1:numel(c)
-        if ~strcmp(warnedId(@() run(c{i}{:})), 'runR23AasEirpCdfGrid:optionHasNoEffect')
+        if ~warns(@() run(c{i}{:}), 'runR23AasEirpCdfGrid:optionHasNoEffect')
             miss = [miss ' ' c{i}{1}]; %#ok<AGROW>
         end
     end
@@ -184,13 +186,12 @@ function r = rt613(r)
     for i = 1:numel(c)
         k = strsplit(c{i}, '.');
         p = r23DefaultParams(); p.(k{1}).(k{2}) = 0.123;
-        if ~strcmp(warnedId(@() runP(p)), 'runR23AasEirpCdfGrid:nestedParamHasNoEffect')
+        if ~warns(@() runP(p), 'runR23AasEirpCdfGrid:nestedParamHasNoEffect')
             miss = [miss ' ' c{i}]; %#ok<AGROW>
         end
     end
     r = recordCheck(r, isempty(miss), ['RT-613: an edited param with no effect warns.' miss]);
-    r = recordCheck(r, ~strcmp(warnedId(@() runP(r23DefaultParams())), ...
-        'runR23AasEirpCdfGrid:nestedParamHasNoEffect'), 'RT-613: the defaults don''t');
+    r = recordCheck(r, ~warns(@() runP(r23DefaultParams()), 'runR23AasEirpCdfGrid:nestedParamHasNoEffect'), 'RT-613: the defaults don''t');
 end
 
 function r = rt614(r)

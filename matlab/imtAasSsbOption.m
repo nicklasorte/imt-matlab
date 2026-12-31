@@ -118,7 +118,13 @@ function result = imtAasSsbOption(azGridDeg, elGridDeg, params, sector, stats, s
     beamAz   = min(max(beamAz, azRange(1)), azRange(2));
     numBeams = numel(beamAz);
 
-    splitSectorPower = logical(getf(ssbOpts, 'splitSectorPower', false));
+    splitSectorPower = getf(ssbOpts, 'splitSectorPower', false);
+    if ~(isscalar(splitSectorPower) && (islogical(splitSectorPower) || ...
+            (isnumeric(splitSectorPower) && ismember(splitSectorPower, [0 1]))))
+        error('imtAasSsbOption:invalidFlag', ...
+            'ssbOpts.splitSectorPower must be a logical scalar (or 0/1).');
+    end
+    splitSectorPower = logical(splitSectorPower);
 
     ssbBeams = struct('steerAzDeg', beamAz, 'steerElDeg', beamEl);
 
