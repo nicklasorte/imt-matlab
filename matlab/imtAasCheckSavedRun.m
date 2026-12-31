@@ -57,11 +57,15 @@ function [same, why] = imtAasCheckSavedRun(file, opts)
         end
     end
     same = isempty(differ);
+    parts = {};
     if ~same
-        why = ['Different settings: ' strjoin(differ, ', ')];
-    elseif ~isempty(unknown)
-        why = ['Not checked, because the saved result doesn''t record them: ' strjoin(unknown, ', ')];
+        parts{end+1} = ['Different settings: ' strjoin(differ(:).', ', ')];
     end
+    if ~isempty(unknown)
+        parts{end+1} = ['Not checked, because OPTS or the saved result doesn''t give them: ' ...
+            strjoin(unknown(:).', ', ')];
+    end
+    why = strjoin(parts, '. ');
 end
 
 function r = recorded(result, leaveOut)
