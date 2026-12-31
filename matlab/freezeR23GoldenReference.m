@@ -3,6 +3,7 @@ function manifest = freezeR23GoldenReference(name, varargin)
 %
 %   MANIFEST = freezeR23GoldenReference(NAME)
 %   MANIFEST = freezeR23GoldenReference(NAME, 'GoldenDir', PATH)
+%   freezeR23GoldenReference(NAME, 'CellsOnly', true)
 %
 %   Runs the named golden scenario through the SAME pipeline the verifier
 %   uses (r23GoldenReferenceScenario -> runR23AasEirpCdfGrid with the
@@ -12,6 +13,10 @@ function manifest = freezeR23GoldenReference(name, varargin)
 %       metadata.json, selfcheck.json, scenario_diff.json,
 %       percentile_summary.csv, validation_summary.txt   (snapshot), and
 %       golden_manifest.json                              (regression anchor)
+%       percentile_cells.csv     every cell (see r23GoldenCells)
+%
+%   With 'CellsOnly', only percentile_cells.csv is written, and MANIFEST is [].
+%   Use it to add that file to a golden without changing its frozen values.
 %
 %   This is the ONE command used to (re)freeze a golden from a real run of
 %   the current code. It must be run in MATLAB -- the frozen values are
@@ -39,7 +44,7 @@ function manifest = freezeR23GoldenReference(name, varargin)
         name = char(name);
     end
 
-    opts = struct('goldenDir', '');
+    opts = struct('goldenDir', '', 'cellsOnly', false);
     if mod(numel(varargin), 2) ~= 0
         error('freezeR23GoldenReference:badNV', ...
             'Optional args must be Name, Value pairs.');
@@ -52,6 +57,8 @@ function manifest = freezeR23GoldenReference(name, varargin)
                 v = varargin{k+1};
                 if isstring(v) && isscalar(v), v = char(v); end
                 opts.goldenDir = v;
+            case 'cellsonly'
+                opts.cellsOnly = logical(varargin{k+1});
             otherwise
                 error('freezeR23GoldenReference:unknownOpt', ...
                     'Unknown option "%s".', nm);
@@ -80,6 +87,13 @@ function manifest = freezeR23GoldenReference(name, varargin)
         out = runR23AasEirpCdfGrid(params);
     else
         out = runR23AasEirpCdfGrid(params, nv{:});
+    end
+
+    writeCells(fullfile(opts.goldenDir, 'percentile_cells.csv'), ...
+        r23GoldenCells(params, nv, out), out.percentileMaps.percentiles);
+    if opts.cellsOnly
+        manifest = [];
+        return
     end
 
     % ---- snapshot sidecar files -------------------------------------
@@ -123,7 +137,7 @@ function m = buildManifest(name, params, out, runOpts)
     m.goldenRunOptions       = runOpts;
     m.createdBy              = 'freezeR23GoldenReference';
     m.createdUtc             = utcNow();
-    m.repoCommitSha          = repoCommitSha();
+    [m.repoCommitSha, m.repoModified] = imtRepoCommit();
     m.tolerances = struct( ...
         'absToleranceDeterministicEirp_dB', 1e-6, ...
         'absTolerancePercentileBinned_dB', 0.51, ...
@@ -202,15 +216,15 @@ function s = utcNow()
     end
 end
 
-function sha = repoCommitSha()
-    sha = '';
-    try
-        [st, out] = system('git rev-parse HEAD');
-        if st == 0
-            sha = strtrim(out);
-        end
-    catch
+function writeCells(path, cells, percentiles)
+    fid = fopen(path, 'w');
+    if fid < 0
+        error('freezeR23GoldenReference:cannotWrite', ...
+            'Could not open %s for writing.', path);
     end
+    cleanup = onCleanup(@() fclose(fid)); %#ok<NASGU>
+    fprintf(fid, 'grid,az_deg,el_deg,mean_dBm,max_dBm%s\n', sprintf(',p%g_dBm', percentiles));
+    fprintf(fid, [strjoin(repmat({'%.10g'}, 1, size(cells, 2)), ',') '\n'], cells.');
 end
 
 function v = getOrDefault(s, name, dflt)

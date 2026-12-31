@@ -292,6 +292,16 @@ function write_markdown(reportPath, timestamp, matlabVersion, testResults, ...
     %% Summary
     fprintf(fid, '## Summary\n\n');
     fprintf(fid, '- Timestamp: `%s`\n', timestamp);
+    sha = ''; modified = false;
+    if exist('imtRepoCommit', 'file') == 2
+        [sha, modified] = imtRepoCommit();
+    end
+    if isempty(sha)
+        sha = 'unknown (no git repo)';
+    elseif modified
+        sha = [sha ' plus uncommitted changes'];
+    end
+    fprintf(fid, '- Commit: `%s`\n', sha);
     if isempty(matlabVersion)
         fprintf(fid, '- MATLAB version: _unavailable_\n');
     else
@@ -303,7 +313,9 @@ function write_markdown(reportPath, timestamp, matlabVersion, testResults, ...
         fprintf(fid, '- Pass: %d  Fail: %d  Error: %d  Skip: %d\n', ...
             testResults.pass, testResults.fail, ...
             testResults.error, testResults.skip);
-        if testResults.allPassed
+        if ~coreFiles.allPresent || ~legacyHygiene.ok
+            fprintf(fid, '- Overall result: **NOT READY** (a core file is missing, or the hygiene scan has a hit)\n');
+        elseif testResults.allPassed
             if testResults.skip > 0
                 fprintf(fid, ['- Overall result: **READY** (no failures or errors; ' ...
                     '%d test(s) SKIPPED; a skip is not evidence that the ' ...
@@ -334,12 +346,12 @@ function write_markdown(reportPath, timestamp, matlabVersion, testResults, ...
             e = testResults.perTest(i);
             if e.errored
                 tag = 'ERROR';
+            elseif ~e.passed
+                tag = 'FAIL';
             elseif e.skipped
                 tag = 'SKIP';
-            elseif e.passed
-                tag = 'PASS';
             else
-                tag = 'FAIL';
+                tag = 'PASS';
             end
             msg = e.message;
             if isempty(msg)

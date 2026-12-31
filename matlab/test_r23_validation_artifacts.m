@@ -64,7 +64,7 @@ function [snapshot, out, tmpDir, presetName] = runMiniSnapshot()
 end
 
 function tag = randTag()
-    tag = char('a' + floor(26 * rand(1, 10)));
+    [~, tag] = fileparts(tempname);          % unique in each process (RT-1104)
 end
 
 function cleanupTempDir(tmpDir)

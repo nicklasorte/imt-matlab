@@ -55,8 +55,9 @@ function results = test_entry_script_setup()
     hook = fullfile(root, 'imt_local_paths.m');
     hadHook = exist(hook, 'file') == 2;
     if hadHook
-        results = check(results, true, ...
-            'E3: skipped, a real imt_local_paths.m exists (left untouched)');
+        % A skipped check isn't a pass (RT-1103).
+        results.skippedChecks = {'E3: a real imt_local_paths.m exists'};
+        results.summary{end+1} = ['SKIP  ' results.skippedChecks{1}];
     else
         writeText(hook, sprintf('setenv(''IMT_BASIC_FUNCTIONS'', ''%s'');\n', ...
             strrep(bf, '''', '''''')));

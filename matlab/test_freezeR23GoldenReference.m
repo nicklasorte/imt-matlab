@@ -191,7 +191,7 @@ end
 % =====================================================================
 
 function d = makeTmpDir()
-    tag = char('a' + floor(26 * rand(1, 10)));
+    [~, tag] = fileparts(tempname);          % unique in each process (RT-1104)
     d = fullfile(tempdir, sprintf('r23_freeze_test_%s', tag));
     if exist(d, 'dir') ~= 7
         mkdir(d);

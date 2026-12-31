@@ -19,6 +19,12 @@ function result = verifyR23GoldenReference(name, varargin)
 %     - randomSeed / numSnapshots             (exact)
 %     - azGrid_deg / elGrid_deg / percentiles (exact)
 %
+%     - percentile_cells.csv, every cell      (mean and maximum 1e-4 dB,
+%                                              percentiles 0.01 dB)
+%
+%   A pass shows that the result hasn't changed since the freeze. It doesn't
+%   show that the result is right: the frozen numbers come from this code.
+%
 %   RESULT struct fields:
 %     .name           name of the golden scenario verified
 %     .goldenDir      directory of the tracked golden artifact
@@ -161,6 +167,10 @@ function result = verifyR23GoldenReference(name, varargin)
     obsCsv = snap.files.percentileSummary;
     [result] = checkPercentileCsv(result, expCsv, obsCsv, tolBin);
 
+    % ---- compare every cell -----------------------------------------
+    result = checkCells(result, fullfile(opts.goldenDir, 'percentile_cells.csv'), ...
+        r23GoldenCells(params, nv, out));
+
     % ---- max-percentile-across-grid sanity --------------------------
     obsMaxP = obsMaxPercentile(out);
     [result] = checkNumeric(result, 'maxPercentileAcrossGrid_dBm', ...
@@ -297,6 +307,28 @@ function r = checkPercentileCsv(r, expCsv, obsCsv, tol)
         r.summary{end+1} = sprintf('PASS  percentile_summary.csv (%s)', note);
     else
         r.summary{end+1} = sprintf('FAIL  percentile_summary.csv (%s)', note);
+        r.passed = false;
+    end
+end
+
+function r = checkCells(r, path, observed)
+% The columns are grid, az, el, mean, max, and the percentiles.
+    expected = readPercentileCsv(path);
+    if ~isequal(size(expected), size(observed)) || ...
+            ~isequal(expected(:, 1:3), observed(:, 1:3))
+        ok = false;
+        note = 'missing, or on another grid';
+    else
+        dMean = max(max(abs(expected(:, 4:5) - observed(:, 4:5))));
+        dPct  = max(max(abs(expected(:, 6:end) - observed(:, 6:end))));
+        ok = dMean <= 1e-4 && dPct <= 0.01;                 % false for NaN
+        note = sprintf('mean and maximum |delta|=%.3g dB, percentiles %.3g dB', dMean, dPct);
+    end
+    r.differences(end+1) = makeDiff('percentile_cells.csv', path, '<current run>', 1e-4, ok, note);
+    if ok
+        r.summary{end+1} = sprintf('PASS  percentile_cells.csv (%s)', note);
+    else
+        r.summary{end+1} = sprintf('FAIL  percentile_cells.csv (%s)', note);
         r.passed = false;
     end
 end

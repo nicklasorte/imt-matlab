@@ -92,9 +92,11 @@ function results = test_imtAasHeatmapStyle()
 end
 
 function tf = isGraphicsError(err)
-% True only for errors raised by the graphics system itself.
+% True only for errors raised by the graphics system itself. A wrong property
+% name or value is a defect in the plotter (RT-1103).
     tf = ~isempty(regexp(err.identifier, ...
-        '^MATLAB:(graphics|hg|ui\w*|print|Figure|figure)', 'once'));
+        '^MATLAB:(graphics|hg|ui\w*|print|Figure|figure)', 'once')) && ...
+        isempty(regexp(err.identifier, 'InvalidProperty|InvalidInput|DatatypeError|BadValue', 'once'));
 end
 
 % =====================================================================

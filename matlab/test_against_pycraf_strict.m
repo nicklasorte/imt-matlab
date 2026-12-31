@@ -275,6 +275,9 @@ function results = pycrafCallSkipped(results, reason)
 % (test_imt2020_pycraf_frozen_reference) covers the same two functions on
 % every machine. IMT_REQUIRE_PYCRAF=1 still turns the skip into a failure.
 % A real numeric mismatch above the tolerance still fails.
+    if ~results.passed
+        return                         % a case has already failed (RT-1103)
+    end
     results = skipResult(results, reason);
 end
 

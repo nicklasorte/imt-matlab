@@ -1,7 +1,11 @@
-function results = run_all_tests()
+function results = run_all_tests(tests)
 %RUN_ALL_TESTS Run the imt-matlab test suite and print a pass/fail summary.
 %
 %   RESULTS = run_all_tests()
+%   RESULTS = run_all_tests(TESTS)
+%
+%   TESTS is an optional cell array of test names. A test that didn't pass is a
+%   failure even if it also says it was skipped, and a test must return .passed.
 %
 %   Runs:
 %       test_against_pycraf
@@ -87,6 +91,9 @@ function results = run_all_tests()
 %       test_redteam_w2_part07
 %       test_redteam_w2_part08
 %       test_redteam_w2_part09
+%       test_redteam_w3_part10
+%       test_redteam_w3_part11
+%       test_redteam_w3_part12
 %       test_gain_prep
 %       test_eirp_cdf_at_angle
 %       test_imt2020_pycraf_frozen_reference
@@ -121,6 +128,7 @@ function results = run_all_tests()
         addpath(matlabDir);
     end
 
+    if nargin < 1
     tests = { ...
         'test_against_pycraf',               ...
         'test_against_pycraf_strict',        ...
@@ -205,6 +213,9 @@ function results = run_all_tests()
         'test_redteam_w2_part07', ...
         'test_redteam_w2_part08', ...
         'test_redteam_w2_part09', ...
+        'test_redteam_w3_part10', ...
+        'test_redteam_w3_part11', ...
+        'test_redteam_w3_part12', ...
         'test_gain_prep', ...
         'test_eirp_cdf_at_angle', ...
         'test_imt2020_pycraf_frozen_reference', ...
@@ -213,6 +224,7 @@ function results = run_all_tests()
         'test_redteam_20261230', ...
         'test_entry_script_setup' ...
     };
+    end
 
     nTests = numel(tests);
     perTest = repmat(struct( ...
@@ -234,13 +246,15 @@ function results = run_all_tests()
         try
             r = feval(name);
             entry.skipped = isfield(r, 'skipped') && logical(r.skipped);
-            if isfield(r, 'passed')
-                entry.passed = logical(r.passed);
-            else
-                entry.passed = true;
+            if ~isfield(r, 'passed')
+                error('run_all_tests:noResult', 'The test returned no .passed field.');
             end
+            entry.passed = logical(r.passed);
             if entry.skipped && isfield(r, 'reason') && ~isempty(r.reason)
                 entry.message = char(r.reason);
+            end
+            if isfield(r, 'skippedChecks') && ~isempty(r.skippedChecks)
+                entry.message = strtrim([entry.message ' skipped checks: ' strjoin(r.skippedChecks, '; ')]);
             end
         catch err
             entry.errored = true;
@@ -263,15 +277,15 @@ function results = run_all_tests()
         if e.errored
             tag = 'ERROR';
             nError = nError + 1;
+        elseif ~e.passed
+            tag = 'FAIL ';
+            nFail = nFail + 1;
         elseif e.skipped
             tag = 'SKIP ';
             nSkip = nSkip + 1;
-        elseif e.passed
+        else
             tag = 'PASS ';
             nPass = nPass + 1;
-        else
-            tag = 'FAIL ';
-            nFail = nFail + 1;
         end
         if isempty(e.message)
             fprintf('  [%s] %s\n', tag, e.name);
@@ -284,7 +298,9 @@ function results = run_all_tests()
     fprintf('  -----------------------------------\n');
     fprintf('  total=%d  pass=%d  fail=%d  skip=%d  error=%d\n', ...
         nTests, nPass, nFail, nSkip, nError);
-    if allPassed
+    if allPassed && nSkip > 0
+        fprintf('  RESULT: NO FAILURES, %d SKIPPED\n', nSkip);
+    elseif allPassed
         fprintf('  RESULT: ALL TESTS PASSED\n');
     else
         fprintf('  RESULT: TESTS FAILED\n');

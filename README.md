@@ -1942,6 +1942,10 @@ bs.azimuth_deg    = 30;          % rotate sector boresight 30 deg
 bs.eirp_dBm_per_100MHz = 76.0;   % de-rated sector EIRP
 ```
 
+For the suburban environment, start from `get_default_bs('suburban')`, which has
+the 20 m height. Changing only `bs.environment` keeps the 18 m urban height, and
+the run warns.
+
 If `bs.height_m` and `bs.position_m(3)` disagree,
 `generate_single_sector_layout` issues a warning and `bs.height_m`
 wins.
@@ -2961,7 +2965,8 @@ to the full grid. By default it runs:
 | medium | `-90:2:90`   | `-30:2:10`   | 500   |
 
 It then estimates full-grid runtime at `numMc = 1e3`, `1e4`, `1e5` from
-the slowest measured per-cell-per-draw time. The full-grid case is a
+a fit of two more timed runs: a fixed cost per draw plus a cost per cell. The
+full-grid case is a
 *dry-run estimate by default*; pass `opts.runFullGrid = true` and
 `opts.fullGridNumMc` to actually execute the full grid.
 
