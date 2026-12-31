@@ -69,8 +69,14 @@ function figs = plotR23AasPointingWeightedMap(out, quantity)
         numBeams = double(out.stats.numBeams);
     end
 
+    % The map is in the run's output frame, so elevation 0 is the horizon only
+    % in the global frame (red team RT-501).
+    elLabel = 'Pointing elevation [deg]   (0 = horizon)';
+    if isstruct(pw) && isfield(pw, 'frame') && strcmp(pw.frame, 'panel')
+        elLabel = 'Pointing elevation [deg]   (0 = panel boresight)';
+    end
     figs = renderWeightedMap(az, el, M, ...
-        titleFor(imtAasModelLabel(out), lower(quantity), envTag, numMc, numBeams), cbLabel);
+        titleFor(imtAasModelLabel(out), lower(quantity), envTag, numMc, numBeams), cbLabel, elLabel);
 end
 
 % =====================================================================
@@ -83,12 +89,12 @@ function txt = titleFor(modelLabel, quantity, envTag, numMc, numBeams)
     txt = sprintf('%s\n%s', head, body);
 end
 
-function fig = renderWeightedMap(az, el, gridVals, titleText, cbLabel)
+function fig = renderWeightedMap(az, el, gridVals, titleText, cbLabel, elLabel)
     fig = figure('Name', 'R23 AAS Pointing-Weighted Map', 'Color', 'w');
     ax  = axes(fig);
     imagesc(ax, el, az, gridVals);
     set(ax, 'YDir', 'normal');
-    xlabel(ax, 'Pointing elevation [deg]   (0 = horizon)');
+    xlabel(ax, elLabel);
     ylabel(ax, 'Pointing azimuth [deg]    (relative to sector boresight)');
     title(ax, titleText);
     cb = colorbar(ax);

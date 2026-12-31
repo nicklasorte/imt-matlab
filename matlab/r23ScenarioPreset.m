@@ -335,6 +335,9 @@ function params = r23ScenarioPreset(presetName, varargin)
     params.metadata.sourceReference   = sourceReference;
     params.metadata.reproducible      = true;
     params.metadata.presetOverrides   = overrideRecord;
+    if isfield(overrides, 'maxEirpPerSector_dBm')
+        params.metadata.eirpIsExplicit = true;   % don't rescale it with bandwidth
+    end
 
     % Reference-only metadata for traceability. These fields are NOT
     % active in the current EIRP-grid computation: the runner does not

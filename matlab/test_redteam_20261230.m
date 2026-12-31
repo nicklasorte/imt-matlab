@@ -619,7 +619,8 @@ function results = check_F4(results)
     cfg = imt_r23_aas_defaults();
     cfg.N_V = 11; cfg.N_H = 12; cfg.d_H = 0.87; cfg.d_V = 3.86;
     cfg.subarray.numVerticalElements = 1; cfg.mechanicalDowntiltDeg = 10; cfg.peakGain_dBi = 30;
-    g = imt2020_composite_pattern_extended(-180:2:180, -10:0.25:2, -40, -3, cfg);
+    [A, E] = ndgrid(-180:2:180, -10:0.25:2);
+    g = imt2020_composite_pattern_extended(A, E, -40, -3, cfg);
     results = check(results, max(g(:)) <= 30 + 1e-3, sprintf( ...
         'F4: the extended pattern stays at or below 30 dBi for a tall array (%.3f)', max(g(:))));
 end

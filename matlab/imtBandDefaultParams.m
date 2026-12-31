@@ -198,6 +198,7 @@ function params = imtBandDefaultParams(band, environment, varargin)
     params.metadata.band             = bandKey;
     params.metadata.powerBasis       = powerBasis;
     params.metadata.powerTier        = powerTier;
+    params.metadata.tierEirpBandwidth_MHz = channelBandwidth_MHz;  % width the tier EIRP is for
     if strcmp(bandKey, '4p9ghz')
         params.metadata = metadata4p9(params.metadata, ...
             eirpDensityLimit_dBmPerMHz, sectorEirp_dBm, conducted_dBm);

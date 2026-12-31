@@ -37,6 +37,7 @@ function params = imtBandSetChannelBandwidth(params, bandwidth_MHz)
     params.bs.conductedPower_dBm   = conducted_dBm;
     params.aas.conductedPowerPerSubarrayBeforeOhmic_dBm = conducted_dBm - ...
         10 * log10(params.aas.numRows * params.aas.numColumns * numPolarizations);
+    params.metadata.tierEirpBandwidth_MHz = double(bandwidth_MHz);
     params.metadata.powerAssumptionNote = imtBandPowerNote( ...
         params.metadata.band, eirp_dBm, bandwidth_MHz, conducted_dBm);
 end

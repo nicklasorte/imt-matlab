@@ -434,7 +434,8 @@ codebook path.
 returns the nested params (`'7ghz'` is `isequal` to `r23DefaultParams`);
 the band picks the default geometry preset (`'2p7ghz'` ->
 `itu_2p7ghz_4x8`). An explicit `aasGeometryPreset` still wins and sets
-`metadata.bandPresetMismatch`.
+`metadata.bandPresetMismatch`; a 2.7 or 4.9 GHz preset without its band
+errors (`presetRequiresBand`).
 
 - **Byte-identical when absent.** No band anywhere -> historical
   `r23DefaultParams` / `r23_1x3_default` path, and no band metadata fields
@@ -455,7 +456,9 @@ the band picks the default geometry preset (`'2p7ghz'` ->
   peak == tier density by construction.
 - **Power precedence.** flat `maxEirpPerSector_dBm` > `sectorEirpDbm` /
   `conductedPowerDbm` geometry override > nested `bs.*` (with the band's
-  default preset) > a non-default preset's own power. Band runs stamp
+  default preset, or a custom preset without power) > a non-default preset's
+  own power. A caller-set EIRP is marked `metadata.eirpIsExplicit` in the
+  returned nested params, so a rerun keeps it. Band runs stamp
   `powerSource`, `powerOverridden`, `powerTier`, `powerIdentityResidual_dB`,
   and `eirpDensityExceedsLimit`; overrides rewrite `powerBasis` as
   `User override (...)`. Default runs are byte-identical.

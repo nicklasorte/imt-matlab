@@ -99,9 +99,13 @@ function out = runR23AasEirpCdfGrid(varargin)
 %           -> 4.4-4.94 GHz TDD macro case (4400-4940 MHz, centre 4670 MHz,
 %              100 MHz channel): aasGeometryPreset 'itu_4p9ghz_4x8',
 %              65 dBm/MHz, or 68 dBm/MHz with 'powerTier', 'plus3db'
-%              (study assumptions), 20 m / 400 m or 25 m / 800 m. A
-%              powerTier with a different geometry preset errors, because
-%              that preset brings its own power.
+%              (study assumptions), 20 m / 400 m or 25 m / 800 m. In both
+%              bands, a powerTier with a different geometry preset errors,
+%              because that preset brings its own power (a 'custom' preset
+%              without power uses the tier). A tier is a density: when
+%              bs.channelBandwidth_MHz changes, the sector EIRP follows it
+%              unless you set the EIRP. A 2.7 or 4.9 GHz preset needs its
+%              band ('presetRequiresBand').
 %           opts.band = '7ghz' is the R23 default made explicit. An
 %           explicit aasGeometryPreset still wins over the band default;
 %           out.metadata.bandPresetMismatch flags a cross-band preset.
@@ -819,6 +823,15 @@ function out = runR23AasEirpCdfGrid(varargin)
     opts.seed        = getOpt(opts, 'seed',        nestedParams.sim.randomSeed);
     opts.deployment  = getOpt(opts, 'deployment',  ...
                             environmentToDeployment(nestedParams.deployment.environment));
+    opts.deployment = environmentToDeployment(opts.deployment);   % accept 'suburban' too
+    if isfield(opts, 'environment') && ~isempty(opts.environment) && ...
+            ~strcmpi(environmentToDeployment(opts.environment), ...
+            environmentToDeployment(nestedParams.deployment.environment))
+        error('runR23AasEirpCdfGrid:deploymentMismatch', ...
+            ['environment ''%s'' disagrees with the ''%s'' geometry of this ' ...
+             'run. Drop one, or build the params for that environment.'], ...
+            char(opts.environment), nestedParams.deployment.environment);
+    end
     % The geometry comes from the nested params, so a deployment that names
     % another environment would only relabel the run (red team RT-601).
     if ~strcmpi(char(opts.deployment), ...
@@ -1080,6 +1093,13 @@ function out = runR23AasEirpCdfGrid(varargin)
     params.hCoverageDeg = sector.azLimitsDeg(2);
     if isfield(nestedParams.aas, 'verticalCoverageGlobal_deg') && ...
             ~isempty(nestedParams.aas.verticalCoverageGlobal_deg)
+        vc = nestedParams.aas.verticalCoverageGlobal_deg;
+        if ~(isnumeric(vc) && isreal(vc) && numel(vc) == 2 && all(isfinite(vc(:))) && ...
+                all(vc(:) >= 0) && all(vc(:) <= 180) && vc(1) ~= vc(2))
+            error('runR23AasEirpCdfGrid:badVerticalCoverage', ...
+                ['aas.verticalCoverageGlobal_deg must be two different angles ' ...
+                 'from 0 to 180 deg (90 = horizon).']);
+        end
         sector.elLimitsDeg = 90 - [params.vCoverageDegGlobalMax, ...
                                    params.vCoverageDegGlobalMin];
     end
@@ -1932,10 +1952,14 @@ function out = runR23AasEirpCdfGrid(varargin)
                 'basis: %s)'], geom.presetName, params.sectorEirpDbm, ...
                 params.bandwidthMHz, bandBasis);
         end
+        % The note describes the ITU panel, so it needs that panel's gain.
+        calcGainForNote = double(geom.calculatedAntennaGainDbi);
         if isfield(nmb, 'powerAssumptionNote') && ~metadata.powerOverridden && ...
                 ~strcmp(powerSource, 'preset')
-            metadata.powerAssumptionNote = imtBandPowerNote(opts.band, ...
-                params.sectorEirpDbm, params.bandwidthMHz, params.txPowerDbmPer100MHz);
+            if abs(calcGainForNote - double(bsb.peakGain_dBi)) <= 1e-6
+                metadata.powerAssumptionNote = imtBandPowerNote(opts.band, ...
+                    params.sectorEirpDbm, params.bandwidthMHz, params.txPowerDbmPer100MHz);
+            end
         end
 
         % Power accounting: report the calculated antenna gain, and derive
@@ -1949,6 +1973,12 @@ function out = runR23AasEirpCdfGrid(varargin)
                 strcmp(powerSource, 'geometryOverride')) && ~conductedGiven
             metadata.txPowerDbmPer100MHz = params.sectorEirpDbm - calcGain;
         end
+        % The returned params must run the same way again: mark an EIRP that
+        % the caller set, and keep conducted power with it.
+        if any(strcmp(powerSource, {'flatOverride', 'geometryOverride', 'nestedOverride'}))
+            nestedParams.metadata.eirpIsExplicit = true;
+        end
+        nestedParams.bs.conductedPower_dBm = metadata.txPowerDbmPer100MHz;
         metadata.powerIdentityResidual_dB = metadata.txPowerDbmPer100MHz + ...
             calcGain - params.sectorEirpDbm;
         % Geometry metadata reports the resolved power, not the preset
@@ -1958,7 +1988,7 @@ function out = runR23AasEirpCdfGrid(varargin)
         metadata.aasGeometry.totalConductedPowerDbm = metadata.txPowerDbmPer100MHz;
         metadata.geometryOverrides = resolveInfo.geomOverrideNames;
 
-        % Density above the band's assumed limit (e.g. a narrower channel
+        % Density above the power tier's density (e.g. a narrower channel
         % with the 100 MHz sector EIRP, or a 7 GHz preset at 2.7 GHz).
         lim = metadata.eirpDensityLimit_dBmPerMHz;
         metadata.eirpDensityExceedsLimit = ~isempty(lim) && ...
@@ -3020,16 +3050,21 @@ function [b, nestedParams, powerSource] = resolveNestedPower(b, nestedParams, ge
     end
     isTierBand = isfield(ref.metadata, 'band') && ...
         any(strcmp(ref.metadata.band, {'2p7ghz', '4p9ghz'}));
-    if isTierBand && isfield(b, 'channelBandwidth_MHz') && ...
-            ~same(b.channelBandwidth_MHz, ref.bs.channelBandwidth_MHz)
-        eirpGiven = isfield(md, 'presetOverrides') && isstruct(md.presetOverrides) && ...
-            isfield(md.presetOverrides, 'maxEirpPerSector_dBm');
-        ref100 = ref;
-        ref = imtBandSetChannelBandwidth(ref100, b.channelBandwidth_MHz);
-        condUnchanged = condUnchanged || ...
-            (hasCond && same(b.conductedPower_dBm, ref.bs.conductedPower_dBm));
-        if ~eirpGiven && same(b.maxEirpPerSector_dBm, ref100.bs.maxEirpPerSector_dBm)
+    if isTierBand && isfield(b, 'channelBandwidth_MHz')
+        % REF at the width that the EIRP was built for, and at the run's width.
+        builtFor = double(getFieldOr(md, 'tierEirpBandwidth_MHz', 100));
+        refBuilt = ref;
+        if ~same(builtFor, 100), refBuilt = imtBandSetChannelBandwidth(ref, builtFor); end
+        if ~same(b.channelBandwidth_MHz, 100)
+            ref = imtBandSetChannelBandwidth(ref, b.channelBandwidth_MHz);
+        end
+        condUnchanged = hasCond && (same(b.conductedPower_dBm, ref.bs.conductedPower_dBm) || ...
+            same(b.conductedPower_dBm, refBuilt.bs.conductedPower_dBm));
+        explicit = logical(getFieldOr(md, 'eirpIsExplicit', false));
+        if ~same(b.channelBandwidth_MHz, builtFor) && ~explicit && ...
+                same(b.maxEirpPerSector_dBm, refBuilt.bs.maxEirpPerSector_dBm)
             b.maxEirpPerSector_dBm = ref.bs.maxEirpPerSector_dBm;
+            nestedParams.metadata.tierEirpBandwidth_MHz = double(b.channelBandwidth_MHz);
             if condUnchanged
                 b.conductedPower_dBm = ref.bs.conductedPower_dBm;
                 nestedParams.aas.conductedPowerPerSubarrayBeforeOhmic_dBm = ...
@@ -3042,6 +3077,13 @@ function [b, nestedParams, powerSource] = resolveNestedPower(b, nestedParams, ge
         if condUnchanged && isfield(b, 'peakGain_dBi')
             b.conductedPower_dBm = double(b.maxEirpPerSector_dBm) - double(b.peakGain_dBi);
         end
+    end
+    % Conducted power is EIRP minus the gain of the array that runs. For the
+    % band's own panel that is the value above.
+    if isTierBand && condUnchanged && isfield(b, 'peakGain_dBi') && ...
+            abs(double(geom.calculatedAntennaGainDbi) - double(b.peakGain_dBi)) > 1e-6
+        b.conductedPower_dBm = double(b.maxEirpPerSector_dBm) - ...
+            double(geom.calculatedAntennaGainDbi);
     end
 end
 
@@ -3072,8 +3114,11 @@ function checkNestedGeometry(nestedParams, geom)
         if ~isequal(v, double(ref.aas.(f))) && ~isequal(v, double(geom.(map{i, 2})))
             error('runR23AasEirpCdfGrid:nestedGeometryIgnored', ...
                 ['params.aas.%s = %s would be replaced by the geometry preset ' ...
-                 '''%s'' (%g). Pass ''%s'' as an option instead.'], f, ...
-                mat2str(v), geom.presetName, double(geom.(map{i, 2})), map{i, 2});
+                 '''%s'' (%g). Pass ''%s'' as an option instead. If the params ' ...
+                 'come from an earlier run, repeat its geometry options ' ...
+                 '(aasGeometryPreset ''%s'').'], f, mat2str(v), geom.presetName, ...
+                double(geom.(map{i, 2})), map{i, 2}, ...
+                char(getFieldOr(nestedParams.aas, 'aasGeometryPreset', geom.presetName)));
         end
     end
 end

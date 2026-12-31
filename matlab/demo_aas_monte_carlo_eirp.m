@@ -49,7 +49,7 @@ function out = demo_aas_monte_carlo_eirp()
     fprintf('   max  EIRP            = %.2f dBm\n', stats.max_dBm(iAz,iEl));
     fprintf('   median (50%% pctile) = %.2f dBm\n', ...
         pmaps.values(iAz, iEl, 2));
-    fprintf('   P(EIRP > 50 dBm)     = %.3f\n', emaps.prob(iAz, iEl, 2));
+    fprintf('   P(EIRP >= 50 dBm)    = %.3f\n', emaps.prob(iAz, iEl, 2));
 
     if usejava('desktop') && feature('ShowFigureWindows')
         plotSummary(stats, pmaps, emaps, cdf, edges);
@@ -77,7 +77,7 @@ function plotSummary(stats, pmaps, emaps, cdf, edges)
     nexttile;
     imagesc(stats.azGrid, stats.elGrid, emaps.prob(:,:,2).');    % 50 dBm
     axis xy; colorbar; xlabel('Azimuth [deg]'); ylabel('Elevation [deg]');
-    title('P(EIRP > 50 dBm)');
+    title('P(EIRP >= 50 dBm)');
 
     nexttile;
     plot(edges(2:end), cdf, 'LineWidth', 1.5);
