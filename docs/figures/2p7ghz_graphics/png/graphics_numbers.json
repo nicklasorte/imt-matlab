@@ -12,6 +12,9 @@
     "lowest_bin_pct": 7.666666666666666
   },
   "idea5": {
+    "lower_lobe_el": -28.0,
+    "lower_lobe_offset": 25.5,
+    "lower_lobe_rel_dB": -8.799999999999997,
     "peak_dBi": 25.4,
     "peak_el": -2.5,
     "grating_el": 28.0,

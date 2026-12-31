@@ -523,12 +523,13 @@ opts.gainBinEdgesDbi=[-150:0.1:40];     % finer than default -100:0.5:40
 % opts.powerTier='nonrural';
 % opts.environment='urban';
 % opts.numMc=2000;
-% opts.seed=rev_num;
+% opts.seed=34; %%%%%%Same UE draws as run 34, so the two tiers differ by the power only (RT-1302)
 % opts.azGridDeg=-180:2:180;
 % opts.elGridDeg=-90:1:90;
 % opts.binEdgesDbm=[-100:0.1:120];
 % opts.percentiles=unique(sort(horzcat([1:1:99],[0.1:0.1:1],[99:0.1:99.9],0.01, 99.99)));
 % opts.outputFrame='panel';
+% opts.outputDomain='both'; %%%%%%Gain maps too, to compare with run 34
 % % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % rev_num=40 %%%%%%2.7 GHz urban at the ITU table DENSITY, 20 MHz channel (59.27 dBm/MHz = 79.27 dBm/100 MHz)
 % opts=struct();

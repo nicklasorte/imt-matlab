@@ -1,5 +1,7 @@
 # R23-AAS-HARDEN-01: Source-Alignment Hardening — Implementation Report
 
+> **Historical record, 2026-05-03.** This report describes one change. It isn't the current state of the repo. For that, see `README.md` and `reports/r23_mvp_readiness_report.md`.
+
 **Date**: 2026-05-03
 **Status**: Complete
 **MATLAB Execution**: Not available (static review only)

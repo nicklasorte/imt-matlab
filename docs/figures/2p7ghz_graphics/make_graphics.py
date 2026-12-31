@@ -214,8 +214,10 @@ def fig5():
     assert len(E) == len(el)
     ipk = int(np.argmax(Cm)); m = el > 12; ig = np.where(m)[0][int(np.argmax(Cm[m]))]
     off = el[ig] - el[ipk]; rel = Cm[ig] - Cm[ipk]
-    NUMS["idea5"] = dict(peak_dBi=float(Cm[ipk]), peak_el=float(el[ipk]), grating_el=float(el[ig]), grating_offset=float(off), grating_rel_dB=float(rel))
-    fig = page(f"The composite beam is the element pattern plus the array factor; the array factor puts a grating lobe about {off:.0f}° above the main beam.",
+    lo_m = el < -12; il = np.where(lo_m)[0][int(np.argmax(Cm[lo_m]))]          # the lobe below the beam (RT-1209)
+    offl = el[ipk] - el[il]; rell = Cm[il] - Cm[ipk]
+    NUMS["idea5"] = dict(lower_lobe_el=float(el[il]), lower_lobe_offset=float(offl), lower_lobe_rel_dB=float(rell), peak_dBi=float(Cm[ipk]), peak_el=float(el[ipk]), grating_el=float(el[ig]), grating_offset=float(off), grating_rel_dB=float(rel))
+    fig = page(f"The composite beam is the element pattern plus the array factor; the array factor puts grating lobes about {off:.0f}° above and {offl:.0f}° below the main beam.",
                "Vertical cut at azimuth 0° for a beam steered to −2° elevation, sector frame; gain in dBi",
                SRC + " Data: imtAasElementPattern, imtAasArrayFactor, and imtAasCompositeGain on the 4 × 8 geometry; the two parts add to the composite within rounding. Cut resolution 0.5°.", size=(7.5, 5.0))
     ax = fig.add_axes(RECT(fig, 0.08, 0.72, top=1.35, bot=1.0)); lo = -25
@@ -223,9 +225,11 @@ def fig5():
     ax.plot(el, np.maximum(Cm, lo), color=ACC, lw=2.2)
     ax.set_xlim(-40, 40); ax.set_ylim(lo, 30); ax.set_xlabel("Elevation from the horizon (°)"); ax.set_ylabel("Gain (dBi)")
     ax.axhline(0, color=GRID, lw=0.8, zorder=0)
-    ax.annotate(f"Main beam\n{Cm[ipk]:.1f} dBi at {MINUS(el[ipk])}°", xy=(el[ipk], Cm[ipk]), xytext=(-37, 24), fontsize=8.5, color=ACC, fontweight="bold",
+    ax.annotate(f"Main beam\n{Cm[ipk]:.1f} dBi at {MINUS(el[ipk])}°", xy=(el[ipk], Cm[ipk]), xytext=(5, 27), fontsize=8.5, color=ACC, fontweight="bold",
                 arrowprops=dict(arrowstyle="-", color=ACC, lw=0.9), va="center")
     ax.annotate(f"Grating lobe\n{off:.1f}° above the main beam, {abs(rel):.1f} dB lower", xy=(el[ig], Cm[ig]), xytext=(17, 21), fontsize=8.5, color=ACC,
+                fontweight="bold", arrowprops=dict(arrowstyle="-", color=ACC, lw=0.9), va="center")
+    ax.annotate(f"Grating lobe\n{offl:.1f}° below, {abs(rell):.1f} dB lower", xy=(el[il], Cm[il]), xytext=(-37, 23), fontsize=8.5, color=ACC,
                 fontweight="bold", arrowprops=dict(arrowstyle="-", color=ACC, lw=0.9), va="center")
     ax.text(41, 6.5, "Element pattern\n(gray, solid)", fontsize=8.3, color=TEXT, va="center", clip_on=False)
     ax.text(41, -13, "Array factor, with\nsub-array factor\n(gray, dashed)", fontsize=8.3, color=TEXT, va="center", clip_on=False)
@@ -456,8 +460,9 @@ def fig14():
     ax.plot(AZc[i], ELc[j], "o", mfc="none", mec=ACC, mew=2, ms=10)
     ax.text(AZc[i] - 4, ELc[j] + 6, f"Highest: {P.max()*100:.0f}%\n({MINUS(AZc[i])[:-2]}°, {MINUS(ELc[j])[:-2]}°)", fontsize=8.5, fontweight="bold", color=TEXT,
             ha="right", bbox=dict(fc="white", ec="none", alpha=0.9, pad=1.5))
+    ax.axhline(6, color=TEXT, lw=0.8, ls=":"); ax.text(-88, 11, "Dotted: horizon at azimuth 0°", fontsize=8, color=TEXT)   # RT-1208
     ax.text(62, 9, "Line: 10%", fontsize=8.5, color=TEXT, bbox=dict(fc="white", ec="none", alpha=0.9, pad=1.5))
-    ax.set_xlabel("Azimuth (°)"); ax.set_ylabel("Elevation (°)")
+    ax.set_xlabel("Azimuth (°)"); ax.set_ylabel("Elevation, panel frame (°)")
     cb = fig.colorbar(m, cax=cax); cb.ax.tick_params(labelsize=7.8); cb.set_label("Snapshots over 55 dBm/1 MHz (%)", fontsize=8)
     save(fig, "idea14_exceedance_map")
 

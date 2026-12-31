@@ -76,7 +76,7 @@ examples/
 └── makeBand2p7WorkingPaperFigures.m   Figures 1-5 and figure_numbers.json for the working paper
 docs/
 ├── 2p7GHz_IMT_AAS_Heatmap_Working_Paper_Rev1.md (.docx)  2.7 GHz working paper
-├── 2p7GHz_Working_Paper_Graphics_Ideas.md (.docx)        10 proposed explanatory graphics
+├── 2p7GHz_Working_Paper_Graphics_Ideas.md (.docx)        20 proposed explanatory graphics
 ├── PLAN_2p7GHz_band_option.md         band-option plan, delivered and deferred items
 └── figures/2p7ghz/                    working-paper figures and figure_numbers.json
 ```
@@ -804,7 +804,7 @@ The runner computes EIRP per 100 MHz channel; the script subtracts
 
 `docs/2p7GHz_IMT_AAS_Heatmap_Working_Paper_Rev1.md` (and `.docx`) states
 every EIRP in dBm/MHz and uses only the two Part 27-analogy tiers.
-`docs/2p7GHz_Working_Paper_Graphics_Ideas.md` proposes 10 graphics that
+`docs/2p7GHz_Working_Paper_Graphics_Ideas.md` proposes 20 graphics that
 explain how the simulation works.
 
 The working paper's Figures 1 through 5 and the numbers its results
@@ -2511,7 +2511,7 @@ only.
 ## Golden Reference Scenario
 
 `r23GoldenReferenceScenario` + `verifyR23GoldenReference` together
-provide one **frozen regression anchor** for the R23 AAS EIRP MVP.
+provide four **frozen regression anchors** for the AAS EIRP runner.
 This is not a new model. It does not introduce propagation, path loss,
 clutter, rooftop modeling, receiver behavior, I/N, aggregation, or
 multi-site deployment. The goal is to lock in current deterministic
@@ -2523,12 +2523,19 @@ Frozen scenarios:
 | Name | Configuration |
 | --- | --- |
 | `r23-urban-baseline-small-grid-v1` | urban-baseline preset, seed=20260101, numSnapshots=20, az=-60:20:60, el=-10:2:0, percentiles=[1 5 10 20 50 80 90 95 99] |
+| `r23-urban-panelframe-small-grid-v1` | The same, with `outputFrame = 'panel'` |
+| `r23-ctia-1x6-small-grid-v1` | The same, with `aasGeometryPreset = 'ctia_7ghz_1x6'` |
+| `band2p7-urban-small-grid-v1` | 2.7 GHz urban, seed=20261101, the same grid |
 
-The tracked golden artifact lives at:
+A pass shows that the result hasn't changed since the freeze. It doesn't show
+that the result is right, because the frozen numbers come from this code.
+
+Each tracked golden has a folder like this one:
 
 ```
 artifacts/golden/r23_urban_baseline_small_grid_v1/
   golden_manifest.json    - frozen expected values + tolerances + git SHA
+  percentile_cells.csv    - every cell, on this grid and on a wide grid
   metadata.json           - run metadata (provenance + scenario)
   selfcheck.json          - power-semantics self-check struct
   scenario_diff.json      - scenario preset / overrides / referenceOnly

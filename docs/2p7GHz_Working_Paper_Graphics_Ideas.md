@@ -4,6 +4,8 @@ DRAFT//PRE-DECISIONAL
 
 Companion to the 2.7 GHz IMT AAS EIRP heatmap working paper. November 30, 2026.
 
+> **The PNG files are out of date.** Their data was exported on November 30, 2026, before the peak normalization changed (red team RT-1203). EIRP values are up to 0.6 dB too high, and the idea 18 shares move the most. The labels were redrawn in dBm per 1 MHz on December 31, 2026, from the same data. Rerun the export and the Python script before you use a graphic or quote its headline.
+
 ## Purpose
 
 The working paper's Figures 1 through 5 show what the model produces: beam cuts, one snapshot, a percentile heatmap, and gain distributions. A reader who hasn't built an AAS model still has to take the middle of the simulation on faith: where the UEs land, why some beams hit the −10° limit, how three beams become one snapshot, and how 2,000 snapshots become a heatmap pixel. This paper proposes 20 graphics. Ideas 1 through 10 fill that gap, in the order a reader meets the steps. Ideas 11 through 20 help a reader interpret the results: percentiles, cuts, exceedance, averages, and sensitivity to deployment and UE count. Each idea includes a built example, so the team can judge the real graphic rather than a description of it.
@@ -15,7 +17,7 @@ Each idea names its draft headline (the takeaway the graphic must show), its cha
 The examples are in `docs/figures/2p7ghz_graphics/`. `make_graphics.py` draws all 20 and writes the PNG files to `png/` and a `graphics_numbers.json` file. It reads `graphics_data.py`, which `examples/exportBand2p7GraphicsData.m` writes from MATLAB runs at the rev 34 settings (rural tier, urban macro, three UEs, 2,000 snapshots, seed 34). Run the export first when the model changes, then the Python script:
 
 ```matlab
-addpath('matlab'); exportBand2p7GraphicsData
+addpath('matlab', 'examples'); exportBand2p7GraphicsData
 ```
 
 ```bash
@@ -169,7 +171,7 @@ The data come from a reduced 3° × 2° grid, so the maps look coarser than the 
 
 ### 14. Exceedance-probability map
 
-- **Headline:** "EIRP tops 55 dBm/MHz in at most 43% of snapshots in any direction, and in more than 10% of snapshots in only 10% of directions."
+- **Headline:** "EIRP tops 55 dBm/MHz in at most 43% of snapshots at any cell shown, and in more than 10% of snapshots at only 10% of the cells shown." The cells cover ±90° of azimuth and ±30° of elevation, so this isn't a share of all directions.
 - **Chart:** Heatmap of the share of snapshots in which EIRP exceeds a threshold, panel frame, white at 0%, with a 10% contour and the highest cell circled. 55 dBm/MHz is an example threshold; the receiver analysis supplies the real one.
 - **Data and code:** `eirp_exceedance_maps(stats, 55 + 20)` (the histogram is in dBm per 100 MHz).
 - **Effort:** Low.

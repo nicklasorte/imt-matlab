@@ -595,6 +595,16 @@ direction instead was RT-14 (a grating lobe up to ~21 dB over the peak
 for steering far below the horizon). Toggling this off changes EIRP
 magnitudes.
 
+## Plots are in dBm per 1 MHz
+
+Every EIRP plot shows dBm per 1 MHz, in the values as well as the label (owner
+decision, 2026-12-31). Results, CSV files, and color limits passed to other code
+stay in dBm per channel; the `'CLim'` option of the EIRP plotters is in dBm per
+1 MHz. In a plotter, subtract `imtAasPer1MHzDb(result)`, label the axis with
+`imtAasElevationLabel(result)`, draw with `imtAasDrawMap` (not `surf` or
+`imagesc`), and open the figure with `imtAasFigure`. `test_redteam_w3_part12`
+fails on an EIRP label with another unit.
+
 ## Scope (what this codebase intentionally does NOT do)
 
 This is the antenna / EIRP piece only. None of the following are implemented
