@@ -58,6 +58,7 @@ function results = run_all_tests()
 %       test_r23ScenarioPreset
 %       test_r23_validation_artifacts
 %       test_r23_golden_reference
+%       test_freezeR23GoldenReference
 %       test_aasGeometryPreset
 %       test_micro_laydown
 %       test_eirp_percentile_maps
@@ -85,6 +86,7 @@ function results = run_all_tests()
 %       test_imt2020_pycraf_frozen_reference
 %       test_redteam_20261201
 %       test_redteam_20261202
+%       test_redteam_20261230
 %       test_entry_script_setup
 %
 %   The pycraf comparison tests skip cleanly (rather than failing) when
@@ -196,6 +198,7 @@ function results = run_all_tests()
         'test_imt2020_pycraf_frozen_reference', ...
         'test_redteam_20261201', ...
         'test_redteam_20261202', ...
+        'test_redteam_20261230', ...
         'test_entry_script_setup' ...
     };
 
