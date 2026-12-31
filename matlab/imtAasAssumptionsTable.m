@@ -91,6 +91,9 @@ function T = imtAasAssumptionsTable(result, opts)
     paramsBs = getf(params, 'bs', struct());
     nestedBs = getf(nested, 'bs', struct());
 
+    % Powers are totals over the channel, so the unit follows its width.
+    dbmUnit = sprintf('dBm/%gMHz', getf(md, 'bandwidthMHz', 100));
+
     R = cell(0, 5);
 
     % =================================================================
@@ -116,7 +119,7 @@ function T = imtAasAssumptionsTable(result, opts)
     R = addRow(R, g, 'bandwidthMHz',        getf(md, 'bandwidthMHz', []), ...
         'MHz', 'reference channel bandwidth');
     R = addRow(R, g, 'txPowerDbmPer100MHz', getf(md, 'txPowerDbmPer100MHz', []), ...
-        'dBm/100MHz', 'conducted BS power');
+        dbmUnit, 'conducted BS power');
 
     % =================================================================
     % 2b) Band & power basis (band-option runs only; absent otherwise so
@@ -127,7 +130,7 @@ function T = imtAasAssumptionsTable(result, opts)
         R = addRow(R, g, 'band',             getf(md, 'band', ''), '', ...
             getf(md, 'bandLabel', ''));
         R = addRow(R, g, 'powerBasis',       getf(md, 'powerBasis', ''), '', '');
-        tierNote = 'rural | nonrural (2.7 GHz)';
+        tierNote = 'rural | nonrural | itu10mhz | itu20mhz (2.7 GHz)';
         if strcmp(getf(md, 'band', ''), '4p9ghz')
             tierNote = 'baseline | plus3db (4.4-4.94 GHz)';
         end
@@ -137,7 +140,7 @@ function T = imtAasAssumptionsTable(result, opts)
         R = addRow(R, g, 'peakEirpDensity',  getf(md, 'peakEirpDensity_dBmPerMHz', []), ...
             'dBm/MHz', 'sector EIRP / channel bandwidth');
         R = addRow(R, g, 'eirpDensityLimit', getf(md, 'eirpDensityLimit_dBmPerMHz', []), ...
-            'dBm/MHz', 'assumed band limit');
+            'dBm/MHz', 'EIRP density of the power tier; a study reference, not a rule limit');
         R = addRow(R, g, 'antennaSource',    getf(md, 'antennaSource', ''), '', '');
         R = addRow(R, g, 'deploymentSource', getf(md, 'deploymentSource', ''), '', '');
     end
@@ -202,9 +205,9 @@ function T = imtAasAssumptionsTable(result, opts)
     % =================================================================
     g = 'Power';
     R = addRow(R, g, 'sectorEirpDbm', getf(md, 'sectorEirpDbm', []), ...
-        'dBm/100MHz', 'sector peak EIRP');
+        dbmUnit, 'sector peak EIRP');
     R = addRow(R, g, 'perBeamPeakEirpDbm', getf(md, 'perBeamPeakEirpDbm', []), ...
-        'dBm/100MHz', 'sector EIRP split across N simultaneous beams');
+        dbmUnit, 'sector EIRP split across N simultaneous beams');
     R = addRow(R, g, 'splitSectorPower', logical(getf(md, 'splitSectorPower', false)), ...
         '', 'split sector budget across simultaneous beams');
 

@@ -82,7 +82,7 @@ function figs = makeBand2p7WorkingPaperFigures(opts)
         runOpts.outputFrame = 'panel';
         runOpts.computePointingHistogram = true;
         runOpts.outputDomain    = 'both';
-        runOpts.gainBinEdgesDbi = -60:0.1:40;
+        runOpts.gainBinEdgesDbi = -150:0.1:40;
         tRun = tic;
         result = runR23AasEirpCdfGrid(runOpts);
         fprintf('rev 34 run: %d snapshots in %.1f s\n', numMc, toc(tRun));

@@ -8,7 +8,12 @@ function [AZ, EL] = imtAasNormalizeGrid(azGrid, elGrid)
 %   2-D grid inputs:
 %
 %       both scalars                -> AZ, EL are scalars
-%       both vectors                -> AZ, EL are ndgrid'd to Naz x Nel
+%       both vectors                -> AZ, EL are ndgrid'd to Naz x Nel,
+%                                      except as below
+%       two column vectors of the
+%       same length                 -> passed through unchanged as N paired
+%                                      points, not a grid. Pass rows for a
+%                                      grid whose axes can have equal length.
 %       both 2-D arrays, same size  -> passed through unchanged
 %
 %   Anything else (mismatched 2-D shapes, ndims > 2, non-numeric, NaN/Inf)

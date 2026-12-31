@@ -35,6 +35,16 @@ function pmaps = eirp_percentile_maps(stats, percentiles)
     P = numel(percentiles);
 
     % Convert uint32 counts to double for cumsum/division arithmetic.
+    % A percentile whose nearest rank is the first or last draw is only the
+    % sample minimum or maximum (red team RT-503). 0 and 100 mean that.
+    tail = percentilesAtExtreme(percentiles, stats);
+    if ~isempty(tail)
+        warning('eirp_percentile_maps:tailPercentile', ...
+            ['Percentile(s) %s are the smallest or largest of %d draws, not ' ...
+             'an estimate of the tail. Use more draws.'], ...
+            strtrim(sprintf('%g ', tail)), stats.numMc);
+    end
+
     flat = double(reshape(stats.counts, Naz*Nel, Nbin));
     rowSum = sum(flat, 2);
     cdf  = cumsum(flat, 2) ./ max(rowSum, 1);
@@ -42,13 +52,14 @@ function pmaps = eirp_percentile_maps(stats, percentiles)
     values = NaN(Naz*Nel, P);
     for j = 1:P
         target = percentiles(j) ./ 100;
-        % First bin with cdf >= target. For p0, also require positive mass so
-        % the result is the lowest occupied bin, not the first configured bin.
+        % First bin with cdf >= target. Positive mass is required so
+        % that p0 and tiny percentiles give the lowest occupied bin, not the
+        % first configured bin (RT-506).
         % A 1e-9 tolerance absorbs floating-point error in TARGET (for
         % example 99.9/100 > 999/1000), so a percentile that falls exactly
         % on a cumulative count isn't pushed one sample high (RT-37).
         % Integer percentiles with integer counts are unaffected.
-        ge = (cdf >= target - 1e-9) & ((target > 0) | (cdf > 0));
+        ge = (cdf >= target - 1e-9) & (cdf > 0);
         % handle empty cells (no draws)
         anyGE = any(ge, 2);
         idx = ones(Naz*Nel, 1);
@@ -64,4 +75,15 @@ function pmaps = eirp_percentile_maps(stats, percentiles)
     pmaps.elGrid      = stats.elGrid;
     pmaps.values      = reshape(values, Naz, Nel, P);
     pmaps.binEdges    = edges;
+    pmaps.percentilesAtSampleExtreme = tail;
+end
+
+function tail = percentilesAtExtreme(percentiles, stats)
+    tail = [];
+    if ~isfield(stats, 'numMc') || ~isscalar(stats.numMc) || ~(stats.numMc > 0)
+        return
+    end
+    rank = max(ceil(percentiles ./ 100 .* double(stats.numMc) - 1e-9), 1);
+    tail = percentiles(percentiles > 0 & percentiles < 100 & ...
+        (rank == 1 | rank == double(stats.numMc)));
 end

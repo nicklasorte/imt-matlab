@@ -471,7 +471,8 @@ function results = check_RT502(results)
          fullfile(root, 'examples', 'makeBand2p7WorkingPaperFigures.m')};
     ok = true;
     for i = 1:2
-        t = regexprep(fileread(f{i}), '(?m)^\s*%.*$', '');
+        t = regexprep(fileread(f{i}), '%[^\n]*', '');   % drop comments
+        t = strrep(t, sprintf('\r'), '');
         ok = ok && ~contains(t, '-60:0.1:40') && contains(t, '-150:0.1:40');
     end
     results = check(results, ok, 'RT-502: gain bins start at -150 dBi in the entry and figure scripts');

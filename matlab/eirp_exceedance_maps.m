@@ -1,5 +1,5 @@
 function emaps = eirp_exceedance_maps(stats, thresholds_dBm)
-%EIRP_EXCEEDANCE_MAPS Per-angle P(EIRP > threshold) maps.
+%EIRP_EXCEEDANCE_MAPS Per-angle P(EIRP >= threshold) maps.
 %
 %   EMAPS = eirp_exceedance_maps(STATS, THRESHOLDS_DBM)
 %
@@ -14,11 +14,17 @@ function emaps = eirp_exceedance_maps(stats, thresholds_dBm)
 %       .numMc            scalar (Monte Carlo runs)
 %
 %   Probability is computed as 1 - CDF evaluated at the highest bin upper
-%   edge at or below each threshold, i.e. P(EIRP > that edge). For a
+%   edge at or below each threshold, i.e. P(EIRP >= that edge): bins are
+%   closed on the left, so a sample exactly on the edge counts as
+%   exceeding it. An edge within 1e-9 dB of the threshold counts as equal
+%   to it, so -100:0.1:120 works for decimal thresholds (RT-504). For a
 %   threshold that is not on a bin edge this is conservative: it can
 %   overstate the exceedance probability by up to one bin's mass. Put
 %   thresholds on bin edges for an exact value. Thresholds outside the
-%   histogram support saturate to 0 or 1 with a warning; non-finite
+%   histogram support saturate to 0 or 1 with a warning. When samples fell
+%   outside the edges (stats.numBelowRange / numAboveRange), such a cell is
+%   0 or 1 only if its recorded min_dBm / max_dBm proves it, and NaN
+%   otherwise; non-finite
 %   thresholds are an error. (The text before 2026-12-01 said "nearest
 %   edge"; red team RT-23.)
 
@@ -38,8 +44,11 @@ function emaps = eirp_exceedance_maps(stats, thresholds_dBm)
     cdf  = cumsum(flat, 2) ./ max(total, 1);
 
     prob = NaN(Naz*Nel, T);
-    saturatedHi = thresholds_dBm >= edges(end);
-    saturatedLo = thresholds_dBm <  edges(1);
+    edgeTol = 1e-9;
+    saturatedHi = thresholds_dBm >= edges(end) - edgeTol;
+    saturatedLo = thresholds_dBm <  edges(1) - edgeTol;
+    anyAbove = isfield(stats, 'numAboveRange') && stats.numAboveRange > 0;
+    anyBelow = isfield(stats, 'numBelowRange') && stats.numBelowRange > 0;
 
     if any(saturatedHi)
         warning('eirp_exceedance_maps:thresholdHigh', ...
@@ -54,15 +63,24 @@ function emaps = eirp_exceedance_maps(stats, thresholds_dBm)
         thr = thresholds_dBm(j);
         if saturatedHi(j)
             prob(:, j) = 0;
+            if anyAbove
+                prob(stats.max_dBm(:) >= thr, j) = NaN;
+            end
         elseif saturatedLo(j)
             prob(:, j) = 1;
+            if anyBelow
+                prob(stats.min_dBm(:) < thr, j) = NaN;
+            end
         else
             % find the largest bin upper edge that is <= thr
             % so cdf at that bin = P(EIRP <= upper_edge) ~ P(EIRP <= thr)
             upper = edges(2:end);
-            mask  = upper <= thr;
+            mask  = upper <= thr + edgeTol;
             if ~any(mask)
                 prob(:, j) = 1;
+                if anyBelow
+                    prob(stats.min_dBm(:) < edges(1), j) = NaN;
+                end
                 continue
             end
             kIdx = find(mask, 1, 'last');

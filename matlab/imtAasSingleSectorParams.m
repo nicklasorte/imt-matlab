@@ -31,7 +31,9 @@ function sector = imtAasSingleSectorParams(deployment, params)
 %       bsHeight_m         base-station antenna height [m]
 %       ueHeight_m         default UE antenna height [m] (1.5)
 %       cellRadius_m       max UE ground-range from BS [m]
-%       minUeDistance_m    min UE ground-range from BS [m] (35)
+%       minUeDistance_m    min UE ground-range from BS [m]: 35 macro, 5 micro
+%                          (ITU-R 5D/716 Annex 4.4, Table 9 Note 7 and
+%                          Table 10 Note 10)
 %       boresightAzDeg     sector boresight azimuth [deg] (0)
 %       sectorWidthDeg     sector horizontal coverage [deg] (120)
 %       azLimitsDeg        steering azimuth limits relative to boresight
@@ -98,6 +100,11 @@ function sector = imtAasSingleSectorParams(deployment, params)
                 deployment);
     end
 
+    minUeDistance_m = 35;
+    if strncmp(tag, 'micro', 5)
+        minUeDistance_m = 5;
+    end
+
     sector = struct();
     sector.deployment      = tag;
     sector.bsX_m           = 0;
@@ -105,7 +112,7 @@ function sector = imtAasSingleSectorParams(deployment, params)
     sector.bsHeight_m      = bsHeight_m;
     sector.ueHeight_m      = 1.5;
     sector.cellRadius_m    = cellRadius_m;
-    sector.minUeDistance_m = 35;
+    sector.minUeDistance_m = minUeDistance_m;
     sector.boresightAzDeg  = 0;
     sector.sectorWidthDeg  = 120;
     sector.azLimitsDeg     = [-60, 60];

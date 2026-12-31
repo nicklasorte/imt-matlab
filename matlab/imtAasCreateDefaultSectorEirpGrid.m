@@ -55,12 +55,25 @@ function out = imtAasCreateDefaultSectorEirpGrid(Nues, deployment, opts)
     end
 
     sector = imtAasSingleSectorParams(deployment, params);
+    if strncmp(sector.deployment, 'micro', 5)
+        % This wrapper always uses the macro 8 x 16 panel at 78.3 dBm, which
+        % is 16.8 dB above the ITU small cell (red team RT-406).
+        error('imtAasCreateDefaultSectorEirpGrid:macroOnly', ...
+            ['Deployment "%s" needs the 8 x 8 small-cell panel. Use ' ...
+             'runR23AasEirpCdfGrid with aasGeometryPreset = ''r23_micro_8x8'' ' ...
+             'and environment = ''micro'' or ''microSuburban''.'], sector.deployment);
+    end
 
     beamOpts = opts;
     if ~(isfield(beamOpts, 'seed') && ~isempty(beamOpts.seed))
         beamOpts.seed = 1;
     end
     beams = imtAasGenerateBeamSet(Nues, sector, beamOpts);
+    if ~isfield(beams, 'steerAzDeg')
+        % applyLimits = false: steer at the raw UE angles.
+        beams.steerAzDeg = beams.rawSteerAzDeg;
+        beams.steerElDeg = beams.rawSteerElDeg;
+    end
 
     if isfield(opts, 'azGridDeg') && ~isempty(opts.azGridDeg)
         azGridDeg = opts.azGridDeg;

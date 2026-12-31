@@ -153,7 +153,9 @@ function results = test_runR23AasEirpCdfGrid_band2p7_overrides()
         r5a.metadata.sectorEirpDbm, r5a.subband.perSubbandPeak_dBmPerMHz));
 
     % ---- O6: density above the assumed limit ----------------------------
-    sp6 = smallNested(r23ScenarioPreset('2p7ghz-urban', 'channelBandwidth_MHz', 20));
+    % An explicit 85 dBm: without it, the tier's 65 dBm/MHz is kept (RT-303).
+    sp6 = smallNested(r23ScenarioPreset('2p7ghz-urban', 'channelBandwidth_MHz', 20, ...
+        'maxEirpPerSector_dBm', 85));
     lastwarn('');
     s6 = warning('on', 'runR23AasEirpCdfGrid:eirpDensityExceedsLimit');
     m6 = runR23AasEirpCdfGrid(sp6).metadata;

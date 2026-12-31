@@ -32,7 +32,9 @@ function geom = aasGeometryPreset(presetName, varargin)
 %
 %     "ctia_7ghz_1x6"
 %         CTIA 7 GHz AAS design/sensitivity case: 4x16 subarrays per
-%         polarization with 6 elements per subarray.
+%         polarization with 6 elements per subarray. The 90.8 and 58.6 dBm
+%         values are study inputs with no public source on record; name the
+%         source before you cite them (red team RT-308).
 %             arrayRows                                   = 4
 %             arrayCols                                   = 16
 %             subarrayElementRows                         = 6

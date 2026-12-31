@@ -59,6 +59,17 @@ function ue = imtAasSampleUePositions(N, sector, opts)
     rMin   = sector.minUeDistance_m;
     rMax   = sector.cellRadius_m;
 
+    % Bad sector geometry fails closed (red team RT-403): the sampling
+    % formula would still return plausible positions for it.
+    if ~(isFiniteScalar(rMin) && isFiniteScalar(rMax) && rMin >= 0 && rMax >= rMin && rMax > 0)
+        error('imtAasSampleUePositions:badSector', ...
+            'sector must have finite 0 <= minUeDistance_m <= cellRadius_m.');
+    end
+    if ~isFiniteScalar(sector.ueHeight_m) || ~isFiniteScalar(sector.bsHeight_m)
+        error('imtAasSampleUePositions:badSector', ...
+            'sector.ueHeight_m and sector.bsHeight_m must be finite scalars.');
+    end
+
     haveAz = isfield(opts, 'azRelDeg') && ~isempty(opts.azRelDeg);
     haveR  = isfield(opts, 'r_m')      && ~isempty(opts.r_m);
     haveSeed = isfield(opts, 'seed')   && ~isempty(opts.seed);
@@ -147,6 +158,10 @@ function ue = imtAasSampleUePositions(N, sector, opts)
 end
 
 % =====================================================================
+
+function tf = isFiniteScalar(v)
+    tf = isnumeric(v) && isreal(v) && isscalar(v) && isfinite(v);
+end
 
 function restoreRng(state)
     if ~isempty(state)

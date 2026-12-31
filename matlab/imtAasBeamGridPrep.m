@@ -21,7 +21,7 @@ function beamPrep = imtAasBeamGridPrep(azGridDeg, elGridDeg, params)
     azVec = double(azGridDeg(:).');
     elVec = double(elGridDeg(:).');
     [AZ, EL]   = ndgrid(azVec, elVec);
-    [AZc, ELc] = imtAasPeakCoarseGrid();
+    [AZc, ELc] = imtAasPeakCoarseGrid(params);
 
     beamPrep = struct();
     beamPrep.azGridDeg = azVec;

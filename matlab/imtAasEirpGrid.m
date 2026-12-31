@@ -66,7 +66,14 @@ function [eirpGridDbm, compositeGainDbi] = imtAasEirpGrid(azGridDeg, elGridDeg, 
     end
 
     if nargin >= 7 && ~isempty(beamPrep)
-        % Precomputed beam-independent parts (imtAasBeamGridPrep).
+        % Precomputed beam-independent parts (imtAasBeamGridPrep). It must
+        % belong to this grid and array (red team RT-104).
+        if ~isequal(beamPrep.azGridDeg, double(azGridDeg(:).')) || ...
+                ~isequal(beamPrep.elGridDeg, double(elGridDeg(:).')) || ...
+                ~isequaln(beamPrep.grid.params, params)
+            error('imtAasEirpGrid:beamPrepMismatch', ...
+                'beamPrep was built for a different grid or params.');
+        end
         compositeDbi = imtAasGainFromPrep(beamPrep.grid, steerAzDeg, steerElDeg);
         coarseDbi    = imtAasGainFromPrep(beamPrep.coarse, steerAzDeg, steerElDeg);
         gainFcn = @(a, e) imtAasGainFromPrep( ...
@@ -82,7 +89,7 @@ function [eirpGridDbm, compositeGainDbi] = imtAasEirpGrid(azGridDeg, elGridDeg, 
     % floor so a grid point above the searched peak can never exceed the
     % sector EIRP.
     searchPeakDbi = imtAasPatternPeakSearch(gainFcn, ...
-        steerAzDeg, steerElDeg, coarseDbi);
+        steerAzDeg, steerElDeg, coarseDbi, params);
     peakDbi = max(searchPeakDbi, max(compositeDbi(:)));
     if ~isfinite(peakDbi)
         error('imtAasEirpGrid:nonFinitePeak', ...

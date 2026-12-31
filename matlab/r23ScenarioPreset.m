@@ -69,7 +69,12 @@ function params = r23ScenarioPreset(presetName, varargin)
 %   nested params field; unknown names raise an error):
 %       'numUesPerSector'        -> params.ue.numUesPerSector
 %       'maxEirpPerSector_dBm'   -> params.bs.maxEirpPerSector_dBm
-%       'channelBandwidth_MHz'   -> params.bs.channelBandwidth_MHz
+%       'channelBandwidth_MHz'   -> params.bs.channelBandwidth_MHz. The 2.7
+%                                   and 4.9 GHz presets keep the tier's
+%                                   dBm/MHz, so the sector EIRP changes too
+%                                   (65 dBm/MHz: 85 dBm over 100 MHz, 88.01
+%                                   dBm over 200 MHz), unless
+%                                   maxEirpPerSector_dBm is also given.
 %       'cellRadius_m'           -> params.deployment.cellRadius_m
 %       'bsHeight_m'             -> params.deployment.bsHeight_m
 %       'randomSeed'             -> params.sim.randomSeed
@@ -295,6 +300,10 @@ function params = r23ScenarioPreset(presetName, varargin)
         overrideRecord.maxEirpPerSector_dBm = overrides.maxEirpPerSector_dBm;
     end
     if isfield(overrides, 'channelBandwidth_MHz')
+        if ~strcmp(band, '7ghz') && ~isfield(overrides, 'maxEirpPerSector_dBm')
+            % A power tier is a density: the EIRP follows the bandwidth.
+            params = imtBandSetChannelBandwidth(params, overrides.channelBandwidth_MHz);
+        end
         params.bs.channelBandwidth_MHz = overrides.channelBandwidth_MHz;
         overrideRecord.channelBandwidth_MHz = overrides.channelBandwidth_MHz;
     end

@@ -78,6 +78,13 @@ function beam = imtAasApplyBeamLimits(beam, sector, limitOpts)
     rawAz = beam.rawSteerAzDeg(:);
     rawEl = beam.rawSteerElDeg(:);
 
+    % max(NaN, limit) returns the limit, so a bad angle would look like a
+    % clamped beam (red team RT-403).
+    if any(~isfinite(rawAz)) || any(~isfinite(rawEl))
+        error('imtAasApplyBeamLimits:nonFiniteAngle', ...
+            'rawSteerAzDeg and rawSteerElDeg must be finite.');
+    end
+
     steerAzDeg = min(max(rawAz, azLim(1)), azLim(2));
     steerElDeg = min(max(rawEl, elLim(1)), elLim(2));
 

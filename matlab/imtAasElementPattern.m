@@ -66,6 +66,13 @@ function elementGainDbi = imtAasElementPattern(azDeg, elDeg, params)
     validateattributes(theta_3db, {'numeric'}, {'real','scalar','finite','positive'}, mfilename, 'params.vBeamwidthDeg');
     validateattributes(kFac,      {'numeric'}, {'real','scalar','finite','positive'}, mfilename, 'params.k');
 
+    % Off-boresight azimuth lies in [-180, 180]; 300 deg is 60 deg off, not
+    % 300 (red team RT-103). In-range values are left untouched.
+    outside = abs(azDeg) > 180;
+    if any(outside(:))
+        azDeg(outside) = mod(azDeg(outside) + 180, 360) - 180;
+    end
+
     A_EH = -min(kFac .* (azDeg ./ phi_3db).^2,  A_m   );
     A_EV = -min(kFac .* (elDeg ./ theta_3db).^2, SLA_nu);
 

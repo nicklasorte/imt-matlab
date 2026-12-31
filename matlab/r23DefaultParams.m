@@ -103,6 +103,21 @@ function params = r23DefaultParams(environment)
                 environment);
     end
 
+    % Small cells: ITU-R 5D/716 Annex 4.4 gives a 5 m minimum BS-UE distance
+    % (Table 9 Note 7, Table 10 Note 10), a single sector (Table 7-1), and
+    % P0 = -87.2 dBm per RB (Table 7-2); 5D/989 Table 19 gives 90-120 deg
+    % vertical coverage (red team RT-304).
+    minUeDistance_m   = 35;
+    sectorAzimuthsDeg = [0 120 240];
+    p0Pusch_dBmPerRb  = -92.2;
+    vCoverage_deg     = [90 100];
+    if strncmp(tag, 'micro', 5)
+        minUeDistance_m   = 5;
+        sectorAzimuthsDeg = 0;
+        p0Pusch_dBmPerRb  = -87.2;
+        vCoverage_deg     = [90 120];
+    end
+
     params = struct();
 
     % ---- deployment --------------------------------------------------
@@ -112,11 +127,11 @@ function params = r23DefaultParams(environment)
     params.deployment.bsHeight_m            = bsHeight_m;
     params.deployment.bsDensityPerKm2       = bsDensityPerKm2;
     params.deployment.belowRooftopFraction  = belowRooftopFraction;
-    params.deployment.numSectorsPerSite     = 3;
-    params.deployment.sectorAzimuthsDeg     = [0 120 240];
+    params.deployment.numSectorsPerSite     = numel(sectorAzimuthsDeg);
+    params.deployment.sectorAzimuthsDeg     = sectorAzimuthsDeg;
     params.deployment.sectorAzimuthDeg      = 0;          % single-sector MVP
     params.deployment.sectorHalfWidthDeg    = 60;
-    params.deployment.minUeDistance_m       = 35;
+    params.deployment.minUeDistance_m       = minUeDistance_m;
     % Inter-site distance under hex grid: ISD = sqrt(3) * cellRadius.
     params.deployment.interSiteDistance_m   = sqrt(3) * cellRadius_m;
 
@@ -128,7 +143,7 @@ function params = r23DefaultParams(environment)
     params.ue.antennaGain_dBi       = -4;
     params.ue.bodyLoss_dB           = 4;
     params.ue.indoorFraction        = 0.70;
-    params.ue.p0Pusch_dBmPerRb      = -92.2;
+    params.ue.p0Pusch_dBmPerRb      = p0Pusch_dBmPerRb;
     params.ue.alpha                 = 0.8;
 
     % ---- BS power / band --------------------------------------------
@@ -162,7 +177,7 @@ function params = r23DefaultParams(environment)
     params.aas.subarrayDowntilt_deg                     = 3;
     params.aas.mechanicalDowntilt_deg                   = 6;
     params.aas.horizontalCoverage_deg                   = [-60 60];
-    params.aas.verticalCoverageGlobal_deg               = [90 100];
+    params.aas.verticalCoverageGlobal_deg               = vCoverage_deg;
     params.aas.k                                        = 12;         % M.2101
     params.aas.rho                                      = 1;
     params.aas.elementGainIncludesOhmicLoss             = true;

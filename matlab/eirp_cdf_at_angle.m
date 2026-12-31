@@ -7,7 +7,8 @@ function [cdf, edges] = eirp_cdf_at_angle(stats, az_deg, el_deg)
 %   run_imt_aas_eirp_monte_carlo. The CDF is built from STATS.counts at the
 %   grid cell nearest to (az_deg, el_deg).
 %
-%   CDF(k) = P( EIRP <= EDGES(k+1) ).
+%   CDF(k) = P( EIRP < EDGES(k+1) ): a sample exactly on an edge belongs to
+%   the bin above it.
 %   The last value is guaranteed to be 1 (numerical floor 1.0).
 %
 %   AZ_DEG / EL_DEG must be finite and within half a grid step of the grid

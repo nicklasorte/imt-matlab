@@ -1,4 +1,4 @@
-function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, steerAzDeg, steerElDeg, coarseGainDbi)
+function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, steerAzDeg, steerElDeg, coarseGainDbi, params)
 %IMTAASPATTERNPEAKSEARCH Grid-independent maximum of an antenna pattern.
 %
 %   [PEAKDBI, PEAKAZDEG, PEAKELDEG] = imtAasPatternPeakSearch(GAINFCN, ...
@@ -22,6 +22,10 @@ function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, stee
 %   gain on the coarse grid of step 1 (same size as imtAasPeakCoarseGrid)
 %   instead of evaluating GAINFCN there.
 %
+%   [...] = imtAasPatternPeakSearch(..., COARSEGAINDBI, PARAMS) sizes the
+%   coarse grid for the array in PARAMS (red team RT-101). COARSEGAINDBI can
+%   be []. Without PARAMS the default 4 x 3 deg grid is used.
+%
 %   Method (deterministic, no RNG):
 %     1. Coarse global pass: azimuth -180:4:180, elevation -90:3:90.
 %     2. Candidates: the steering direction plus the six highest LOCAL
@@ -43,9 +47,9 @@ function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, stee
 %   reference grids (0.05 deg around the found peak, 0.02 deg around the
 %   1 deg global maximum). Worst miss: 1.9e-5 dB (R23 8x16), 2.0e-5 dB
 %   (CTIA 1x6), 3.8e-6 dB (2.7 GHz 4x8). The final window
-%   step (0.0083 deg) bounds the residual for a smooth peak; arrays much
-%   larger than these (more than about 16 rows at 2 wavelengths) are not
-%   characterized.
+%   step (0.0083 deg) bounds the residual for a smooth peak. Larger arrays
+%   (more than about 16 rows at 2 wavelengths) need PARAMS, which refines
+%   the coarse grid; see imtAasPeakCoarseGrid.
 
     if ~isa(gainFcn, 'function_handle')
         error('imtAasPatternPeakSearch:invalidGainFcn', ...
@@ -54,7 +58,10 @@ function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, stee
     validateattributes(steerAzDeg, {'numeric'}, {'real', 'scalar', 'finite'});
     validateattributes(steerElDeg, {'numeric'}, {'real', 'scalar', 'finite'});
 
-    [AZc, ELc] = imtAasPeakCoarseGrid();
+    if nargin < 5
+        params = [];
+    end
+    [AZc, ELc, numCandidates] = imtAasPeakCoarseGrid(params);
     if nargin >= 4 && ~isempty(coarseGainDbi)
         if ~isequal(size(coarseGainDbi), size(AZc))
             error('imtAasPatternPeakSearch:badCoarseGain', ...
@@ -89,7 +96,7 @@ function [peakDbi, peakAzDeg, peakElDeg] = imtAasPatternPeakSearch(gainFcn, stee
     end
     idx = find(isMax);
     [~, ord] = sort(Gm(idx), 'descend');
-    idx = idx(ord(1:min(6, numel(idx))));
+    idx = idx(ord(1:min(numCandidates, numel(idx))));
     AZm = AZc(1:end-1, :);
     ELm = ELc(1:end-1, :);
     candAz = [steerAzDeg; AZm(idx)];

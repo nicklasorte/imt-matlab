@@ -425,7 +425,7 @@ opts.maxEirpPerSector_dBm   = 90.8;   % driver-layer override -> params.sectorEi
 opts.outputFrame='panel';
 opts.computePointingHistogram=true;
 opts.outputDomain='both';               % EIRP + antenna gain heatmap
-opts.gainBinEdgesDbi=[-60:0.1:40];     % finer than default -100:0.5:40
+opts.gainBinEdgesDbi=[-150:0.1:40];     % finer than default -100:0.5:40
 % % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 
