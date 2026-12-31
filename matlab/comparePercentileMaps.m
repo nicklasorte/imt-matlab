@@ -204,7 +204,7 @@ function cmp = comparePercentileMaps(a, b, varargin)
     % ---- worst-case-per-direction (reduced over p) ---------------------
     absCube       = abs(delta);
     allNanDir     = all(isnan(absCube), 3);            % Naz x Nel
-    maxAbsDelta   = max(absCube, [], 3, 'omitnan');    % Naz x Nel (NaN if all-NaN)
+    maxAbsDelta   = max(absCube, [], 3);    % Naz x Nel; max skips NaN (NaN if all-NaN)
 
     % argmax over p with NaN treated as -Inf, then gather the signed value.
     tmp           = absCube;
