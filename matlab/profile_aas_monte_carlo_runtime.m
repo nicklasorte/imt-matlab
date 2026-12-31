@@ -1,5 +1,5 @@
 function out = profile_aas_monte_carlo_runtime(opts)
-%PROFILE_AAS_MONTE_CARLO_RUNTIME Benchmark the AAS Monte Carlo engine.
+%PROFILE_AAS_MONTE_CARLO_RUNTIME Time the AAS Monte Carlo engine.
 %
 %   OUT = profile_aas_monte_carlo_runtime()
 %   OUT = profile_aas_monte_carlo_runtime(OPTS)
@@ -11,8 +11,10 @@ function out = profile_aas_monte_carlo_runtime(opts)
 %
 %   OPTS fields (all optional):
 %       .cases       cell array, subset of {'small','medium'}.
-%                    Default: {'small','medium'}. The full-grid extrapolation
-%                    always uses the slowest measured case.
+%                    Default: {'small','medium'}. The full-grid estimate
+%                    comes from two more timed runs, on 1 cell and on a
+%                    2 degree full-sphere grid: a fixed cost per draw (such
+%                    as the pattern peak search) plus a cost per cell.
 %       .cfg         struct. Override the default antenna config.
 %       .seed        scalar. RNG seed (default 1).
 %       .verbose     logical (default true). Print a summary table.
@@ -29,9 +31,10 @@ function out = profile_aas_monte_carlo_runtime(opts)
 %                 .numMc, .elapsedSeconds, .secondsPerDraw,
 %                 .secondsPerCellPerDraw, .memEstimate (struct from
 %                 estimate_aas_mc_memory).
-%       .extrapolation.<size>.fullGridSeconds   for numMc = 1e3, 1e4, 1e5
+%       .extrapolation.numMc1e3, .numMc1e4, .numMc1e5   estimated seconds for
+%                 the full grid with that many draws
+%       .extrapolation.fixedSecondsPerDraw, .secondsPerCellPerDraw   the fit
 %       .extrapolation.fullGridMemEstimate
-%       .extrapolation.basedOnCase
 %       .summary  multiline string suitable for printing
 %
 %   This routine does not change the antenna math. It exists purely to help
@@ -132,26 +135,39 @@ function out = profile_aas_monte_carlo_runtime(opts)
     out = struct();
     out.cases = cases;
 
-    % --- Extrapolation: pick the slowest *cell-time* case as the basis -----
+    % --- Extrapolation: a fixed cost per draw plus a cost per cell. Scaling the
+    % time per cell alone gave a result about 120 times too high (RT-1010).
     if isempty(cases)
         error('profile_aas_monte_carlo_runtime:noCases', ...
             'At least one case must be specified.');
     end
-    [~, basisIdx] = max([cases.secondsPerCellPerDraw]);
-    basis = cases(basisIdx);
+    one = struct('numMc', 20, 'azGrid', 0, 'elGrid', -9, 'binEdges', binEdges, ...
+        'seed', opts.seed, 'beamSampler', struct('mode', 'sector', ...
+        'elev_range', [-10, 0], 'numBeams', 1));
+    run_imt_aas_eirp_monte_carlo(cfg, setfield(one, 'numMc', 1));          %#ok<SFLD> warm up
+    tStart = tic;
+    run_imt_aas_eirp_monte_carlo(cfg, one);
+    fixedPerDraw = toc(tStart) / one.numMc;
+    % A second point far from the first gives the cost per cell.
+    big = one; big.numMc = 3; big.azGrid = -180:2:180; big.elGrid = -90:2:90;
+    tStart = tic;
+    run_imt_aas_eirp_monte_carlo(cfg, big);
+    bigCells = numel(big.azGrid) * numel(big.elGrid);
+    perCell  = max(toc(tStart) / big.numMc - fixedPerDraw, 0) / bigCells;
 
     fullAz = numel(presets.full.azGrid);
     fullEl = numel(presets.full.elGrid);
 
     extrap = struct();
-    extrap.basedOnCase   = basis.name;
-    extrap.basedOnSecondsPerCellPerDraw = basis.secondsPerCellPerDraw;
     extrap.fullGridNumAz  = fullAz;
     extrap.fullGridNumEl  = fullEl;
     extrap.fullGridCells  = fullAz * fullEl;
-    extrap.numMc1e3      = basis.secondsPerCellPerDraw * fullAz * fullEl * 1e3;
-    extrap.numMc1e4      = basis.secondsPerCellPerDraw * fullAz * fullEl * 1e4;
-    extrap.numMc1e5      = basis.secondsPerCellPerDraw * fullAz * fullEl * 1e5;
+    perDraw = fixedPerDraw + perCell * fullAz * fullEl;
+    extrap.fixedSecondsPerDraw   = fixedPerDraw;
+    extrap.secondsPerCellPerDraw = perCell;
+    extrap.numMc1e3      = perDraw * 1e3;
+    extrap.numMc1e4      = perDraw * 1e4;
+    extrap.numMc1e5      = perDraw * 1e5;
     extrap.fullGridMemEstimate = estimate_aas_mc_memory( ...
         fullAz, fullEl, numBins, 'uint32', struct('numMc', 1e4));
 
@@ -218,8 +234,8 @@ function s = buildSummary(out)
     end
     e = out.extrapolation;
     lines{end+1} = '----- full-grid extrapolation -----';
-    lines{end+1} = sprintf('basis case          : %s (%.3e s/cell/draw)', ...
-        e.basedOnCase, e.basedOnSecondsPerCellPerDraw);
+    lines{end+1} = sprintf('fit                 : %.3e s/draw + %.3e s/cell/draw', ...
+        e.fixedSecondsPerDraw, e.secondsPerCellPerDraw);
     lines{end+1} = sprintf('full grid           : %d x %d = %d cells', ...
         e.fullGridNumAz, e.fullGridNumEl, e.fullGridCells);
     lines{end+1} = sprintf('numMc=1e3 estimate  : %s', humanSeconds(e.numMc1e3));

@@ -120,6 +120,17 @@ function out = run_monte_carlo_snapshots(bs, gridPoints, params, simConfig)
     end
     allowLargeCube = logical(allowLargeCube);
 
+    % Changing only bs.environment keeps the other environment's height (RT-1004).
+    if isfield(bs, 'environment') && isfield(bs, 'height_m')
+        own = get_default_bs(bs.environment);
+        if bs.height_m ~= own.height_m && any(bs.height_m == [18 20])
+            warning('run_monte_carlo_snapshots:heightOfOtherEnvironment', ...
+                ['The environment is %s, where the standard height is %g m, but ' ...
+                 'bs.height_m is %g m. Use get_default_bs(''%s'').'], ...
+                char(string(bs.environment)), own.height_m, bs.height_m, char(string(bs.environment)));
+        end
+    end
+
     azVec = double(gridPoints.azGridDeg(:).');
     elVec = double(gridPoints.elGridDeg(:).');
     Naz = numel(azVec);
@@ -132,7 +143,7 @@ function out = run_monte_carlo_snapshots(bs, gridPoints, params, simConfig)
     % unless allowLargeCube was set. The streaming runR23AasEirpCdfGrid
     % path is the recommended workflow for oversized jobs.
     memEst = estimate_r23_mvp_cube_memory(Naz, Nel, numSnapshots, ...
-        struct('largeThresholdMiB', maxCubeMiB));
+        struct('largeThresholdMiB', maxCubeMiB, 'numUes', double(numUes)));
     if memEst.estimatedTotalMiB > maxCubeMiB && ~allowLargeCube
         error('run_monte_carlo_snapshots:cubeTooLarge', ...
             ['Estimated EIRP cube ~%.2f MiB exceeds maxCubeMiB = '...

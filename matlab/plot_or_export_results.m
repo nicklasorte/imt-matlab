@@ -17,7 +17,8 @@ function out = plot_or_export_results(mcOut, cdfOut, opts)
 %                 .saveCsv         default false
 %                 .csvPath         default './single_sector_eirp_pcts.csv'
 %                 .show            default true
-%                 .plotPercentile  default 95 (must be in CDFOUT.percentiles)
+%                 .plotPercentile  default 95. For a plot, it must be in
+%                                  CDFOUT.percentiles.
 %
 %   The plot is in dBm per 1 MHz (the 100 MHz EIRP minus 20 dB) and labels
 %   the axes in degrees. The CSV stays in dBm per 100 MHz, with columns:
@@ -49,7 +50,7 @@ function out = plot_or_export_results(mcOut, cdfOut, opts)
     opts.plotPercentile = getOpt(opts, 'plotPercentile', 95);
 
     pIdx = find(abs(cdfOut.percentiles - opts.plotPercentile) < 1e-9, 1);
-    if isempty(pIdx)
+    if opts.savePlot && isempty(pIdx)
         error('plot_or_export_results:plotPercentileMissing', ...
             ['plotPercentile = %g is not in cdfOut.percentiles. ' ...
              'Recompute compute_cdf_per_grid_point with that level.'], ...

@@ -48,10 +48,21 @@ function [azim_i, elev_i, dbg] = sample_aas_beam_direction(opts, rng_state)
 %                       DBG.ueY_m      numBeams x 1 UE y coordinate [m]
 %                       DBG.ueHeight_m numBeams x 1 UE antenna AGL [m]
 %
+%   'sector' and 'ue_sector' accept both name styles (sector_az or
+%   sector_az_deg, sector_az_width or sector_width_deg). A field that the mode
+%   doesn't read is an error.
+%
+%   The 'ue_sector' defaults aren't the R23 geometry of runR23AasEirpCdfGrid.
+%   To draw the same beams as that runner (urban macro), set
+%       opts.r_min_m = 35; opts.r_max_m = 400; opts.bs_height_m = 18;
+%       opts.elev_clip_deg = [-10 0]; opts.numBeams = 3;
+%   For suburban macro, use r_max_m = 800 and bs_height_m = 20.
+%
 %   OPTS.numBeams (default 1): number of simultaneous beams to draw.
 %
-%   Returns AZIM_I, ELEV_I as column vectors of length numBeams. They are
-%   guaranteed to lie inside [-180,180] / [-90,90] respectively.
+%   Returns AZIM_I, ELEV_I as column vectors of length numBeams. An azimuth
+%   past +/-180 deg wraps (190 becomes -170). An elevation past +/-90 deg is
+%   an error.
 
     if nargin < 2 || isempty(rng_state)
         rng_state = [];
@@ -64,6 +75,7 @@ function [azim_i, elev_i, dbg] = sample_aas_beam_direction(opts, rng_state)
     if ~isfield(opts, 'numBeams') || isempty(opts.numBeams)
         opts.numBeams = 1;
     end
+    opts = checkFields(opts);
     n = opts.numBeams;
 
     dbg = struct();
@@ -83,8 +95,8 @@ function [azim_i, elev_i, dbg] = sample_aas_beam_direction(opts, rng_state)
             elev_i = elr(1) + (elr(2)-elr(1)) .* rand(n,1);
 
         case 'fixed'
-            azim_i = getf(opts, 'azim_i', 0) .* ones(n,1);
-            elev_i = getf(opts, 'elev_i', 0) .* ones(n,1);
+            azim_i = perBeam(opts, 'azim_i', n);
+            elev_i = perBeam(opts, 'elev_i', n);
 
         case 'list'
             azL = opts.azim_list(:);
@@ -117,7 +129,7 @@ function [azim_i, elev_i, dbg] = sample_aas_beam_direction(opts, rng_state)
                     error('sample_aas_beam_direction:ue_sector:badAzDist', ...
                         'Unknown az_distribution "%s"', azDist);
             end
-            beamAz = sectorAz + azOffset;
+            beamAz = wrapAzimuth(sectorAz + azOffset);
 
             switch radDist
                 case 'uniform_area'
@@ -160,8 +172,83 @@ function [azim_i, elev_i, dbg] = sample_aas_beam_direction(opts, rng_state)
                   'Unknown mode "%s"', opts.mode);
     end
 
-    azim_i = max(min(azim_i, 180), -180);
-    elev_i = max(min(elev_i,  90),  -90);
+    azim_i = wrapAzimuth(azim_i);
+    if any(abs(elev_i) > 90)
+        error('sample_aas_beam_direction:badElevation', ...
+            'A beam elevation is outside -90 to 90 degrees.');
+    end
+end
+
+function az = wrapAzimuth(az)
+    past = abs(az) > 180;
+    az(past) = mod(az(past) + 180, 360) - 180;
+end
+
+function v = perBeam(opts, name, n)
+% One value for each beam, or one for all of them.
+    v = getf(opts, name, 0);
+    v = v(:);
+    if isscalar(v)
+        v = v .* ones(n, 1);
+    elseif numel(v) ~= n
+        error('sample_aas_beam_direction:badValue', ...
+            '%s must have 1 or numBeams (%d) values, not %d.', name, n, numel(v));
+    end
+end
+
+function opts = checkFields(opts)
+% The field names differ by mode, so an unread field is an error (RT-1006).
+    sectorNames = {'sector_az', 'sector_az_deg', 'sector_az_width', 'sector_width_deg'};
+    switch lower(opts.mode)
+        case 'uniform',   known = {'azim_range', 'elev_range'};
+        case 'sector',    known = [sectorNames, {'elev_range'}];
+        case 'fixed',     known = {'azim_i', 'elev_i'};
+        case 'list',      known = {'azim_list', 'elev_list'};
+        case 'ue_sector', known = [sectorNames, {'r_min_m', 'r_max_m', 'bs_height_m', ...
+                'ue_height_m', 'ue_height_range_m', 'radial_distribution', ...
+                'az_distribution', 'elev_clip_deg'}];
+        otherwise,        return                  % the mode switch reports it
+    end
+    names = fieldnames(opts);
+    bad = setdiff(names, [known, {'mode', 'numBeams'}]);
+    if ~isempty(bad)
+        error('sample_aas_beam_direction:badField', ...
+            'Mode "%s" doesn''t read: %s.', opts.mode, strjoin(bad(:).', ', '));
+    end
+    for k = 1:numel(names)
+        v = opts.(names{k});
+        if ~ischar(v) && ~isstring(v) && ~isempty(v) && ...
+                ~(isnumeric(v) && isreal(v) && all(isfinite(v(:))))
+            error('sample_aas_beam_direction:badValue', ...
+                '%s must be real and finite.', names{k});
+        end
+    end
+    ranges = {'azim_range', 'elev_range', 'elev_clip_deg'};
+    for k = 1:numel(ranges)
+        if isfield(opts, ranges{k}) && ~isempty(opts.(ranges{k})) && ...
+                (numel(opts.(ranges{k})) ~= 2 || diff(opts.(ranges{k})) < 0)
+            error('sample_aas_beam_direction:badValue', ...
+                '%s must be [min max].', ranges{k});
+        end
+    end
+    if ~(isscalar(opts.numBeams) && opts.numBeams >= 1 && opts.numBeams == floor(opts.numBeams))
+        error('sample_aas_beam_direction:badValue', 'numBeams must be a positive integer.');
+    end
+    opts = sameName(opts, 'sector_az', 'sector_az_deg');
+    opts = sameName(opts, 'sector_az_width', 'sector_width_deg');
+end
+
+function opts = sameName(opts, a, b)
+% Two names for one value: fill in the missing one.
+    hasA = isfield(opts, a) && ~isempty(opts.(a));
+    hasB = isfield(opts, b) && ~isempty(opts.(b));
+    if hasA && hasB && ~isequal(opts.(a), opts.(b))
+        error('sample_aas_beam_direction:badField', '%s and %s disagree.', a, b);
+    elseif hasA
+        opts.(b) = opts.(a);
+    elseif hasB
+        opts.(a) = opts.(b);
+    end
 end
 
 function v = getf(s, name, defaultVal)

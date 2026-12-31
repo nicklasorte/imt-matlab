@@ -2796,6 +2796,15 @@ beamSampler.az_distribution     = 'uniform';
 beamSampler.elev_clip_deg       = [-90 90];
 ```
 
+These defaults aren't the R23 geometry of `runR23AasEirpCdfGrid`. To draw the
+same beams as that runner (urban macro), set `r_min_m = 35`, `r_max_m = 400`,
+`bs_height_m = 18`, `elev_clip_deg = [-10 0]`, and `numBeams = 3`. Without the
+elevation limit, UEs near the station are served by beams steeper than -10
+degrees, and the mean EIRP well below the horizon is up to 13 dB higher.
+
+A nonzero sector azimuth turns the panel to face that azimuth, so a sector at
+120 degrees gives the map of the 0 degree sector turned by 120 degrees.
+
 Geometry per UE:
 
 ```

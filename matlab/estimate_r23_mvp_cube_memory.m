@@ -16,10 +16,11 @@ function out = estimate_r23_mvp_cube_memory(numAz, numEl, numSnapshots, opts)
 %       numEl         number of elevation grid points
 %       numSnapshots  number of Monte Carlo snapshots stored
 %       opts          optional struct:
-%           .perSnapshotMetadataBytes   bytes attributed to one entry of
-%                                       perSnapshotBeams + perSnapshotUes
-%                                       (default 4096; covers a small
-%                                       struct of beam / UE arrays).
+%           .numUes                     UEs per snapshot (default 3).
+%           .perSnapshotMetadataBytes   bytes for one entry of
+%                                       perSnapshotBeams + perSnapshotUes.
+%                                       Default 29000 + 210 * numUes, just
+%                                       above what whos reports in R2025b.
 %           .largeThresholdMiB          MiB threshold above which the
 %                                       estimate is flagged as "large".
 %                                       Default 256.
@@ -64,9 +65,13 @@ function out = estimate_r23_mvp_cube_memory(numAz, numEl, numSnapshots, opts)
     validateScalarPositive(numEl,        'numEl');
     validateScalarPositive(numSnapshots, 'numSnapshots');
 
+    if ~isfield(opts, 'numUes') || isempty(opts.numUes)
+        opts.numUes = 3;
+    end
+    validateScalarPositive(opts.numUes, 'opts.numUes');
     if ~isfield(opts, 'perSnapshotMetadataBytes') || ...
             isempty(opts.perSnapshotMetadataBytes)
-        opts.perSnapshotMetadataBytes = 4096;
+        opts.perSnapshotMetadataBytes = 29000 + 210 * double(opts.numUes);
     end
     if ~isfield(opts, 'largeThresholdMiB') || ...
             isempty(opts.largeThresholdMiB)

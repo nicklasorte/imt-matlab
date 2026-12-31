@@ -11,8 +11,9 @@ function layout = generate_single_sector_layout(bs, params)
 %   warning is issued.
 %
 %   The R23 single-sector slice fixes:
-%       horizontal coverage envelope :  +/- 60 deg from boresight
-%                                       (BS.sector_width_deg overrides)
+%       horizontal coverage envelope :  +/- 60 deg from boresight, or half
+%                                       of BS.sector_width_deg if that is
+%                                       smaller
 %       vertical coverage envelope   :  R23 global theta 90..100 deg
 %                                       <=> internal elevation -10..0 deg
 %                                       (conversion: theta = 90 - elev)
@@ -41,7 +42,8 @@ function layout = generate_single_sector_layout(bs, params)
 %       boresightAzDeg           sector boresight azimuth [deg]
 %       sectorWidthDeg           sector horizontal coverage [deg]
 %       azLimitsDeg              [-min, +max] steering envelope [deg]
-%                                relative to boresight (R23: +/- 60)
+%                                relative to boresight (R23: +/- 60). The
+%                                UEs are inside these limits.
 %       elLimitsDeg              [-10, 0] internal elevation envelope
 %                                (0 deg = horizon, negative = downtilt)
 %       verticalCoverageGlobalThetaDeg
@@ -99,7 +101,8 @@ function layout = generate_single_sector_layout(bs, params)
     layout.bsHeight_m       = bs.height_m;
     layout.boresightAzDeg   = bs.azimuth_deg;
     layout.sectorWidthDeg   = bs.sector_width_deg;
-    layout.azLimitsDeg      = [-params.hCoverageDeg, params.hCoverageDeg];
+    halfWidth = min(bs.sector_width_deg / 2, params.hCoverageDeg);    % RT-1003
+    layout.azLimitsDeg      = [-halfWidth, halfWidth];
     % Internal elevation limits from global theta via elDeg = 90 - thetaGlobalDeg.
     % The conversion is monotonically decreasing, so the limits flip:
     % elLimitsDeg = [90 - vCoverageDegGlobalMax, 90 - vCoverageDegGlobalMin]

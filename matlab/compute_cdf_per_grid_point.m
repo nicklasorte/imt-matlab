@@ -81,7 +81,11 @@ function cdf = compute_cdf_per_grid_point(eirpGrid, percentiles)
     for j = 1:P
         loSlice = sortedEirpDbm(:, :, lowIdx(j));
         hiSlice = sortedEirpDbm(:, :, highIdx(j));
-        percentileEirpDbm(:, :, j) = loSlice + frac(j) .* (hiSlice - loSlice);
+        val = loSlice + frac(j) .* (hiSlice - loSlice);
+        % Inf - Inf is NaN. Between -Inf and any value, the result is -Inf (RT-1009).
+        keep = frac(j) == 0 | loSlice == hiSlice | loSlice == -Inf;
+        val(keep) = loSlice(keep);
+        percentileEirpDbm(:, :, j) = val;
     end
 
     meanEirpDbm = 10 .* log10(mean(10 .^ (eirpGrid / 10), 3));

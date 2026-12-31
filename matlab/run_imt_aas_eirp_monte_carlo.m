@@ -18,7 +18,10 @@ function stats = run_imt_aas_eirp_monte_carlo(cfg, mcOpts)
 %       .binEdges        1x(Nbin+1) histogram bin edges [dBm],
 %                        default -50:1:120
 %       .beamSampler     struct passed to sample_aas_beam_direction
-%                        (default uniform sector pointing)
+%                        (default uniform sector pointing). A nonzero sector
+%                        azimuth ('sector' and 'ue_sector' modes) turns the
+%                        panel to face that azimuth. In the other modes, the
+%                        panel faces azimuth 0.
 %       .seed            scalar RNG seed (optional)
 %       .progressEvery   integer, print progress every N draws (default 0).
 %                        Output includes percent complete, elapsed time,
@@ -103,6 +106,13 @@ function stats = run_imt_aas_eirp_monte_carlo(cfg, mcOpts)
     % Build az/el grids that match update_eirp_histograms shape
     [AZ, EL] = ndgrid(azGrid, elGrid);   % both [Naz x Nel]
 
+    % The pattern functions work relative to the panel boresight, so angles are
+    % shifted by the azimuth that the sector faces (red team RT-1001).
+    sectorAz = sectorAzimuth(mcOpts.beamSampler);
+    if sectorAz ~= 0
+        AZ = wrapAzimuth(AZ - sectorAz);
+    end
+
     % --- init streaming stats --------------------------------------------
     stats = struct();
     stats.azGrid     = azGrid;
@@ -129,6 +139,9 @@ function stats = run_imt_aas_eirp_monte_carlo(cfg, mcOpts)
             iter = nDone + it;
 
             [azim_i, elev_i] = sample_aas_beam_direction(mcOpts.beamSampler);
+            if sectorAz ~= 0
+                azim_i = wrapAzimuth(azim_i - sectorAz);
+            end
 
             if numel(azim_i) == 1
                 eirp_dBm = imt_aas_bs_eirp(AZ, EL, azim_i, elev_i, cfg);
@@ -157,6 +170,24 @@ function stats = run_imt_aas_eirp_monte_carlo(cfg, mcOpts)
     % derived field convenient for users
     stats.mean_lin_mW = stats.sum_lin_mW ./ max(stats.numMc, 1);
     stats.mean_dBm    = 10 .* log10(stats.mean_lin_mW);
+end
+
+function az = sectorAzimuth(sampler)
+% The azimuth that the sector faces: 0, unless the sampler mode has a sector.
+    az = 0;
+    if ~isfield(sampler, 'mode') || ~any(strcmpi(sampler.mode, {'sector', 'ue_sector'}))
+        return
+    end
+    for name = {'sector_az', 'sector_az_deg'}
+        if isfield(sampler, name{1}) && ~isempty(sampler.(name{1}))
+            az = sampler.(name{1});
+        end
+    end
+end
+
+function az = wrapAzimuth(az)
+    past = abs(az) > 180;
+    az(past) = mod(az(past) + 180, 360) - 180;
 end
 
 function eirp = combineMultiBeam(AZ, EL, azim_i, elev_i, cfg, combineMode)

@@ -168,8 +168,10 @@ function plot_eirp_heatmap_steps(opts)
         clim(ax(i), clims{i});
         title(ax(i), ttl{i}, 'FontSize', 10);
         xlabel(ax(i), 'Azimuth (deg)', 'FontSize', 9);
-        ylabel(ax(i), elLabel, 'FontSize', 8);
         set(ax(i), 'XTick', -180:60:180, 'YTick', -90:30:90, 'FontSize', 8);
+        if mod(i, 2) == 1                            % the right panels share this axis
+            ylabel(ax(i), elLabel);
+        end
         cb = colorbar(ax(i));
         cb.Label.String = cbl{i};
         cb.FontSize = 7.5;
@@ -192,7 +194,7 @@ function plot_eirp_heatmap_steps(opts)
 
     title(tl, {sprintf(['From composite gain to the EIRP heatmap ', ...
         '(%s, %s, %.1f dBm/1 MHz, N = %d UEs)'], ...
-        imtAasModelLabel(out), out.stats.deployment, pSector, fb.numBeams), ' '}, 'FontSize', 12);
+        imtAasModelLabel(out), out.stats.deployment, pSector, fb.numBeams), ' ', ' '}, 'FontSize', 12);
 
     % ---- flow arrows + labels (normalized figure coordinates) ----------
     drawnow;

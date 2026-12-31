@@ -16,6 +16,8 @@ function out = estimate_aas_mc_memory(numAz, numEl, numBins, countType, opts)
 %           .numMc            scalar, used to compute the (avoided) raw
 %                             EIRP cube memory estimate.
 %           .numPercentileCols default 101 (p000..p100).
+%           .numElements      array elements, for the working array
+%                             (default 128: the R23 16 x 8 panel).
 %           .verbose          logical, if true prints a human-readable
 %                             summary (default false).
 %
@@ -27,7 +29,11 @@ function out = estimate_aas_mc_memory(numAz, numEl, numBins, countType, opts)
 %                               (mean_lin_mW + mean_dBm) computed at the
 %                               end of the MC loop
 %       .totalRunningBytes      total RAM held by the streaming aggregator
-%                               during a run
+%                               during a run (it leaves out the next item)
+%       .workingArrayBytes      largest temporary array while one beam is
+%                               evaluated: one complex double per cell and
+%                               array element
+%       .peakRunningBytes       totalRunningBytes + workingArrayBytes
 %       .percentileTableBytes   bytes for the in-memory percentile table
 %                               (numCells x (2 + numPercentileCols) doubles)
 %       .csvBytes               rough estimate of the CSV file size on disk
@@ -94,6 +100,15 @@ function out = estimate_aas_mc_memory(numAz, numEl, numBins, countType, opts)
     out.totalRunningBytes = out.histCountsBytes ...
                           + out.streamingSumsBytes ...
                           + out.perCellExtrasBytes;
+
+    % imt2020_composite_pattern builds one complex term for each cell and
+    % element (red team RT-1008).
+    if ~isfield(opts, 'numElements') || isempty(opts.numElements)
+        opts.numElements = 128;
+    end
+    validateScalarPositive(opts.numElements, 'opts.numElements');
+    out.workingArrayBytes = nCells * double(opts.numElements) * 2 * bytesDouble;
+    out.peakRunningBytes  = out.totalRunningBytes + out.workingArrayBytes;
 
     % percentile table: rows = numCells, cols = 2 (az,el) + numPercentileCols
     numCols = 2 + opts.numPercentileCols;
@@ -166,7 +181,9 @@ function s = buildSummary(out)
     lines{end+1} = sprintf('  histogram counts         : %s', humanBytes(out.histCountsBytes));
     lines{end+1} = sprintf('  streaming sums/min/max   : %s', humanBytes(out.streamingSumsBytes));
     lines{end+1} = sprintf('  per-cell mean maps       : %s', humanBytes(out.perCellExtrasBytes));
-    lines{end+1} = sprintf('  total running RAM        : %s', humanBytes(out.totalRunningBytes));
+    lines{end+1} = sprintf('  aggregator RAM           : %s', humanBytes(out.totalRunningBytes));
+    lines{end+1} = sprintf('  working array per beam   : %s', humanBytes(out.workingArrayBytes));
+    lines{end+1} = sprintf('  peak RAM during the run  : %s', humanBytes(out.peakRunningBytes));
     lines{end+1} = sprintf('  percentile table (RAM)   : %s', humanBytes(out.percentileTableBytes));
     lines{end+1} = sprintf('  percentile CSV on disk   : %s', humanBytes(out.csvBytes));
     lines{end+1} = sprintf('  raw cube per draw        : %s', humanBytes(out.rawCubeBytesPerDraw));
