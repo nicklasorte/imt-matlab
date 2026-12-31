@@ -145,12 +145,12 @@ function r = run_tests_capture()
         e = results.perTest(i);
         if e.errored
             nErr = nErr + 1;
+        elseif ~e.passed
+            nFail = nFail + 1;
         elseif e.skipped
             nSkip = nSkip + 1;
-        elseif e.passed
-            nPass = nPass + 1;
         else
-            nFail = nFail + 1;
+            nPass = nPass + 1;
         end
     end
     r.pass  = nPass;
