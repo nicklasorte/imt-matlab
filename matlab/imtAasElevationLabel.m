@@ -14,7 +14,7 @@ function label = imtAasElevationLabel(source, name)
 
     arguments (Input)
         source {mustBeStructOrEmpty}
-        name {mustBeTextScalar} = ''
+        name {mustBeTextOrEmpty} = ''
     end
 
     if nargin < 2 || isempty(name)
@@ -35,4 +35,11 @@ function label = imtAasElevationLabel(source, name)
         end
     end
     label = sprintf('%s [deg]   (%s)', name, zero);
+end
+
+function mustBeTextOrEmpty(name)
+% [] means the default name.
+    if ~(isnumeric(name) && isempty(name))
+        mustBeTextScalar(name)
+    end
 end
