@@ -4,7 +4,7 @@ function results = test_redteam_w2_part08()
 %   default frame: 30 kHz, DDDSU, 20 ms = 40 slots = 560 symbols, 416 of them
 %   downlink.
     addpath(fileparts(mfilename('fullpath')));
-    results = runCheckBlocks(mfilename, {@rt801, @rt802, @rt803, @rt804, @rt805, ...
+    results = runCheckBlocks(mfilename, {@rt801, @rt802, @rt803, @rt803b, @rt804, @rt805, @rt805b, ...
         @rt806, @rt807, @rt808, @rt809, @rt810, @rt811, @rt812, @rt813});
 end
 
@@ -144,6 +144,35 @@ function r = rt805(r)
     r = recordCheck(r, abs(b.breakdown.sib.alpha - 48/560) <= 1e-12, 'RT-805: 4 beams, 4 messages');
     b = imtAasDlFrameTimeBudget(struct('sib', struct('symbolsPerSsbPeriod', 12)));
     r = recordCheck(r, abs(b.breakdown.sib.alpha - 12/560) <= 1e-12, 'RT-805: a given total still wins');
+end
+
+function r = rt805b(r)
+    % TS 38.331: SIB1 repeats every 20 ms for multiplexing pattern 1, whatever
+    % the SSB period is. 96 symbols of the 560 in 20 ms.
+    ok = true;
+    for T = [5 10 20 40 80 160]
+        b = imtAasDlFrameTimeBudget(struct('ssb', struct('period_ms', T)));
+        ok = ok && abs(b.breakdown.sib.alpha - 96/560) <= 1e-12;
+    end
+    r = recordCheck(r, ok, 'RT-805: the default SIB1 share doesn''t depend on the SSB period');
+    msg = '';
+    try
+        imtAasDlFrameTimeBudget(struct('tdd', struct('dlSlots', 1, 'specialDlSymbols', 0)));
+    catch e
+        msg = e.message;
+    end
+    r = recordCheck(r, contains(msg, 'sib.symbolsPerSsbPeriod'), ...
+        'RT-805: when the signals don''t fit, the error names the SIB1 setting');
+end
+
+function r = rt803b(r)
+    % 20 MHz: SSB and the other signals fill 7.2, 17.28, and 18.72 of 20 MHz.
+    p = r23DefaultParams(); p.bs.channelBandwidth_MHz = 20;
+    o = run('params', p, 'ssb', struct(), 'activityWeightedCdf', true, 'activityModel', 'frame');
+    A = o.activityWeightedPercentileMaps; t = [32 102.4 4] / 560; w = [0.36 0.864 0.936];
+    lev = @(i, j) [reshape(squeeze(o.ssb.perBeamEirpDbm(i, j, :)) + 10*log10(w), 1, []), -Inf];
+    d = worstBrute(o, A, 62.016/560, lev, [reshape(repmat(t / 8, 8, 1), 1, []), 1 - 200.416/560]);
+    r = recordCheck(r, d <= 1e-9, sprintf('RT-803: same in a 20 MHz channel (worst %.2g dB)', d));
 end
 
 function r = rt806(r)

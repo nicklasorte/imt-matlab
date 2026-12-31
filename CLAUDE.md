@@ -522,17 +522,23 @@ the path lines. `.gitattributes` forces LF on checkout.
 `runR23AasEirpCdfGrid` errors on an unknown flat option name
 (`runR23AasEirpCdfGrid:unknownOption`, with a did-you-mean hint) and on an
 unknown field of `opts.layering`, `opts.prbWeighting`, `opts.subband`,
-`opts.epre` or `opts.ssb`. The allow-list is `knownFlatOptionNames()` at the
+`opts.epre`, `opts.ssb`, or `opts.externalBeamsetOpts`. The allow-list is `knownFlatOptionNames()` at the
 end of the runner; `test_redteam_20261201` checks that every
 `getOpt(opts, ...)` / `isfield(opts, ...)` read is listed, so **add a new
-flat option to that list**. Other fail-closed checks: histogram edges and
+flat option to that list and to the help text** (`test_redteam_w2_part06`
+checks both). Other fail-closed checks: a `params` option that isn't a
+complete nested struct, an environment label over another environment's height
+and radius, `externalBeamFile` without `beamSelection = 'external'`, histogram edges and
 out-of-range samples (`update_eirp_histograms`, counted in
 `stats.numBelowRange` / `numAboveRange` and warned once), integer draw
 counts, non-finite thresholds and angles in the consumers, antenna
 parameter ranges (`rho`, `k`, beamwidths, spacings), and the frame time
 budget (`loadFactor`, `scs_kHz`, TDD pattern, always-on symbols vs DL
-symbols). The runners restore the caller's global RNG state after a seeded
-run.
+symbols, SSB count and period, control symbols, unknown or mixed
+`ssb.timeBudget` fields). An option or nested param that has no effect in the
+run warns (`checkOptionsInUse`, `warnNestedWithoutEffect`). `out.nestedParams`
+holds the values that the run used, flat options included, so it repeats the
+run. The runners restore the caller's global RNG state after a seeded run.
 
 ## Angle conventions (matched to pycraf and M.2101)
 

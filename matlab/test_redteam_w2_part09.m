@@ -3,7 +3,7 @@ function results = test_redteam_w2_part09()
 %   Findings: reviews/red-team/2026-12-30-part-09.md. Uses small synthetic
 %   beam files made from the analytic panel-frame gain.
     addpath(fileparts(mfilename('fullpath')));
-    results = runCheckBlocks(mfilename, {@rt901, @rt902, @rt903, @rt904, ...
+    results = runCheckBlocks(mfilename, {@rt901, @rt902, @rt902b, @rt903, @rt904, ...
         @rt905, @rt906, @rt907, @rt908, @rt909, @rt910, @rt911, @rt912, @rt913});
 end
 
@@ -295,6 +295,13 @@ function r = rt912(r)
     B(1, 1, 1) = -300;
     r = recordCheck(r, loadBeams(B, az(k), el).gainFloorDbi == -300, ...
         'RT-912: a delivered null value is kept as the floor');
+end
+
+function r = rt902b(r)
+    a = loadBeams(ones(2, 2, 71), 0:5:350, [-10 0]);     % 10 deg open at the end
+    b = loadBeams(ones(2, 2, 72), 0:5:355, [-10 0]);     % a full circle
+    r = recordCheck(r, a.azDeg(end) == 350 && b.azDeg(end) == 360, ...
+        'RT-902: only a gap of one step closes the circle');
 end
 
 function r = rt913(r)

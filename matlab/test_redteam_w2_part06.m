@@ -3,7 +3,7 @@ function results = test_redteam_w2_part06()
 %   Findings: reviews/red-team/2026-12-30-part-06.md.
     addpath(fileparts(mfilename('fullpath')));
     results = runCheckBlocks(mfilename, {@rt602, @rt603, @rt604, @rt605, @rt606, ...
-        @rt607, @rt608, @rt609, @rt610, @rt611, @rt612, @rt613, @rt614, @rt615, ...
+        @rt606b, @rt607, @rt607b, @rt608, @rt609, @rt610, @rt611, @rt612, @rt613, @rt613b, @rt614, @rt615, ...
         @rt616, @rt617, @rt618});
 end
 
@@ -98,6 +98,27 @@ function r = rt606(r)
     r = recordCheck(r, m > 78.3 && m <= 88.3, sprintf('RT-606: a long run without a split finishes (%.2f dBm)', m));
 end
 
+function r = rt606b(r)
+    % 1 to 6 UEs, no split: the limit is six full beams.
+    o = run('splitSectorPower', false, 'ueCountModel', 'uniform', 'maxUesPerSector', 6);
+    r = recordCheck(r, abs(o.selfCheck.powerSemantics.limit_dBm - (78.3 + 10*log10(6))) <= 1e-9, ...
+        'RT-606: a variable UE count uses its largest count');
+end
+
+function r = rt607b(r)
+    a = run('splitSectorPower', false);
+    b = runR23AasEirpCdfGrid(a.nestedParams);
+    r = recordCheck(r, isequal(a.stats.counts, b.stats.counts), 'RT-607: no power split is kept');
+    g = {'aasGeometryPreset', 'ctia_7ghz_1x6'};
+    a = run(g{:}, 'maxEirpPerSector_dBm', 70);
+    b = runR23AasEirpCdfGrid(a.nestedParams, g{:});
+    r = recordCheck(r, b.metadata.sectorEirpDbm == 70 && isequal(a.stats.counts, b.stats.counts), ...
+        'RT-607: an explicit EIRP is kept when the geometry preset is repeated');
+    a = run(g{:}); b = runR23AasEirpCdfGrid(a.nestedParams, g{:});
+    r = recordCheck(r, isequal(a.stats.counts, b.stats.counts), ...
+        'RT-607: the preset''s own power is kept too');
+end
+
 function r = rt607(r)
     a = run('numUesPerSector', 10, 'percentiles', [10 50], 'splitSectorPower', true, ...
         'networkLoadingFactor', 0.4);
@@ -130,6 +151,8 @@ function r = rt609(r)
         {'activityModel', 'frame'}, {'activityOffFloorUses', 'envelope'}, {'activityOffFloorDbm', 3}, ...
         {'minUesPerSector', 2}, {'maxUesPerSector', 5}, {'meanUesPerSector', 4}, ...
         {'gainBinEdgesDbi', -50:50}, {'pointingAzBinEdgesDeg', -60:60}, {'pointingElBinEdgesDeg', -50:5}, ...
+        {'activityWeightedCdf', true, 'activityOffFloorUses', 'envelope'}, ...
+        {'activityWeightedCdf', true, 'activityModel', 'frame', 'networkLoadingFactor', 0.9}, ...
         {'externalBeamSelectionMode', 'exhaustive'}, {'externalBeamsetOpts', struct('verbose', false)}};
     miss = '';
     for i = 1:numel(c)
@@ -192,6 +215,17 @@ function r = rt613(r)
     end
     r = recordCheck(r, isempty(miss), ['RT-613: an edited param with no effect warns.' miss]);
     r = recordCheck(r, ~warns(@() runP(r23DefaultParams()), 'runR23AasEirpCdfGrid:nestedParamHasNoEffect'), 'RT-613: the defaults don''t');
+end
+
+function r = rt613b(r)
+    ok = true;
+    for v = {{'cellRadius_m', 500}, {'channelBandwidth_MHz', 20}}
+        p = r23ScenarioPreset('urban-baseline', v{1}{:});
+        a = runP(p);
+        ok = ok && ~warns(@() runP(p), 'runR23AasEirpCdfGrid:nestedParamHasNoEffect') && ...
+            ~warns(@() runR23AasEirpCdfGrid(a.nestedParams), 'runR23AasEirpCdfGrid:nestedParamHasNoEffect');
+    end
+    r = recordCheck(r, ok, 'RT-613: params from a scenario preset, or a rerun, don''t warn');
 end
 
 function r = rt614(r)
