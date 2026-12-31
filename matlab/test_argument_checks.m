@@ -3,7 +3,7 @@ function results = test_argument_checks()
 %   Each input below used to return a value, or a result for another input. The
 %   identifiers come from MATLAB R2025b.
     addpath(fileparts(mfilename('fullpath')));
-    results = runCheckBlocks(mfilename, {@numbers, @grids, @structsAndText, @power, @stillValid});
+    results = runCheckBlocks(mfilename, {@numbers, @grids, @structsAndText, @settingNames, @power, @stillValid});
 end
 
 function r = expect(r, label, id, varargin)
@@ -70,6 +70,44 @@ function r = structsAndText(r)
         @() imtAasPatternCuts(az, el, ones(3), 0, 0, NaN), @() imtAasPatternCuts(az, el, ones(3), 0, 0, -7));
     r = expect(r, 'imtAasElevationLabel: the name is text', 'MATLAB:validators:mustBeTextScalar', @() imtAasElevationLabel([], 7));
     r = expect(r, 'imtAasCheckSavedRun: the file exists', 'MATLAB:validators:mustBeFile', @() imtAasCheckSavedRun('no_such.mat', struct()));
+end
+
+function r = settingNames(r)
+% A misspelled setting used to be ignored, so the call returned the default result.
+    b = struct('steerAzDeg', [0; 10], 'steerElDeg', [-5; -5]); s = imtAasSingleSectorParams();
+    prb = @(c) imtAasPrbWeights(1:2, c); lay = @(c) imtAasExpandUeLayers(b, s, c);
+    grid = @(c) imtAasCreateDefaultSectorEirpGrid(2, 'macroUrban', c);
+    r = expect(r, 'imtAasPrbWeights: a misspelled setting is an error', 'imtAasPrbWeights:unknownOption', ...
+        @() prb(struct('sigma', 0.5)), @() prb(struct('mode', 'random', 'Spread', 0)));
+    r = expect(r, 'imtAasEpreOffsets: a misspelled setting is an error', 'imtAasEpreOffsets:unknownOption', ...
+        @() imtAasEpreOffsets(struct('includePTRS', true)), @() imtAasEpreOffsets(struct('layers', 4)));
+    r = expect(r, 'imtAasExpandUeLayers: a misspelled setting is an error', 'imtAasExpandUeLayers:unknownOption', ...
+        @() lay(struct('ranks', 4)), @() lay(struct('rank', 1, 'layerSpread', 0)));
+    r = expect(r, 'imtAasCreateDefaultSectorEirpGrid: a misspelled setting is an error', ...
+        'imtAasCreateDefaultSectorEirpGrid:unknownOption', ...
+        @() grid(struct('splitSectorpower', false)), @() grid(struct('azGrid', 0)));
+    msg = '';
+    try, prb(struct('Spread', 0)); catch err, msg = err.message; end
+    r = recordCheck(r, contains(msg, 'did you mean ''spread''?'), '  and the message gives the right spelling');
+
+    % Every name that the code reads is accepted, by name and by the runner's list.
+    read = @(files, pat) unique(string(regexp(strjoin(cellfun(@(f) string(fileread(which(f))), files), newline), pat, 'tokens')));
+    want = {imtFieldNames(read({'imtAasPrbWeights'}, '(?:getf|isfield)\(prbCfg, ''(\w+)''')), ...
+        imtFieldNames(read({'imtAasEpreOffsets'}, 'getf\(cfg, ''(\w+)''')), ...
+        imtFieldNames(read({'imtAasExpandUeLayers'}, 'getf\(layeringCfg, ''(\w+)''')), ...
+        imtFieldNames(read({'imtAasCreateDefaultSectorEirpGrid', 'imtAasGenerateBeamSet', ...
+            'imtAasSectorEirpGridFromBeams'}, 'isfield\(opts, ''(\w+)'''))};
+    fcn = {prb, @imtAasEpreOffsets, lay, grid};
+    id = cellfun(@(f, w) thrownId(@() f(w)), fcn, want, 'UniformOutput', false);
+    r = recordCheck(r, isequal(cellfun(@(w) numel(fieldnames(w)), want), [3 7 4 15]) && all(strcmp(id, '')), ...
+        '  and every name that the code reads is accepted');
+    off = cellfun(@(f) thrownId(@() f(struct('enable', true))), fcn(1:3), 'UniformOutput', false);
+    r = recordCheck(r, all(strcmp(off, '')), '  and so is .enable, which the runner passes on');
+end
+
+function s = imtFieldNames(names)
+% A struct with each name, all [], which means the default.
+    s = cell2struct(cell(numel(names), 1), cellstr(names(:)), 1);
 end
 
 function r = power(r)
