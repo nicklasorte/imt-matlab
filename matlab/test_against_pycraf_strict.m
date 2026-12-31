@@ -190,17 +190,8 @@ function cases = makeRandomBeamCases(n)
 end
 
 function results = recordCase(results, name, label, azim_i, elev_i, A_M, A_P)
-    diff = A_M - A_P;
-    finiteMask = isfinite(diff);
-    if ~any(finiteMask(:))
-        maxAbsErr  = NaN;
-        meanAbsErr = NaN;
-        passed     = false;
-    else
-        maxAbsErr  = max(abs(diff(finiteMask)));
-        meanAbsErr = mean(abs(diff(finiteMask)));
-        passed     = maxAbsErr <= results.tolerance_dB;
-    end
+    [maxAbsErr, meanAbsErr, masksMatch] = patternError(A_M, A_P);
+    passed = masksMatch && maxAbsErr <= results.tolerance_dB;
 
     cs = struct('name', name, 'label', label, ...
         'azim_i', azim_i, 'elev_i', elev_i, ...

@@ -28,15 +28,19 @@ function out = imt_r23_aas_eirp_grid(azGrid, elGrid, cfg, azim_i, elev_i)
 %       .AZ                  Naz x Nel ndgrid azimuth array
 %       .EL                  Naz x Nel ndgrid elevation array
 %       .gain_dBi            Naz x Nel composite gain [dBi]
-%       .eirp_dBm_per100MHz  Naz x Nel EIRP per 100 MHz [dBm]
+%       .eirp_dBm            Naz x Nel EIRP over the channel [dBm]
+%       .eirp_dBm_per100MHz  Naz x Nel EIRP density [dBm/100 MHz]. It equals
+%                            .eirp_dBm when cfg.bandwidthMHz is 100.
 %       .eirp_dBW_perHz      Naz x Nel EIRP spectral density [dBW/Hz]
 %       .cfg                 echoed configuration struct
 %       .beamAzimDeg         scalar beam pointing azimuth used
 %       .beamElevDeg         scalar beam pointing elevation used
 %
 %   Spectral-density conversion:
-%       eirp_dBW_perHz = eirp_dBm_per100MHz - 30 - 10*log10(BW_Hz)
-%   with BW_Hz = cfg.bandwidthMHz * 1e6.
+%       eirp_dBm_per100MHz = eirp_dBm + 10*log10(100 / cfg.bandwidthMHz)
+%       eirp_dBW_perHz     = eirp_dBm - 30 - 10*log10(BW_Hz)
+%   with BW_Hz = cfg.bandwidthMHz * 1e6. cfg.txPower_dBm is the conducted
+%   power over the whole channel.
 
     if nargin < 1 || isempty(azGrid); azGrid = -180:1:180; end
     if nargin < 2 || isempty(elGrid); elGrid =  -90:1:90;  end
@@ -62,15 +66,25 @@ function out = imt_r23_aas_eirp_grid(azGrid, elGrid, cfg, azim_i, elev_i)
 
     [AZ, EL] = ndgrid(azGrid, elGrid);
 
+    bw_MHz = 100;
+    if isfield(cfg, 'bandwidthMHz') && ~isempty(cfg.bandwidthMHz)
+        bw_MHz = cfg.bandwidthMHz;
+    end
+    if ~(isnumeric(bw_MHz) && isreal(bw_MHz) && isscalar(bw_MHz) && ...
+            isfinite(bw_MHz) && bw_MHz > 0)
+        error('imt_r23_aas_eirp_grid:badBandwidth', ...
+            'cfg.bandwidthMHz must be a finite positive scalar.');
+    end
+    bw_Hz = double(bw_MHz) * 1e6;
+
     [eirp_dBm, gain_dBi] = imt_aas_bs_eirp(AZ, EL, azim_i, elev_i, cfg);
 
-    if isfield(cfg, 'bandwidthMHz') && ~isempty(cfg.bandwidthMHz)
-        bw_Hz = cfg.bandwidthMHz * 1e6;
-    else
-        bw_Hz = 100e6;
-    end
-
     eirp_dBW_perHz = eirp_dBm - 30 - 10 .* log10(bw_Hz);
+    % Density over 100 MHz, not the channel total (red team RT-206).
+    eirp_dBm_per100MHz = eirp_dBm;
+    if bw_MHz ~= 100
+        eirp_dBm_per100MHz = eirp_dBm + 10 .* log10(100 / double(bw_MHz));
+    end
 
     out = struct();
     out.azGrid             = azGrid;
@@ -78,7 +92,8 @@ function out = imt_r23_aas_eirp_grid(azGrid, elGrid, cfg, azim_i, elev_i)
     out.AZ                 = AZ;
     out.EL                 = EL;
     out.gain_dBi           = gain_dBi;
-    out.eirp_dBm_per100MHz = eirp_dBm;
+    out.eirp_dBm           = eirp_dBm;
+    out.eirp_dBm_per100MHz = eirp_dBm_per100MHz;
     out.eirp_dBW_perHz     = eirp_dBW_perHz;
     out.cfg                = cfg;
     out.beamAzimDeg        = azim_i;

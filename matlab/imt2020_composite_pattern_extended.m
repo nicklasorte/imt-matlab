@@ -18,8 +18,8 @@ function [gain_dBi, rawGain_dBi, rawPeak_dBi] = ...
 %   antenna math therefore happens in the panel local frame.
 %
 %   Inputs (degrees / dB / wavelengths):
-%       azim, elev     observation angles (any same-shape array, up to
-%                      2-D, matching the existing repo convention)
+%       azim, elev     observation angles, same size, any shape. ELEV
+%                      must be within [-90, 90].
 %       azim_i, elev_i scalar beam-pointing direction in the external
 %                      sector frame
 %       cfg            struct with at least the fields documented in
@@ -30,8 +30,10 @@ function [gain_dBi, rawGain_dBi, rawPeak_dBi] = ...
 %                          subarray.numVerticalElements (= L)
 %                          subarray.d_V                 (= dSub)
 %                          subarray.downtiltDeg         (= thetaSubDeg)
-%                          peakGain_dBi
+%                          peakGain_dBi  (required unless
+%                                         normalizeToPeakGain is false)
 %                          normalizeToPeakGain (logical, default true)
+%                      subarray.d_V is required when L > 1.
 %
 %   Outputs:
 %       gain_dBi      composite gain [dBi], same size as azim/elev
@@ -67,6 +69,12 @@ function [gain_dBi, rawGain_dBi, rawPeak_dBi] = ...
 %   Combined raw gain:
 %       rawGain = A_E + 10*log10( 1 + rho*(AF - 1) ) + 10*log10(AFsub)
 %
+%   RHO applies to the array of sub-arrays only. A sub-array is one passively
+%   fed unit, so its elements stay coherent. pycraf applies rho to the whole
+%   product instead: 1 + rho*(AF*AFsub - 1). With rho = 1 (default) the two
+%   agree; below 1 they differ, mostly in the sub-array nulls. The ITU table
+%   for the extended model has no rho (red team RT-208).
+%
 %   When normalizeToPeakGain is true, gain = rawGain - rawPeak +
 %   peakGain_dBi so the pattern MAXIMUM (main lobe, or a stronger grating
 %   lobe if one exists) equals cfg.peakGain_dBi exactly, and no direction
@@ -81,6 +89,10 @@ function [gain_dBi, rawGain_dBi, rawPeak_dBi] = ...
         cfg.normalizeToPeakGain = true;
     end
     if ~isfield(cfg, 'peakGain_dBi') || isempty(cfg.peakGain_dBi)
+        if cfg.normalizeToPeakGain      % a 0 dBi default was 32.2 dB low (RT-205)
+            error('imt2020_composite_pattern_extended:missingPeakGain', ...
+                'cfg.peakGain_dBi is required when cfg.normalizeToPeakGain is true.');
+        end
         cfg.peakGain_dBi = 0;
     end
     if ~isfield(cfg, 'subarray') || ~isstruct(cfg.subarray)
@@ -91,6 +103,10 @@ function [gain_dBi, rawGain_dBi, rawPeak_dBi] = ...
         cfg.subarray.numVerticalElements = 1;
     end
     if ~isfield(cfg.subarray, 'd_V') || isempty(cfg.subarray.d_V)
+        if cfg.subarray.numVerticalElements ~= 1
+            error('imt2020_composite_pattern_extended:missingSubarraySpacing', ...
+                'cfg.subarray.d_V is required when the sub-array has more than one element.');
+        end
         cfg.subarray.d_V = 0;
     end
     if ~isfield(cfg.subarray, 'downtiltDeg') || isempty(cfg.subarray.downtiltDeg)
@@ -115,6 +131,19 @@ function [gain_dBi, rawGain_dBi, rawPeak_dBi] = ...
     validateattributes(cfg.subarray.downtiltDeg, {'numeric'}, {'real','scalar','finite','>=',-90,'<=',90}, mfilename, 'cfg.subarray.downtiltDeg');
     validateattributes(cfg.peakGain_dBi, {'numeric'}, {'real','scalar','finite'}, mfilename, 'cfg.peakGain_dBi');
     validateattributes(cfg.mechanicalDowntiltDeg, {'numeric'}, {'real','scalar','finite','>=',-90,'<=',90}, mfilename, 'cfg.mechanicalDowntiltDeg');
+
+    % Check before the panel rotation, which would wrap the angle (RT-207).
+    validateattributes(elev, {'numeric'}, {'real','>=',-90,'<=',90}, mfilename, 'elev');
+
+    % The element axes use dimensions 3 to 5, so inputs with more than two
+    % dimensions are evaluated as columns (RT-201).
+    outSize = [];
+    if ndims(azim) > 2 || ndims(elev) > 2 %#ok<ISMAT>
+        outSize = size(azim);
+        if isscalar(azim), outSize = size(elev); end
+        azim = azim(:);
+        elev = elev(:);
+    end
 
     tilt = cfg.mechanicalDowntiltDeg;
 
@@ -161,6 +190,10 @@ function [gain_dBi, rawGain_dBi, rawPeak_dBi] = ...
         gain_dBi = rawGain_dBi - rawPeak_dBi + cfg.peakGain_dBi;
     else
         gain_dBi = rawGain_dBi;
+    end
+    if ~isempty(outSize)
+        gain_dBi    = reshape(gain_dBi, outSize);
+        rawGain_dBi = reshape(rawGain_dBi, outSize);
     end
 end
 

@@ -60,12 +60,17 @@ Run it in an environment where pycraf is installed
 (`pip install pycraf`, then `pyenv('Version', '/path/to/python')` once in
 MATLAB) before merging changes to those two files. The strict gate's pass
 rule is the contract for the simple M.2101 path; the R23 extended path is
-explicitly *not* bit-equivalent to pycraf. The strict gate's config is
+explicitly *not* bit-equivalent to pycraf. It matches pycraf's extended
+pattern at `rho = 1` (`test_redteam_w2_part02`, frozen reference). Below 1 it
+differs on purpose: `rho` applies to the array of sub-arrays, not inside a
+passively fed sub-array (RT-208). The strict gate's config is
 deliberately asymmetric (A_m ≠ SLA_nu, φ ≠ θ, N_H ≠ N_V, d_H ≠ d_V, ρ < 1,
 k = 8). `test_imt2020_pycraf_frozen_reference` compares the same two
 functions with pycraf 2.1.0 output frozen in
 `references/pycraf/imt2020_pycraf_reference.mat`; it needs no Python and
 never skips, so the M.2101 path is checked on every machine.
+`references/pycraf/make_pycraf_references.py` regenerates and checks both
+frozen files.
 
 ## Three parallel APIs — pick the right one
 

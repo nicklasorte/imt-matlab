@@ -50,6 +50,16 @@ function A_A = imt2020_composite_pattern(azim, elev, azim_i, elev_i, ...
     validateattributes(N_H,    {'numeric'}, {'integer','positive','scalar'});
     validateattributes(N_V,    {'numeric'}, {'integer','positive','scalar'});
 
+    % The element axes use dimensions 3 and 4, so inputs with more than two
+    % dimensions are evaluated as columns (red team RT-201).
+    outSize = [];
+    if ndims(azim) > 2 || ndims(elev) > 2 %#ok<ISMAT>
+        outSize = size(azim);
+        if isscalar(azim), outSize = size(elev); end
+        azim = azim(:);
+        elev = elev(:);
+    end
+
     A_E = imt2020_single_element_pattern( ...
         azim, elev, G_Emax, A_m, SLA_nu, phi_3db, theta_3db, k);
 
@@ -85,4 +95,7 @@ function A_A = imt2020_composite_pattern(azim, elev, azim_i, elev_i, ...
     AF   = (real(S).^2 + imag(S).^2) ./ (double(N_H) .* double(N_V));
 
     A_A  = A_E + 10 .* log10(1 + rho .* (AF - 1));
+    if ~isempty(outSize)
+        A_A = reshape(A_A, outSize);
+    end
 end

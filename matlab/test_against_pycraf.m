@@ -144,17 +144,8 @@ end
 % -------------------------------------------------------------------------
 
 function results = recordCase(results, name, label, azim_i, elev_i, A_M, A_P)
-    diff = A_M - A_P;
-    finiteMask = isfinite(diff);
-    if ~any(finiteMask(:))
-        maxAbsErr  = NaN;
-        meanAbsErr = NaN;
-        passed     = false;
-    else
-        maxAbsErr  = max(abs(diff(finiteMask)));
-        meanAbsErr = mean(abs(diff(finiteMask)));
-        passed     = maxAbsErr <= 1e-6;
-    end
+    [maxAbsErr, meanAbsErr, masksMatch] = patternError(A_M, A_P);
+    passed = masksMatch && maxAbsErr <= 1e-6;
 
     cs = struct('name', name, 'label', label, ...
         'azim_i', azim_i, 'elev_i', elev_i, ...
