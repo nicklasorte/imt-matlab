@@ -21,7 +21,7 @@ function r = numbers(r)
     num = 'MATLAB:validators:mustBeNumeric'; siz = 'MATLAB:validation:IncompatibleSize';
     p = imtAasDefaultParams();
     e = @(G) imt2020_single_element_pattern(0, 0, G, 30, 30, 65, 65);
-    r = expect(r, 'imt2020_single_element_pattern: gain is one real finite number', num, @() e('abc'));
+    r = expect(r, 'imt2020_single_element_pattern: gain is one real finite number', num, @() e('a'));
     r = expect(r, '  not complex', real_, @() e(1+2i));
     r = expect(r, '  not NaN or Inf', fin, @() e(NaN), @() e(Inf));
     r = expect(r, '  not empty or a matrix', siz, @() e([]), @() e([1 2; 3 4]));
