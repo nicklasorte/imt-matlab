@@ -6,15 +6,22 @@ function result = imtAasApplyEpreEnvelope(stats, offsets, applyOpts)
 %
 %   Builds the per-RE worst-case EIRP DENSITY envelope by adding the
 %   hottest 3GPP TS 38.214 Clause 4.1 per-RE EPRE boost (DM-RS or PT-RS,
-%   whichever is larger) on top of the streaming traffic aggregator's
-%   per-cell peak EIRP:
+%   whichever is larger) on top of a per-cell peak EIRP:
 %
 %       perRePeakEnvelope_dBm = STATS.max_dBm + OFFSETS.hottestBoostDb
 %
-%   STATS is the streaming traffic aggregator from runR23AasEirpCdfGrid and
-%   is READ-ONLY here: this function never writes back to it, so the
-%   traffic-only band-integrated path (stats / percentileMaps / power
-%   self-check) is untouched.
+%   STATS has to hold the FULL-DENSITY envelope: in each draw, the largest
+%   EIRP over the beams, with every beam at the full sector EIRP. One
+%   resource element carries one UE's beam at the full power density. The
+%   band-integrated traffic stats divide the power among the N UEs, so they
+%   read up to 10*log10(N) too low here (red team RT-801).
+%   runR23AasEirpCdfGrid passes the full-density envelope.
+%
+%   The result is in dBm per channel bandwidth: the EIRP that a whole channel
+%   would have at that density. Subtract 10*log10(bandwidth in MHz) for
+%   dBm/MHz.
+%
+%   STATS is READ-ONLY here.
 %
 %   POWER SEMANTICS (read this before using the output):
 %     The per-RE envelope is a per-RE EIRP DENSITY worst case, NOT a band-
@@ -77,7 +84,7 @@ function result = imtAasApplyEpreEnvelope(stats, offsets, applyOpts)
     csirsOffsetDb  = double(offsets.csirsOffsetDb);
 
     % ---- per-RE worst-case EIRP density envelope --------------------
-    % Constant-dB add on the per-cell traffic peak. STATS is read-only.
+    % Constant-dB add on the per-cell full-density peak. STATS is read-only.
     perRePeakEnvelope_dBm = stats.max_dBm + hottestBoostDb;
 
     % ---- optional per-RE-envelope percentile maps -------------------
@@ -108,6 +115,7 @@ function result = imtAasApplyEpreEnvelope(stats, offsets, applyOpts)
     result = struct();
     result.dmrsBoostDb             = double(offsets.dmrsBoostDb);
     result.ptrsBoostDb             = double(offsets.ptrsBoostDb);
+    result.ptrsBoostOverTotalDb    = getf(offsets, 'ptrsBoostOverTotalDb', []);
     result.csirsOffsetDb           = csirsOffsetDb;
     result.hottestBoostDb          = hottestBoostDb;
     result.perRePeakEnvelope_dBm   = perRePeakEnvelope_dBm;
@@ -115,14 +123,15 @@ function result = imtAasApplyEpreEnvelope(stats, offsets, applyOpts)
     result.csirsClassEnvelope_dBm  = csirsClassEnvelope_dBm;
     sectorPeakForNotes = getf(applyOpts, 'sectorEirpDbm', []);
     if isempty(sectorPeakForNotes)
-        sectorPeakText = '78.3 dBm';   % historical R23 baseline wording
+        sectorPeakText = '';
     else
-        sectorPeakText = sprintf('%.4g dBm', double(sectorPeakForNotes));
+        sectorPeakText = sprintf('%.4g dBm ', double(sectorPeakForNotes));
     end
     result.notes = ['per-RE worst-case EIRP density; power-conserving ', ...
         'over a slot/BW; NOT additive with the band-integrated dBm/MHz ', ...
         'CDF; may exceed the ', sectorPeakText, ...
-        ' band-integrated sector peak by design.'];
+        'band-integrated sector peak by design. One UE''s beam at the full ', ...
+        'power density, plus the EPRE boost.'];
     if isfield(offsets, 'specReference')
         result.specReference = offsets.specReference;
     else

@@ -276,7 +276,9 @@ function out = runR23AasEirpCdfGrid(varargin)
 %             .dmrsCdmGroupsNoData   1 | 2 | 3       (default 2)
 %             .includePtrs           logical        (default false)
 %             .dmrsTypeEnh           logical        (default false)
-%             .pdschLayers           1..8           (default 1, PT-RS only)
+%             .pdschLayers           1..8           (default 1, PT-RS only;
+%                                    warns when it's above the layers per UE
+%                                    in the run, see opts.layering)
 %             .epreRatioState        0 | 1          (default 0, PT-RS only)
 %             .csirsPowerOffsetSsDb  scalar dB      (default 0)
 %       The ITU band-integrated baseline (78.3 dBm/100 MHz sector EIRP)
@@ -285,8 +287,10 @@ function out = runR23AasEirpCdfGrid(varargin)
 %       are NOT added to stats / percentileMaps / the band-integrated CDF
 %       and are NOT fed into the band-integrated sector-peak self-check.
 %       Instead a SEPARATE per-RE worst-case EIRP DENSITY envelope is
-%       surfaced (out.epre.perRePeakEnvelope_dBm = stats.max_dBm +
-%       hottestBoostDb). That envelope is ALLOWED to exceed the 78.3 dBm
+%       surfaced: out.epre.perRePeakEnvelope_dBm = the largest EIRP of one
+%       beam at the full power density, plus hottestBoostDb. One resource
+%       element carries one UE's beam, so the 1/N power split of stats
+%       doesn't apply to it (red team RT-801). That envelope is ALLOWED to exceed the 78.3 dBm
 %       band-integrated sector peak by design (a hotter density on a
 %       boosted RE) and is not clamped to it. See imtAasEpreOffsets and
 %       imtAasApplyEpreEnvelope.
@@ -459,8 +463,9 @@ function out = runR23AasEirpCdfGrid(varargin)
 %       it does not shift the whole distribution down. The requested output
 %       percentile Pout maps to the always-on percentile
 %           Pon = 100 - (100 - Pout) / p
-%       (exact under eirp_percentile_maps); requested percentiles in the off
-%       region (Pon <= 0, i.e. Pout <= 100*(1-p)) take opts.activityOffFloorDbm.
+%       when all traffic lies above opts.activityOffFloorDbm; requested
+%       percentiles in the off region (Pon <= 0, i.e. Pout <= 100*(1-p))
+%       then take that floor. The maps are exact quantiles for any floor.
 %       p = 1 reproduces the raw percentileMaps exactly. p is geometry-
 %       independent, so this works for every aasGeometryPreset.
 %       opts.activityModel ('legacy' | 'frame', default 'legacy') selects
@@ -468,26 +473,29 @@ function out = runR23AasEirpCdfGrid(varargin)
 %           weighted grid can share ONE model:
 %           'legacy' (default) -> p = tddActivityFactor*networkLoadingFactor
 %               (byte-identical historical behaviour). When BOTH this layer
-%               and opts.ssb are enabled but p disagrees with the frame-
-%               budget alphaUe, a one-shot
+%               and opts.ssb are enabled but p disagrees with
+%               out.timeWeighted.alphaUe, a one-shot
 %               runR23AasEirpCdfGrid:activityModelMismatch warning fires
 %               (see imtAasActivityFrameConsistency).
 %           'frame'            -> p = alphaUe from the symbol-counted TS
 %               38.214 frame budget (imtAasDlFrameTimeBudget) -- the SAME
-%               budget the time-weighted grid uses -- and the off region
-%               radiates the always-on per-cell SSB sweep level instead of a
-%               scalar floor, so F(x) = (1-p)*sweepFloor(az,el) + p*F_on,
-%               consistent with timeWeighted.avg_dBm. The frame is
+%               budget the time-weighted grid uses. The rest of the time
+%               is the SSB sweep (alphaSweep) and idle (alphaIdle, at
+%               opts.activityOffFloorDbm). The mean is consistent with
+%               timeWeighted.avg_dBm. The frame is
 %               opts.ssb.timeBudget.frame when present, else a default frame
 %               with frame.ssb.L = sweep beam count and frame.csirsUe.numUes
 %               = numUesPerSector. With opts.ssb disabled, the default frame
 %               budget is still built for p, but the off floor falls back to
 %               the scalar opts.activityOffFloorDbm with an
 %               runR23AasEirpCdfGrid:activityFrameNoSweepFloor warning.
-%       opts.activityOffFloorUses ('timeAvg' | 'envelope', default
-%           'timeAvg') -> which per-cell SSB sweep level the 'frame' off
-%           region uses: 'timeAvg' = out.ssb.timeAvg_dBm, 'envelope' =
-%           out.ssb.envelope_dBm.
+%       opts.activityOffFloorUses ('perBeam' | 'timeAvg' | 'envelope',
+%           default 'perBeam') -> the levels of the sweep in the 'frame'
+%           model. The sweep radiates one beam at a time, so 'perBeam' has
+%           one level for each beam and signal bandwidth, each for its share
+%           of the time (red team RT-803). 'timeAvg' and 'envelope' put all
+%           the sweep time at one level, the mean or the largest over the
+%           beams. All levels are at the power of the signal's bandwidth.
 %       Fields (all default to nestedParams.bs / -Inf):
 %           opts.tddActivityFactor    finite scalar in (0,1] (default 0.75)
 %           opts.networkLoadingFactor finite scalar in (0,1] (default 0.20;
@@ -529,11 +537,12 @@ function out = runR23AasEirpCdfGrid(varargin)
 %                           weighted EIRP percentile maps (opt-in only; []
 %                           unless opts.activityWeightedCdf). Same shape as
 %                           percentileMaps with .values Naz x Nel x P in
-%                           dBm/100MHz, plus .activeFraction (p),
+%                           .units (dBm per channel width), plus .activeFraction (p),
 %                           .tddActivityFactor, .networkLoadingFactor,
 %                           .onPercentileEquivalent (Pon), .inOnRegion,
 %                           .offFloorDbm (scalar for 'legacy', per-cell
-%                           Naz x Nel SSB sweep floor for 'frame'),
+%                           Naz x Nel sweep level that .cellRegion compares
+%                           with for 'frame'),
 %                           .activityModel, .offFloorUses, .note and (frame
 %                           only) .frameBudget. The raw percentileMaps remain
 %                           the always-on peak distribution; gain maps are
@@ -604,10 +613,14 @@ function out = runR23AasEirpCdfGrid(varargin)
 %       .epre               per-RE EPRE-offset layer (TS 38.214 Clause
 %                           4.1) when opts.epre is enabled, else []:
 %                             .dmrsBoostDb / .ptrsBoostDb / .csirsOffsetDb
-%                             .hottestBoostDb = max(dmrsBoostDb, ptrsBoostDb)
+%                             .ptrsBoostOverTotalDb = ptrsBoostDb -
+%                                 10*log10(pdschLayers)
+%                             .hottestBoostDb = max(dmrsBoostDb,
+%                                 ptrsBoostOverTotalDb)
 %                             .perRePeakEnvelope_dBm  Naz x Nel per-RE
-%                                 worst-case EIRP density [dBm] =
-%                                 stats.max_dBm + hottestBoostDb (a
+%                                 worst-case EIRP density [dBm per channel
+%                                 width] = full-density maximum over beams
+%                                 and draws + hottestBoostDb (a
 %                                 SEPARATE quantity from the band-integrated
 %                                 maps; may exceed the 78.3 dBm sector peak)
 %                             .perRePeakPercentileMaps  percentile maps of
@@ -668,12 +681,16 @@ function out = runR23AasEirpCdfGrid(varargin)
 %                             .deltaVsBandIntegrated_dB  scalar headline,
 %                                 measured (perSubband peak density minus the
 %                                 band-integrated peak density); ~10*log10(N)
-%                             .deltaNominal_dB  nominal 10*log10(numBeams)
+%                             .deltaNominal_dB  nominal 10*log10(number of
+%                                 UEs). Layers of one UE count once.
 %                             .percentileMaps  Naz x Nel x P per-subband
 %                                 worst-case density [dBm/MHz] (same struct
 %                                 shape as the band-integrated percentileMaps)
 %                             .stats        streaming per-subband aggregator
-%                             .validity     single-beam-per-subband bound flag
+%                             .validity     single-beam-per-subband bound
+%                                 (the smallest UE allocation) and flag.
+%                                 Above it, the result overstates the EIRP.
+%                             .realizedNumBeams / .realizedNumUes  per draw
 %                             .config / .notes / .specReference
 %                           out.metadata.includesSubband / .subbandConfig
 %                           record whether the layer ran and the resolved
@@ -987,12 +1004,11 @@ function out = runR23AasEirpCdfGrid(varargin)
     % so this CDF view and the SSB time-weighted grid share ONE model: the
     % on-fraction becomes alphaUe and the off-region radiates the always-on
     % SSB sweep level instead of a scalar floor. activityOffFloorUses
-    % selects which sweep level the 'frame' off-region uses: 'timeAvg'
-    % (default, per-cell sweep time-average) or 'envelope' (per-cell sweep
-    % worst-case envelope).
+    % selects the sweep levels of the 'frame' model: 'perBeam' (default, one
+    % per beam), 'timeAvg' (the mean over beams), or 'envelope' (the largest).
     opts.activityWeightedCdf  = getOpt(opts, 'activityWeightedCdf', false);
     opts.activityModel        = getOpt(opts, 'activityModel',        'legacy');
-    opts.activityOffFloorUses = getOpt(opts, 'activityOffFloorUses', 'timeAvg');
+    opts.activityOffFloorUses = getOpt(opts, 'activityOffFloorUses', 'perBeam');
     opts.tddActivityFactor    = getOpt(opts, 'tddActivityFactor',    nestedParams.bs.tddActivityFactor);
     opts.networkLoadingFactor = getOpt(opts, 'networkLoadingFactor', nestedParams.bs.networkLoadingFactor);
     opts.activityOffFloorDbm  = getOpt(opts, 'activityOffFloorDbm',  -Inf);
@@ -1290,10 +1306,18 @@ function out = runR23AasEirpCdfGrid(varargin)
     % by imtAasSubbandEnvelope on the first loop iteration.
     subbandEnabled = isstruct(opts.subband) && ...
         isfield(opts.subband, 'enable') && opts.subband.enable;
-    if subbandEnabled
+    % opts.epre needs the same envelope: one resource element carries one
+    % UE's beam at the full power density (RT-801).
+    epreEnabled = isstruct(opts.epre) && isfield(opts.epre, 'enable') && opts.epre.enable;
+    fullDensityEnabled = subbandEnabled || epreEnabled;
+    if fullDensityEnabled
         subbandBwMHz   = double(params.bandwidthMHz);
         subbandBandOff = 10 * log10(subbandBwMHz);
-        subbandMHz     = getOpt(opts.subband, 'subbandMHz', 1);
+        if subbandEnabled
+            subbandMHz = getOpt(opts.subband, 'subbandMHz', 1);
+        else
+            subbandMHz = min(1, subbandBwMHz);
+        end
         subbandPercentiles = getOpt(opts.subband, 'percentiles', opts.percentiles);
         subbandPercentiles = double(subbandPercentiles(:).');
         % Dedicated histogram in the density domain: shift the band-integrated
@@ -1303,6 +1327,10 @@ function out = runR23AasEirpCdfGrid(varargin)
         subbandEdges = edges - subbandBandOff;
         NbinSub      = numel(subbandEdges) - 1;
         subbandBeamMin = inf; subbandBeamMax = -inf; subbandBeamSum = 0;   % RT-28
+        % UEs per draw, the smallest share of the channel that a UE has, and
+        % the most layers that one UE has (RT-810, RT-804).
+        subbandUeMin = inf; subbandUeMax = -inf; subbandUeSum = 0;
+        subbandMinShare = 1; maxLayersPerUe = 1;
         subbandStats = struct('azGrid',azGrid, 'elGrid',elGrid, 'binEdges',subbandEdges, ...
             'counts',zeros(Naz,Nel,NbinSub,'uint32'), 'sum_lin_mW',zeros(Naz,Nel), ...
             'min_dBm',inf(Naz,Nel), 'max_dBm',-inf(Naz,Nel), 'numMc',0, ...
@@ -1493,7 +1521,7 @@ function out = runR23AasEirpCdfGrid(varargin)
         % evaluates every beam at the FULL sector EIRP (no power split) so a
         % narrowband victim sees the best-aligned beam at full EPRE. Accumulates
         % into its OWN streaming histogram; `stats` is NOT touched. No RNG.
-        if subbandEnabled
+        if fullDensityEnabled
             subDrawCfg = subbandCfg;
             subDrawCfg.beamPrep = sectorOpts.beamPrep;
             subDraw = imtAasSubbandEnvelope(azGrid, elGrid, beams, params, subDrawCfg);
@@ -1505,6 +1533,14 @@ function out = runR23AasEirpCdfGrid(varargin)
             subbandBeamMin = min(subbandBeamMin, nbDraw);
             subbandBeamMax = max(subbandBeamMax, nbDraw);
             subbandBeamSum = subbandBeamSum + nbDraw;
+            % The layers of one UE use the same resource blocks, so the
+            % channel is divided among the UEs, not among the beams (RT-810).
+            [nUeDraw, minShareDraw, maxLayDraw] = ueSharesOfDraw(beams, params.sectorEirpDbm);
+            subbandUeMin = min(subbandUeMin, nUeDraw);
+            subbandUeMax = max(subbandUeMax, nUeDraw);
+            subbandUeSum = subbandUeSum + nUeDraw;
+            subbandMinShare = min(subbandMinShare, minShareDraw);
+            maxLayersPerUe  = max(maxLayersPerUe, maxLayDraw);
         end
 
         if computeGain
@@ -2152,21 +2188,17 @@ function out = runR23AasEirpCdfGrid(varargin)
     % Statistical "% of time" activity CDF computed POST-HOC from the
     % always-on histogram in `stats` (never mutated). The unconditional CDF
     % is  F(x) = (1-p)*[off floor] + p*F_on(x)  with point mass (1-p) at the
-    % off floor, so the requested output percentile Pout maps to the
-    % always-on percentile  Pon = 100 - (100 - Pout)/p  (exact under the
-    % first-bin-where-cdf>=target lookup in eirp_percentile_maps), and
-    % requested percentiles in the off region (Pon <= 0) take the off floor.
+    % off floor. imtAasActivityMixtureQuantile gives its exact quantiles.
     % This block runs AFTER the optional SSB sweep so the 'frame' model can
     % source p and the per-cell sweep off floor from the SAME frame budget /
     % out.ssb used by the time-weighted grid.
     %   activityModel='legacy' (default): p = tdd*load, off floor = the
     %       scalar opts.activityOffFloorDbm (byte-identical historical path).
     %   activityModel='frame'           : p = alphaUe from the TS 38.214
-    %       frame budget, off floor = the per-cell always-on SSB sweep level.
+    %       frame budget; the sweep mass sits at the level of each beam.
     if opts.activityWeightedCdf
         activityModel = lower(char(opts.activityModel));
         Pout          = opts.percentiles(:).';
-        [NazAw, NelAw, ~] = size(pmaps.values);
         frameBudget   = [];
 
         if strcmp(activityModel, 'frame')
@@ -2174,18 +2206,18 @@ function out = runR23AasEirpCdfGrid(varargin)
             % on-fraction is the UE-class duty cycle alphaUe (NOT tdd*load).
             sweepBeamCount = resolveSweepBeamCount(out, opts);
             frameCfg       = resolveActivityFrameCfg(opts, double(opts.numUesPerSector), sweepBeamCount);
+            frameCfg.channelBandwidth_MHz = double(params.bandwidthMHz);
             frameBudget    = imtAasDlFrameTimeBudget(frameCfg);
             p              = frameBudget.alphaUe;
-            % Off-region floor = the always-on SSB sweep level per cell.
-            useEnvelope = strcmpi(char(opts.activityOffFloorUses), 'envelope');
+            % The sweep radiates one beam at a time, and each signal has the
+            % power of its own bandwidth (RT-802, RT-803).
             if isfield(out, 'ssb') && isstruct(out.ssb)
-                if useEnvelope
-                    offFloor = out.ssb.envelope_dBm;
-                else
-                    offFloor = out.ssb.timeAvg_dBm;
-                end
+                [offFloor, atomLevels, atomWeights] = sweepAtoms(out.ssb, ...
+                    frameBudget, opts.activityOffFloorUses);
             else
-                offFloor = opts.activityOffFloorDbm;   % scalar fallback
+                offFloor    = opts.activityOffFloorDbm;   % scalar fallback
+                atomLevels  = {offFloor};
+                atomWeights = frameBudget.alphaSweep;
                 warning('runR23AasEirpCdfGrid:activityFrameNoSweepFloor', ...
                     ['activityModel=''frame'' with opts.ssb disabled: no per-cell ', ...
                      'SSB sweep floor is available, so off-region percentiles fall ', ...
@@ -2193,120 +2225,52 @@ function out = runR23AasEirpCdfGrid(varargin)
                      'opts.ssb to radiate the always-on sweep level in the off region.'], ...
                     opts.activityOffFloorDbm);
             end
+            atomLevels{end+1}  = opts.activityOffFloorDbm;      % idle, last
+            atomWeights(end+1) = 1 - p - sum(atomWeights);
+            atomWeights(end)   = max(atomWeights(end), 0);
         else
             % Legacy probability-of-transmission factor.
             p        = opts.tddActivityFactor * opts.networkLoadingFactor;
             offFloor = opts.activityOffFloorDbm;       % scalar off floor
-            % Warn once when BOTH the activity CDF and the SSB sweep are on
-            % but the legacy p disagrees with the frame-budget alphaUe.
-            if isstruct(opts.ssb) && isfield(opts.ssb, 'enable') && opts.ssb.enable
-                sweepBeamCount = resolveSweepBeamCount(out, opts);
-                cmpCfg = resolveActivityFrameCfg(opts, double(opts.numUesPerSector), sweepBeamCount);
-                cmpBud = imtAasDlFrameTimeBudget(cmpCfg);
-                cons   = imtAasActivityFrameConsistency(cmpBud, p);
+            atomLevels  = {offFloor};
+            atomWeights = 1 - p;
+            % Warn when the traffic share of this CDF isn't the one that the
+            % time-weighted grid of the same run uses (RT-806).
+            if isfield(out, 'timeWeighted')
+                cons   = imtAasActivityFrameConsistency(out.timeWeighted, p);
                 if ~cons.consistent
                     warning('runR23AasEirpCdfGrid:activityModelMismatch', ...
                         ['activityModel=''legacy'': the activity-weighted CDF ', ...
-                         'on-fraction p = tdd*load = %.4f disagrees with the ', ...
-                         'frame-budget alphaUe = %.4f (delta %.4f). This CDF and the ', ...
+                         'on-fraction p = tdd*load = %.4f disagrees with ', ...
+                         'timeWeighted.alphaUe = %.4f (delta %.4f). This CDF and the ', ...
                          'SSB time-weighted grid are then sourced from DIFFERENT ', ...
                          'activity factors. Set activityModel=''frame'' to reconcile ', ...
                          'both onto imtAasDlFrameTimeBudget.'], ...
-                        p, cmpBud.alphaUe, cons.deltaAlphaUe);
+                        p, cons.alphaUe, cons.deltaAlphaUe);
                 end
             end
         end
 
-        Pon    = 100 - (100 - Pout) ./ p;
-        % At Pout = 100*(1-p), the CDF has accumulated exactly the off-state
-        % mass, so the quantile is still the off floor. With p=1 there is no
-        % off-state mass, and p0 follows the raw empirical minimum.
-        % Pon within 1e-9 of 0 is the boundary itself (for example P85 with
-        % p = 0.75*0.2 = 0.15000000000000002): it belongs to the off atom
-        % (RT-37).
-        Pon(abs(Pon) < 1e-9) = 0;
-        onMask = Pon > 0 | p == 1;                     % requested pct in "on" region
-        if isscalar(offFloor)
-            awVals = repmat(offFloor, NazAw, NelAw, numel(Pout));
-        else
-            % Per-cell off floor (Naz x Nel) broadcast across percentiles.
-            awVals = repmat(offFloor, 1, 1, numel(Pout));
-        end
-        if any(onMask)
-            onMaps = eirp_percentile_maps(stats, Pon(onMask));   % reuse tested engine
-            awVals(:, :, onMask) = onMaps.values;                % NaN preserved for empty cells
-        end
+        % The percentile of the traffic-only CDF that each requested
+        % percentile maps to when all traffic lies above the off level.
+        Pon = 100 - (100 - Pout) ./ p;
+        Pon(abs(Pon) < 1e-9) = 0;                                   % RT-37
 
-        % Exact per-cell mixture quantile (RT-18). The CDF is
-        %   F(x) = (1-p) * 1[x >= floor] + p * F_on(x),
-        % with the off mass as an atom at the per-cell floor. The block
-        % above assumes the floor sits below every on value; where on-state
-        % bins lie below the floor (the 'frame' model's per-cell SSB sweep
-        % level, or a finite scalar floor), low percentiles come from those
-        % bins instead. Region per cell and percentile:
-        %   below floor : Pout/p <= 100*F_on(<floor) and F_on(<floor) > 0
-        %                 -> on quantile at Pout/p (bin mid < floor)
-        %   floor       : otherwise, if Pon <= 100*F_on(<=floor)
-        %   above floor : on quantile at Pon (the block above)
-        % With a floor below all on values (the default -Inf) F_on(<floor)
-        % = F_on(<=floor) = 0, so the result is identical to the block above.
-        awRegion = int8(onMask(:)).';
-        awRegion = repmat(reshape(awRegion, 1, 1, []), NazAw, NelAw, 1);
-        if p < 1
-            mids   = 0.5 .* (stats.binEdges(1:end-1) + stats.binEdges(2:end));
-            nBin   = numel(mids);
-            cnt    = double(reshape(stats.counts, NazAw * NelAw, nBin));
-            tot    = max(sum(cnt, 2), 1);
-            fCell  = repmat(offFloor(:), NazAw * NelAw / numel(offFloor), 1);
-            fLt    = sum(cnt .* (mids < fCell), 2) ./ tot;   % F_on(< floor)
-            fLe    = sum(cnt .* (mids <= fCell), 2) ./ tot;  % F_on(<= floor)
-            Pbelow = Pout ./ p;
-            needBelow = any(fLt > 0);
-            if needBelow
-                belowMaps = eirp_percentile_maps(stats, min(Pbelow, 100));
-            end
-            for j = 1:numel(Pout)
-                vals = reshape(awVals(:, :, j), [], 1);
-                reg  = reshape(awRegion(:, :, j), [], 1);
-                isBelow = (Pbelow(j) / 100 <= fLt) & (fLt > 0);
-                isFloor = ~isBelow & (Pon(j) / 100 <= fLe);
-                if needBelow && any(isBelow)
-                    bv = reshape(belowMaps.values(:, :, j), [], 1);
-                    vals(isBelow) = bv(isBelow);
-                end
-                vals(isFloor) = fCell(isFloor);
-                reg(isBelow)  = -1;
-                reg(isFloor)  = 0;
-                reg(~isBelow & ~isFloor) = 1;
-                awVals(:, :, j)   = reshape(vals, NazAw, NelAw);
-                awRegion(:, :, j) = reshape(reg, NazAw, NelAw);
-            end
-        end
-
-        % 'frame' model: exact three-part mixture (RT-32). The off mass
-        % (1 - alphaUe) splits into the SSB sweep (alphaSweep, at the
-        % per-cell sweep level) and idle (alphaIdle, nothing radiated, at
-        % opts.activityOffFloorDbm, default -Inf). Before 2026-12-02 the
-        % whole off mass sat at the sweep level, which read high and
-        % disagreed with timeWeighted.avg_dBm by a median of about 6 dB.
-        % cellRegion: -2 idle, -1 traffic below the sweep level, 0 sweep,
-        % +1 traffic at or above the sweep level.
+        % Exact per-cell quantiles of the traffic draws plus point masses for
+        % the time without traffic (RT-18, RT-32, RT-803, RT-809).
+        %   'legacy': one point mass, 1 - p at the off floor.
+        %   'frame' : one per sweep beam and signal bandwidth, plus idle.
+        % cellRegion: 1 traffic at or above the off or sweep level, -1
+        % traffic below it, 0 the off or sweep level itself, -2 idle.
+        [awVals, src] = imtAasActivityMixtureQuantile(stats, Pout, p, atomLevels, atomWeights);
+        awRegion = int8(ones(size(awVals)));
+        awRegion(src == 0 & awVals < offFloor) = -1;
+        awRegion(src > 0) = 0;
         if strcmp(activityModel, 'frame')
-            sweepLevel = offFloor;
-            idleFloor  = opts.activityOffFloorDbm;
-            [awVals, src] = imtAasActivityMixtureQuantile(stats, Pout, ...
-                frameBudget.alphaUe, {sweepLevel, idleFloor}, ...
-                [frameBudget.alphaSweep, frameBudget.alphaIdle]);
-            if isscalar(sweepLevel)
-                sweepCube = repmat(sweepLevel, NazAw, NelAw, numel(Pout));
-            else
-                sweepCube = repmat(sweepLevel, 1, 1, numel(Pout));
-            end
-            awRegion = int8(ones(size(awVals)));
-            awRegion(src == 0 & awVals < sweepCube) = -1;
-            awRegion(src == 1) = 0;
-            awRegion(src == 2) = -2;
-            onMask = squeeze(any(any(src == 0, 1), 2)).';
+            awRegion(src == numel(atomWeights)) = -2;
+            onMask = reshape(any(any(src == 0, 1), 2), 1, []);
+        else
+            onMask = Pon > 0 | p == 1;             % requested pct in "on" region
         end
 
         awMaps = struct( ...
@@ -2338,26 +2302,35 @@ function out = runR23AasEirpCdfGrid(varargin)
     % percentileMaps / selfCheck / out.ssb / out.timeWeighted: the band-
     % integrated ITU baseline (78.3 dBm/100 MHz) is preserved exactly. The
     % EPRE layer surfaces only the SEPARATE per-RE worst-case density
-    % envelope (perRePeakEnvelope_dBm = stats.max_dBm + hottestBoostDb),
+    % envelope (the largest EIRP of one beam at the full power density, plus
+    % hottestBoostDb, RT-801),
     % which is ALLOWED to exceed the band-integrated sector peak by design
     % and is deliberately EXCLUDED from the band-integrated self-check.
-    if isstruct(opts.epre) && isfield(opts.epre, 'enable') && opts.epre.enable
+    if epreEnabled
         epreOffsets = imtAasEpreOffsets(opts.epre);
-        epreApplyOpts = struct('percentiles', opts.percentiles);
-        if isfield(opts, 'band') && ~isempty(opts.band)
-            % Band option: let the notes quote the actual sector peak.
-            epreApplyOpts.sectorEirpDbm = params.sectorEirpDbm;
+        epreApplyOpts = struct('percentiles', opts.percentiles, ...
+            'sectorEirpDbm', params.sectorEirpDbm);
+        if epreOffsets.config.includePtrs && epreOffsets.config.pdschLayers > maxLayersPerUe
+            warning('runR23AasEirpCdfGrid:epreLayersMismatch', ...
+                ['opts.epre.pdschLayers = %d, but no UE in this run has more than ' ...
+                 '%d layer(s). Set opts.layering to the same number of layers.'], ...
+                epreOffsets.config.pdschLayers, maxLayersPerUe);
         end
         if isfield(out, 'ssb') && isstruct(out.ssb) && ...
                 isfield(out.ssb, 'envelope_dBm') && ~isempty(out.ssb.envelope_dBm)
             % CSI-RS-class offset rides the sweep-class envelope only.
             epreApplyOpts.sweepEnvelope_dBm = out.ssb.envelope_dBm;
         end
-        epreResult = imtAasApplyEpreEnvelope(stats, epreOffsets, epreApplyOpts);
+        % The full-density envelope, back in dBm per channel bandwidth.
+        fullStats          = subbandStats;
+        fullStats.binEdges = edges;
+        fullStats.max_dBm  = subbandStats.max_dBm + subbandBandOff;
+        epreResult = imtAasApplyEpreEnvelope(fullStats, epreOffsets, epreApplyOpts);
 
         epre = struct();
         epre.dmrsBoostDb             = epreResult.dmrsBoostDb;
         epre.ptrsBoostDb             = epreResult.ptrsBoostDb;
+        epre.ptrsBoostOverTotalDb    = epreResult.ptrsBoostOverTotalDb;
         epre.csirsOffsetDb           = epreResult.csirsOffsetDb;
         epre.hottestBoostDb          = epreResult.hottestBoostDb;
         epre.perRePeakEnvelope_dBm   = epreResult.perRePeakEnvelope_dBm;
@@ -2527,24 +2500,20 @@ function out = runR23AasEirpCdfGrid(varargin)
         % (tiny, over many draws) grid-miss, so deltaMeasured ~ 10*log10(N).
         perSubbandPeak_dBmPerMHz = params.sectorEirpDbm - subbandBandOff;
         subMaxVal = max(subbandStats.max_dBm(:));
-        % Beam-count basis (RT-28). With a fixed N and no layering / PRB
-        % beam drops, every draw has numBeams beams and the historical
-        % nominal values are kept exactly. Otherwise the delta reference
-        % uses the realized MEAN beam count (equal split) and the validity
-        % bound uses the realized MAX (narrowest allocation in any draw).
-        realizedMean = subbandBeamSum / max(numMc, 1);
-        realizedFixed = (subbandBeamMin == numBeams) && (subbandBeamMax == numBeams);
+        % UE-count basis (RT-28, RT-810). With a fixed N, every draw has N
+        % UEs and the nominal values are kept exactly. Otherwise the delta
+        % reference uses the realized MEAN number of UEs (equal split). The
+        % validity bound is the narrowest allocation of any UE in any draw.
+        realizedMean = subbandUeSum / max(numMc, 1);
+        realizedFixed = (subbandUeMin == numBeams) && (subbandUeMax == numBeams);
         if realizedFixed
             refBeamPeakDbm = perBeamPeakEirpDbm;
             deltaNominal_dB = 10 * log10(numBeams);
-            boundBeams = numBeams;
-            beamBasis = 'nominal (every draw had numBeams beams)';
+            beamBasis = 'nominal (every draw had numBeams UEs)';
         else
             refBeamPeakDbm = params.sectorEirpDbm - 10 * log10(realizedMean);
             deltaNominal_dB = 10 * log10(realizedMean);
-            boundBeams = subbandBeamMax;
-            beamBasis = ['realized: delta uses the mean beam count, the ' ...
-                'validity bound uses the max beam count over draws'];
+            beamBasis = 'realized: delta uses the mean number of UEs over draws';
         end
         if ~isfinite(subMaxVal)
             deltaMeasured_dB = NaN;
@@ -2560,20 +2529,24 @@ function out = runR23AasEirpCdfGrid(varargin)
         subband.deltaNominal_dB           = deltaNominal_dB;
         subband.percentileMaps            = subPmaps;
         subband.stats                     = subbandStats;
-        % Validity bound uses the beam count basis above (RT-28).
-        boundMHz = subbandBwMHz / max(boundBeams, 1);
+        boundMHz = subbandBwMHz * subbandMinShare;
         subband.realizedNumBeams = struct('min', subbandBeamMin, ...
-            'mean', realizedMean, 'max', subbandBeamMax);
+            'mean', subbandBeamSum / max(numMc, 1), 'max', subbandBeamMax);
+        subband.realizedNumUes = struct('min', subbandUeMin, ...
+            'mean', realizedMean, 'max', subbandUeMax);
         subband.numBeamsBasis = beamBasis;
         subband.validity = struct( ...
             'subbandMHz',                   double(subbandMHz), ...
             'bandwidthMHz',                 subbandBwMHz, ...
-            'numBeams',                     boundBeams, ...
+            'numBeams',                     subbandBeamMax, ...
+            'numUes',                       subbandUeMax, ...
+            'smallestUeShare',              subbandMinShare, ...
             'singleBeamPerSubbandBoundMHz', boundMHz, ...
             'spansMultipleUeAllocations',   double(subbandMHz) > boundMHz + 1e-12, ...
             'note', ['single-beam worst case valid when subbandMHz <= ', ...
-                     'bandwidthMHz / numBeams; above the bound the sub-band ', ...
-                     'spans >1 UE allocation and the worst case is optimistic.']);
+                     'the smallest UE allocation (bandwidthMHz x smallestUeShare); ', ...
+                     'above it the sub-band spans >1 UE allocation and the ', ...
+                     'result overstates the EIRP.']);
         subband.config = struct( ...
             'subbandMHz',           double(subbandMHz), ...
             'bandwidthMHz',         subbandBwMHz, ...
@@ -3422,24 +3395,81 @@ end
 
 function u = validateActivityOffFloorUses(u)
 %VALIDATEACTIVITYOFFFLOORUSES Read + validate opts.activityOffFloorUses.
-%   Default 'timeAvg'. Allowed (case-insensitive): 'timeAvg' (per-cell SSB
-%   sweep time-average) and 'envelope' (per-cell SSB sweep worst-case
-%   envelope). Only consulted by the 'frame' activity model. Errors with id
+%   Default 'perBeam' (one level per sweep beam). Also allowed
+%   (case-insensitive): 'timeAvg' (one level, the per-cell mean over the
+%   beams) and 'envelope' (one level, the per-cell largest). Only consulted by the 'frame' activity model. Errors with id
 %   'runR23AasEirpCdfGrid:invalidActivityOffFloorUses'.
     if isstring(u) && isscalar(u)
         u = char(u);
     end
     if ~ischar(u)
         error('runR23AasEirpCdfGrid:invalidActivityOffFloorUses', ...
-            'opts.activityOffFloorUses must be a char/string scalar (''timeAvg'' or ''envelope'').');
+            'opts.activityOffFloorUses must be ''perBeam'', ''timeAvg'', or ''envelope''.');
     end
-    if strcmpi(u, 'timeavg')
+    if strcmpi(u, 'perbeam')
+        u = 'perBeam';
+    elseif strcmpi(u, 'timeavg')
         u = 'timeAvg';
     elseif strcmpi(u, 'envelope')
         u = 'envelope';
     else
         error('runR23AasEirpCdfGrid:invalidActivityOffFloorUses', ...
-            'opts.activityOffFloorUses must be ''timeAvg'' or ''envelope'' (got ''%s'').', u);
+            ['opts.activityOffFloorUses must be ''perBeam'', ''timeAvg'', or ' ...
+             '''envelope'' (got ''%s'').'], u);
+    end
+end
+
+function [level, levels, weights] = sweepAtoms(ssb, budget, uses)
+%SWEEPATOMS Point masses of the SSB sweep for the 'frame' activity model.
+%   'perBeam' gives one point mass per beam and per distinct signal
+%   bandwidth: the sweep radiates one beam at a time, so a direction sees
+%   the beam that points at it for 1/L of the sweep time, not the average
+%   all the time (RT-803). 'timeAvg' and 'envelope' put the whole sweep time
+%   at one level. LEVEL is the single level that cellRegion compares with.
+    cls = budget.sweepClasses;
+    if isempty(cls)
+        level = ssb.timeAvg_dBm; levels = {}; weights = [];
+        return;
+    end
+    level = ssb.timeAvg_dBm + 10 * log10(budget.alphaSweepPower / budget.alphaSweep);
+    switch lower(uses)
+        case 'timeavg'
+            levels = {level}; weights = budget.alphaSweep;
+        case 'envelope'
+            level  = ssb.envelope_dBm + 10 * log10(budget.sweepPeakPowerFraction);
+            levels = {level}; weights = budget.alphaSweep;
+        otherwise
+            % Signals of the same bandwidth share a level.
+            [f, ~, k] = unique([cls.powerFraction]);
+            a = accumarray(k(:), [cls.alpha].').';
+            L = size(ssb.perBeamEirpDbm, 3);
+            levels = cell(1, L * numel(f)); weights = zeros(1, L * numel(f));
+            for i = 1:numel(f)
+                for b = 1:L
+                    n = (i - 1) * L + b;
+                    levels{n}  = ssb.perBeamEirpDbm(:, :, b) + 10 * log10(f(i));
+                    weights(n) = a(i) / L;
+                end
+            end
+    end
+end
+
+function [numUes, minShare, maxLayers] = ueSharesOfDraw(beams, sectorEirpDbm)
+%UESHARESOFDRAW UE count, smallest share of the channel, and most layers per UE.
+    n  = numel(beams.steerAzDeg);
+    ue = (1:n).';
+    if isfield(beams, 'layerUeIndex') && numel(beams.layerUeIndex) == n
+        [~, ~, ue] = unique(beams.layerUeIndex(:));
+    end
+    layers = accumarray(ue(:), 1);
+    numUes = numel(layers);
+    maxLayers = max(layers);
+    if isfield(beams, 'perBeamPeakEirpDbm') && ~isempty(beams.perBeamPeakEirpDbm)
+        % Constant power density: a UE's share of the power is its share of
+        % the channel.
+        minShare = min(accumarray(ue(:), 10.^((beams.perBeamPeakEirpDbm(:) - sectorEirpDbm) / 10)));
+    else
+        minShare = 1 / numUes;
     end
 end
 
@@ -3497,9 +3527,11 @@ function s = activityModelNote(model)
     if strcmp(model, 'frame')
         s = ['Frame-budget activity model: three-part mixture from ', ...
              'imtAasDlFrameTimeBudget (TS 38.214 symbol counting): ', ...
-             'F(x) = alphaIdle*1[x >= idle floor] + alphaSweep*1[x >= SSB ', ...
-             'sweep level] + alphaUe*F_on(traffic). Its linear mean equals ', ...
-             'timeWeighted.avg_dBm when the idle floor is -Inf. NOT a flat ', ...
+             'F(x) = alphaIdle*1[x >= idle floor] + alphaSweep*(sweep ', ...
+             'levels) + alphaUe*F_on(traffic). By default the sweep has one level ', ...
+             'per beam and signal bandwidth. Its linear mean equals ', ...
+             'timeWeighted.avg_dBm when the idle floor is -Inf (not with ', ...
+             'activityOffFloorUses = ''envelope''). NOT a flat ', ...
              'dB shift.'];
     else
         s = ['Probability-of-transmission activity model (p = tdd*load); ', ...
@@ -3666,6 +3698,9 @@ function ssb = resolveSsbOpts(raw)
     end
     ssb = raw;
     if ~isfield(ssb, 'enable') || isempty(ssb.enable); ssb.enable = true; end
+    if isfield(ssb, 'timeBudget') && ~isempty(ssb.timeBudget)
+        imtAasCheckTimeBudget(ssb.timeBudget);      % sweep on or off (RT-608, RT-807)
+    end
     ssb.enable = logical(ssb.enable);
 end
 

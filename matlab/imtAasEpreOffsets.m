@@ -54,9 +54,16 @@ function offsets = imtAasEpreOffsets(cfg)
 %     .dmrsBoostDb     DM-RS EPRE boost over PDSCH data EPRE [dB] (>= 0)
 %     .ptrsBoostDb     PT-RS EPRE over PDSCH per-layer EPRE [dB] (0 when
 %                      .includePtrs is false)
+%     .ptrsBoostOverTotalDb  PT-RS EPRE over the EPRE of all PDSCH layers
+%                      together [dB]: ptrsBoostDb - 10*log10(pdschLayers).
+%                      The PT-RS port sends on one layer's behalf, so its
+%                      boost only uses the power of the other layers.
 %     .csirsOffsetDb   powerControlOffsetSS passthrough [dB]
-%     .hottestBoostDb  max(dmrsBoostDb, ptrsBoostDb) -- the hottest occupied
-%                      RE, used to build the per-RE worst-case envelope
+%     .hottestBoostDb  max(dmrsBoostDb, ptrsBoostOverTotalDb) -- the hottest
+%                      occupied RE, used to build the per-RE worst-case
+%                      envelope. The envelope holds the EPRE of all layers,
+%                      so the per-layer PT-RS boost can't be added to it
+%                      (red team RT-804)
 %     .config          resolved CFG (echoed, with defaults applied)
 %     .specReference   citation string
 %
@@ -177,7 +184,12 @@ function offsets = imtAasEpreOffsets(cfg)
     csirsOffsetDb = double(csirsPowerOffsetSsDb);
 
     % ---- hottest occupied RE ----------------------------------------
-    hottestBoostDb = max(dmrsBoostDb, ptrsBoostDb);
+    if includePtrs
+        ptrsBoostOverTotalDb = ptrsBoostDb - 10 * log10(double(pdschLayers));
+    else
+        ptrsBoostOverTotalDb = 0;
+    end
+    hottestBoostDb = max(dmrsBoostDb, ptrsBoostOverTotalDb);
 
     % ---- resolved config (auditable) --------------------------------
     config = struct();
@@ -193,6 +205,7 @@ function offsets = imtAasEpreOffsets(cfg)
     offsets = struct();
     offsets.dmrsBoostDb    = dmrsBoostDb;
     offsets.ptrsBoostDb    = ptrsBoostDb;
+    offsets.ptrsBoostOverTotalDb = ptrsBoostOverTotalDb;
     offsets.csirsOffsetDb  = csirsOffsetDb;
     offsets.hottestBoostDb = hottestBoostDb;
     offsets.config         = config;

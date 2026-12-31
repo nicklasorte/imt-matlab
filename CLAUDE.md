@@ -153,9 +153,13 @@ modules that reuse the existing antenna engine
   collapses them onto two spatial classes (`sweep`: SSB+SIB1+CSS-PDCCH+TRS;
   `ue`: PDSCH+USS-PDCCH+per-UE CSI-RS), returning `alphaSweep` / `alphaUe`
   / `alphaIdle`.
-- `imtAasTimeWeightedGrid.m` — `Pbar = alphaSweep*S + alphaUe*T` (linear),
-  with `avg_dBm` (time-average) and `peak_dBm = max(stats.max_dBm,
-  ssb.envelope_dBm)` (worst-case envelope, NOT a power sum).
+- `imtAasTimeWeightedGrid.m` — `Pbar = alphaSweepPower*S + alphaUe*T`
+  (linear), with `avg_dBm` (time-average) and `peak_dBm` (worst-case
+  envelope of `stats.max_dBm` and the scaled `ssb.envelope_dBm`, NOT a power
+  sum). A sweep signal has the power of its own bandwidth at the traffic's
+  power density (SSB: 7.2 of 100 MHz, RT-802). `out.ssb` itself stays at the
+  full sector EIRP, which is a density, not a channel power.
+- `imtAasCheckTimeBudget.m` — errors on unknown, mixed, or non-struct budgets.
 - `imtAasSsbOption.m` — builds the sweep tiers and drives the two above.
 
 **Hard invariant: `opts.ssb` never mutates `stats` or `percentileMaps`.**
@@ -180,12 +184,15 @@ one-function-per-file modules with no new antenna math:
 
 - `imtAasEpreOffsets.m` — pure, deterministic Clause 4.1 table lookup
   returning `dmrsBoostDb`, `ptrsBoostDb`, `csirsOffsetDb`,
-  `hottestBoostDb = max(dmrsBoostDb, ptrsBoostDb)`, plus a resolved config
-  and `specReference`. No antenna math, no RNG.
-- `imtAasApplyEpreEnvelope.m` — reads the streaming `stats` **read-only** and
-  returns the per-RE worst-case envelope
-  `perRePeakEnvelope_dBm = stats.max_dBm + hottestBoostDb`, optional
-  per-RE-envelope percentile maps (computed on a COPY of `stats` whose bin
+  `hottestBoostDb = max(dmrsBoostDb, ptrsBoostOverTotalDb)`, plus a resolved
+  config and `specReference`. The PT-RS boost is per layer; over all layers
+  it's `ptrsBoostDb - 10*log10(pdschLayers)`, close to 0 dB (RT-804). No antenna math, no RNG.
+- `imtAasApplyEpreEnvelope.m` — reads a **full-density** aggregator (the
+  sub-band one, in dBm per channel width; the runner accumulates it when
+  `opts.epre` or `opts.subband` is on) and returns the per-RE worst-case
+  envelope, its `max_dBm + hottestBoostDb`. Don't pass the traffic `stats`:
+  their 1/N split made the result up to 10·log10(N) too low (RT-801). Optional
+  per-RE-envelope percentile maps (computed on a COPY whose bin
   edges are shifted by `hottestBoostDb`), and a CSI-RS-class envelope when a
   sweep envelope is supplied.
 
@@ -404,10 +411,10 @@ density-domain bin edges) and attaches only NEW fields (`out.subband`,
 - **`~10·log10(N)` delta.** `out.subband.deltaVsBandIntegrated_dB` (measured
   at the co-located per-subband-hottest cell so grid-miss cancels) ≈
   `10·log10(N)` within `0.1` dB; `deltaNominal_dB == 10·log10(N)` exactly
-  when every draw has N beams. With layering, a variable UE count, or
-  zero-share PRB beams, the delta reference uses the realized mean beam
-  count and the validity bound the realized maximum
-  (`out.subband.realizedNumBeams`, `.numBeamsBasis`).
+  when every draw has N UEs. With a variable UE count or zero-share PRB
+  beams, the delta reference uses the realized mean number of UEs. Layers of
+  one UE share its bandwidth, so they count once (RT-810;
+  `out.subband.realizedNumUes`, `.realizedNumBeams`, `.numBeamsBasis`).
 - **Power-split-independent.** Because a narrowband victim sees one beam at
   full EPRE, the per-subband density depends **only on the beam
   directions** — it is identical with vs without `opts.prbWeighting` (no-RNG
@@ -415,9 +422,10 @@ density-domain bin edges) and attaches only NEW fields (`out.subband`,
   no longer appears in the envelope) and with vs without the `opts.layering` power split (fixed
   rank 1 / spread 0, identity expansion), same seed. It **does** use the
   layer-expanded `L` directions, so it composes with `opts.layering`.
-- **Validity bound.** `subbandMHz > bandwidthMHz / N` sets the
+- **Validity bound.** A `subbandMHz` above the smallest UE allocation
+  (`bandwidthMHz / N` for equal shares) sets the
   `out.subband.validity.spansMultipleUeAllocations` flag (sub-band would span
-  >1 UE allocation; single-beam worst case is optimistic); validate `0 <
+  >1 UE allocation; the result overstates the EIRP); validate `0 <
   subbandMHz <= bandwidthMHz` (`imtAasSubbandEnvelope:invalidSubbandMHz`).
 
 The **band-integrated ITU result (78.3 dBm/100 MHz sector EIRP) remains the

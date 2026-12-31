@@ -7,7 +7,7 @@ function tw = imtAasTimeWeightedGrid(stats, ssb, timeBudget)
 %   grid into a single per-direction TIME-AVERAGE EIRP grid using the
 %   duty-cycle weights from the DL frame time budget:
 %
-%       Pbar = alphaSweep * S  +  alphaUe * T            (linear mW)
+%       Pbar = alphaSweepPower * S  +  alphaUe * T       (linear mW)
 %
 %   where
 %       S = 10.^(SSB.timeAvg_dBm / 10)   sweep conditional mean (mean over
@@ -18,6 +18,12 @@ function tw = imtAasTimeWeightedGrid(stats, ssb, timeBudget)
 %   alphaSweep / alphaUe are the fraction of OFDM symbols spent in the
 %   sweep and UE classes; the remaining alphaIdle is idle/UL time that
 %   radiates no power, hence Pbar is the true time-average (NOT a peak).
+%
+%   SSB holds each sweep beam at the full sector EIRP, as if it filled the
+%   channel. A sweep signal is narrower than that: an SS/PBCH block is 240
+%   subcarriers wide, or 7.2 MHz at 30 kHz. alphaSweepPower weights each
+%   signal's time by the share of the channel that it fills, at the power
+%   density of the traffic (red team RT-802). See imtAasDlFrameTimeBudget.
 %
 %   STATS and SSB must share the same (az, el) grid. STATS is the streaming
 %   traffic aggregator from runR23AasEirpCdfGrid; it is READ-ONLY here.
@@ -31,18 +37,20 @@ function tw = imtAasTimeWeightedGrid(stats, ssb, timeBudget)
 %     * Otherwise -> the legacy simple budget (back-compat). Fields:
 %         .numSSB (default SSB.numBeams) .symbolsPerSSB (4)
 %         .ssbScs_kHz (30) .ssbPeriod_ms (20) .dlFraction (0.75)
-%         .loadFactor (0.20)
-%       with
+%         .loadFactor (0.20) .channelBandwidth_MHz (100)
+%       The sweep holds only the SS/PBCH blocks (240 subcarriers), with
 %         alphaSweep = min(numSSB*symbolsPerSSB*Tsym/(ssbPeriod_ms*1e-3), dlFraction)
 %         alphaUe    = max(dlFraction - alphaSweep, 0) * loadFactor
 %
 %   Output TW struct:
 %     .avg_dBm         10*log10(Pbar)                       [dBm], Naz x Nel
-%     .peak_dBm        max(STATS.max_dBm, SSB.envelope_dBm) [dBm], Naz x Nel
+%     .peak_dBm        max(STATS.max_dBm, SSB.envelope_dBm + the power
+%                      fraction of the widest sweep signal) [dBm], Naz x Nel
 %                      (worst-case envelope: the higher of the traffic peak
 %                      and the sweep peak per direction, NOT a power sum)
-%     .sweepShareOfAvg alphaSweep*S ./ max(Pbar, realmin)   in [0,1]
+%     .sweepShareOfAvg alphaSweepPower*S ./ max(Pbar, realmin)  in [0,1]
 %     .alphaSweep .alphaUe .alphaIdle   scalar duty-cycle fractions
+%     .alphaSweepPower .sweepPeakPowerFraction  scalars, see above
 %     .budget          full imtAasDlFrameTimeBudget output (frame path only)
 %     .timeBudget      resolved summary (.path 'frame'|'legacy' + alphas)
 %   Back-compat ALIASES (also set):
@@ -55,10 +63,7 @@ function tw = imtAasTimeWeightedGrid(stats, ssb, timeBudget)
     if nargin < 3 || isempty(timeBudget)
         timeBudget = struct();
     end
-    if ~isstruct(timeBudget)
-        error('imtAasTimeWeightedGrid:badTimeBudget', ...
-            'TIMEBUDGET must be a struct (or [] for defaults).');
-    end
+    imtAasCheckTimeBudget(timeBudget);      % unknown, mixed, or bad fields
 
     % ---- grids must agree -------------------------------------------
     assertSameGrid(stats, ssb);
@@ -68,15 +73,7 @@ function tw = imtAasTimeWeightedGrid(stats, ssb, timeBudget)
     T = stats.mean_lin_mW;               % traffic conditional mean
 
     % ---- resolve duty-cycle fractions -------------------------------
-    % Unknown timeBudget fields fail closed on both paths (RT-33).
-    knownTb = {'frame', 'numSSB', 'symbolsPerSSB', 'ssbScs_kHz', ...
-        'ssbPeriod_ms', 'dlFraction', 'loadFactor'};
-    badTb = setdiff(fieldnames(timeBudget), knownTb);
-    if ~isempty(badTb)
-        error('imtAasTimeWeightedGrid:unknownTimeBudgetField', ...
-            'Unknown timeBudget field(s): %s.', strjoin(badTb.', ', '));
-    end
-    if isfield(timeBudget, 'frame') && isstruct(timeBudget.frame)
+    if isfield(timeBudget, 'frame')
         frame = timeBudget.frame;
         % Default the sweep beam count and per-UE count from the caller's
         % actual geometry (so the symbol accounting matches the radiated
@@ -94,6 +91,8 @@ function tw = imtAasTimeWeightedGrid(stats, ssb, timeBudget)
         alphaSweep = budget.alphaSweep;
         alphaUe    = budget.alphaUe;
         alphaIdle  = budget.alphaIdle;
+        alphaSweepPower   = budget.alphaSweepPower;
+        peakPowerFraction = budget.sweepPeakPowerFraction;
 
         % Build field-by-field (a struct value as a struct() argument can
         % be misinterpreted as a struct-array spec).
@@ -111,6 +110,7 @@ function tw = imtAasTimeWeightedGrid(stats, ssb, timeBudget)
         ssbPeriod_ms  = getf(timeBudget, 'ssbPeriod_ms',  20);
         dlFraction    = getf(timeBudget, 'dlFraction',    0.75);
         loadFactor    = getf(timeBudget, 'loadFactor',    0.20);
+        channelMHz    = getf(timeBudget, 'channelBandwidth_MHz', 100);
 
         isNonNeg = @(v) isnumeric(v) && isreal(v) && isscalar(v) && isfinite(v) && v >= 0;
         if ~(isNonNeg(numSSB) && isNonNeg(symbolsPerSSB))
@@ -128,6 +128,10 @@ function tw = imtAasTimeWeightedGrid(stats, ssb, timeBudget)
             error('imtAasTimeWeightedGrid:invalidFraction', ...
                 'dlFraction and loadFactor must be finite scalars in [0, 1].');
         end
+        if ~(isNonNeg(channelMHz) && channelMHz > 0)
+            error('imtAasTimeWeightedGrid:invalidBandwidth', ...
+                'channelBandwidth_MHz must be finite and positive.');
+        end
         mu          = log2(ssbScs_kHz / 15);
         slotsPerSec = 2^mu * 1000;
         symRate     = slotsPerSec * 14;
@@ -136,25 +140,31 @@ function tw = imtAasTimeWeightedGrid(stats, ssb, timeBudget)
         alphaSweep = min(numSSB * symbolsPerSSB * Tsym / (ssbPeriod_ms * 1e-3), dlFraction);
         alphaUe    = max(dlFraction - alphaSweep, 0) * loadFactor;
         alphaIdle  = max(1 - alphaSweep - alphaUe, 0);
+        ssbMHz            = 240 * ssbScs_kHz / 1000;        % TS 38.211 7.4.3.1
+        peakPowerFraction = min(ssbMHz, channelMHz) / channelMHz * (alphaSweep > 0);
+        alphaSweepPower   = alphaSweep * peakPowerFraction;
 
         budget = [];
         resolvedTb = struct('path', 'legacy', ...
             'alphaSweep', alphaSweep, 'alphaUe', alphaUe, 'alphaIdle', alphaIdle, ...
             'numSSB', numSSB, 'symbolsPerSSB', symbolsPerSSB, ...
             'ssbScs_kHz', ssbScs_kHz, 'ssbPeriod_ms', ssbPeriod_ms, ...
-            'dlFraction', dlFraction, 'loadFactor', loadFactor);
+            'dlFraction', dlFraction, 'loadFactor', loadFactor, ...
+            'channelBandwidth_MHz', channelMHz);
     end
 
     % ---- time-weighted average power --------------------------------
-    Pbar = alphaSweep .* S + alphaUe .* T;
+    Pbar = alphaSweepPower .* S + alphaUe .* T;
 
     tw = struct();
     tw.avg_dBm         = 10 .* log10(Pbar);
-    tw.peak_dBm        = max(stats.max_dBm, ssb.envelope_dBm);
-    tw.sweepShareOfAvg = (alphaSweep .* S) ./ max(Pbar, realmin);
+    tw.peak_dBm        = max(stats.max_dBm, ssb.envelope_dBm + 10 * log10(peakPowerFraction));
+    tw.sweepShareOfAvg = (alphaSweepPower .* S) ./ max(Pbar, realmin);
     tw.alphaSweep      = alphaSweep;
     tw.alphaUe         = alphaUe;
     tw.alphaIdle       = alphaIdle;
+    tw.alphaSweepPower        = alphaSweepPower;
+    tw.sweepPeakPowerFraction = peakPowerFraction;
     if ~isempty(budget)
         tw.budget = budget;
     end

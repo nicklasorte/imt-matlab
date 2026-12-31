@@ -86,8 +86,11 @@ function result = imtAasSubbandEnvelope(azGridDeg, elGridDeg, beams, params, cfg
 %       .subbandMHz / .bandwidthMHz scalars [MHz]
 %       .numBeams                   scalar (numel of the beam set used)
 %       .validity                   struct: single-beam-per-subband bound
-%                                   subbandMHz <= bandwidthMHz / numBeams and
-%                                   the spansMultipleUeAllocations flag.
+%                                   subbandMHz <= bandwidthMHz / numUes and
+%                                   the spansMultipleUeAllocations flag. The
+%                                   layers of one UE (BEAMS.layerUeIndex)
+%                                   share its bandwidth, so they count once.
+%                                   Assumes equal shares.
 %       .config                     resolved config (audit).
 %       .notes                      narrowband-worst-case caveat string.
 %       .specReference              citation string.
@@ -167,18 +170,23 @@ function result = imtAasSubbandEnvelope(azGridDeg, elGridDeg, beams, params, cfg
     % The single-beam worst case holds when N disjoint sub-bands fit under
     % equal split, i.e. subbandMHz <= bandwidthMHz / N. Above that the
     % sub-band would span more than one UE's allocation and the single-beam
-    % worst case is optimistic.
-    boundMHz = bandwidthMHz / max(numBeams, 1);
+    % worst case overstates the EIRP.
+    numUes = numBeams;
+    if isfield(beams, 'layerUeIndex') && numel(beams.layerUeIndex) == numBeams
+        numUes = numel(unique(beams.layerUeIndex));                     % RT-810
+    end
+    boundMHz = bandwidthMHz / max(numUes, 1);
     spansMultipleUeAllocations = subbandMHz > boundMHz + 1e-12;
     validity = struct( ...
         'subbandMHz',                   subbandMHz, ...
         'bandwidthMHz',                 bandwidthMHz, ...
         'numBeams',                     numBeams, ...
+        'numUes',                       numUes, ...
         'singleBeamPerSubbandBoundMHz', boundMHz, ...
         'spansMultipleUeAllocations',   spansMultipleUeAllocations, ...
         'note', ['single-beam worst case valid when subbandMHz <= ', ...
-                 'bandwidthMHz / numBeams; above the bound the sub-band ', ...
-                 'spans >1 UE allocation and the worst case is optimistic.']);
+                 'bandwidthMHz / numUes; above the bound the sub-band ', ...
+                 'spans >1 UE allocation and the result overstates the EIRP.']);
 
     % ---- config (audit) ---------------------------------------------
     config = struct( ...

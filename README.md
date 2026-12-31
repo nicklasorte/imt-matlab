@@ -1300,7 +1300,7 @@ opts.ssb.timeBudget.frame.loadFactor = 0.20;  % network load gating PDSCH + USS-
 result = runR23AasEirpCdfGrid(opts);
 
 result.ssb           % SSB sweep grid (envelope_dBm, timeAvg_dBm, per-beam ...)
-result.timeWeighted  % Pbar = alphaSweep*S + alphaUe*T (avg_dBm, peak_dBm, share)
+result.timeWeighted  % Pbar = alphaSweepPower*S + alphaUe*T (avg_dBm, peak_dBm, share)
 result.metadata.includesSsbSweep   % true
 ```
 
@@ -1327,17 +1327,33 @@ Every DL emission in TS 38.214 is counted in OFDM symbols/second
 | `ue`     | PDSCH + USS-PDCCH + per-UE CSI-RS                   | the served-beam traffic grid |
 
 The duty-cycle fractions `alphaSweep` (load-independent) and `alphaUe`
-(scales with `loadFactor`) weight the two conditional-mean grids:
+(scales with `loadFactor`) are time shares. The sweep signals are also
+narrower than the channel, so each one's time is weighted by the share of
+the channel that it fills, at the power density of the traffic:
+
+| Signal | Bandwidth at 30 kHz | Source | Power in 100 MHz |
+| ------ | ------------------- | ------ | ---------------- |
+| SSB | 7.2 MHz (240 subcarriers) | TS 38.211 7.4.3.1 | −11.4 dB |
+| SIB1 and common PDCCH | 17.28 MHz (48 resource blocks) | study assumption | −7.6 dB |
+| TRS | 18.72 MHz (52 resource blocks) | TS 38.214 5.1.6.1.1 | −7.3 dB |
+| Beam-management CSI-RS, PRS | whole channel | study assumption | 0 dB |
+
+Set another width with the `bandwidth_MHz` field of each signal
+(`cssBandwidth_MHz` for the common PDCCH). The default SIB1 count is one
+12-symbol message in each SSB beam.
 
 ```
-Pbar = alphaSweep * S + alphaUe * T          (linear mW)
+Pbar = alphaSweepPower * S + alphaUe * T     (linear mW)
+   alphaSweepPower = sum over sweep signals of (time share x power share)
    S  = 10.^(ssb.timeAvg_dBm/10)             sweep conditional mean (mean over sweep beams)
    T  = stats.mean_lin_mW                    UE/traffic conditional mean (Monte Carlo)
 avg_dBm = 10*log10(Pbar)
 ```
 
 with `alphaIdle = max(1 - alphaSweep - alphaUe, 0)` being the idle/UL
-time that radiates nothing.
+time that radiates nothing. `out.ssb` holds each sweep beam at the full
+sector EIRP, which is right for a power density in dBm/MHz. Use
+`out.timeWeighted` for power over the channel.
 
 #### Worst-case envelope vs. time-average
 
@@ -1346,12 +1362,13 @@ Two distinct quantities are returned and must not be conflated:
 * **`timeWeighted.avg_dBm`** — the **time-average** EIRP per direction
   (duty-cycle weighted). Use this for average-power / long-term
   coexistence metrics.
-* **`timeWeighted.peak_dBm = max(stats.max_dBm, ssb.envelope_dBm)`** —
-  the **worst-case envelope**: the higher of the traffic peak and the
-  sweep peak per direction (an envelope, **not** a power sum). Use this
-  for worst-case / instantaneous limits.
+* **`timeWeighted.peak_dBm`** — the **worst-case envelope**: the higher
+  of `stats.max_dBm` and the sweep peak per direction (an envelope,
+  **not** a power sum). The sweep peak is `ssb.envelope_dBm` scaled to the
+  widest sweep signal: 7.3 dB lower with the default frame. Use this for
+  worst-case / instantaneous limits on channel power.
 
-`timeWeighted.sweepShareOfAvg = alphaSweep*S ./ Pbar` (in `[0,1]`) is the
+`timeWeighted.sweepShareOfAvg = alphaSweepPower*S ./ Pbar` (in `[0,1]`) is the
 fraction of the time-average power contributed by the broadcast sweep; it
 is high near the horizon broadcast tiers and low in steep-down traffic
 directions.
@@ -1368,7 +1385,7 @@ directions.
 | `.azPointsDeg` / `.elPointsDeg` | — | explicit per-beam lists (override `coarseConf` / `elTiersDeg`) |
 | `.splitSectorPower` | `false` | each SSB beam peaks at the full sector EIRP |
 | `.timeBudget.frame.*` | TS 38.214 (preferred) | frame-based symbol budget (see below) |
-| `.timeBudget.{numSSB,symbolsPerSSB,ssbScs_kHz,ssbPeriod_ms,dlFraction,loadFactor}` | — | legacy simple budget (back-compat) |
+| `.timeBudget.{numSSB,symbolsPerSSB,ssbScs_kHz,ssbPeriod_ms,dlFraction,loadFactor}` | — | legacy simple budget (back-compat). Giving both budgets is an error. |
 
 The above-horizon `+6` / `0` deg tiers are intentional and are **not**
 clamped to the `[-10, 0]` traffic envelope (`imtAasCompositeGain`
@@ -1378,7 +1395,7 @@ The **frame** time budget (`opts.ssb.timeBudget.frame`) follows TS 38.214
 V19.2.0: `scs_kHz` (30), `loadFactor` (0.20), `tdd`
 (`.dlSlots .specialDlSymbols .ulSlots .periodSlots` = DDDSU `[3 10 1 5]`),
 `ssb` (`.L` defaults to the sweep beam count, `.symbolsPerBlock` 4,
-`.period_ms` 20), `sib`, `pdcch` (`.coresetSymbols` 1..3,
+`.period_ms` 20), `sib`, `pdcch` (`.coresetSymbols` 1, 2, or 3,
 `.broadcastShare` 0.2), `trs` (`.mapClass` `'sweep'` or `'ue'`),
 `csirsUe` (`.numUes` defaults to `numUesPerSector`), `csirsBeamMgmt`,
 `prs`, and `pdsch` (`.mappingType` / `.L`, validated against Table
@@ -1396,9 +1413,9 @@ Two distinct questions, two distinct outputs, **one** budget behind both:
 
 | question | output | how |
 | -------- | ------ | --- |
-| What is the long-term / I-N **time-average** EIRP per direction? | `out.timeWeighted.avg_dBm` | `alphaSweep*S + alphaUe*T` (linear), duty-cycle weighted |
-| What is the absolute **worst case** per direction? | `out.timeWeighted.peak_dBm` | `max(stats.max_dBm, ssb.envelope_dBm)` (envelope, not a power sum) |
-| What EIRP is exceeded **X % of the time**? | `out.activityWeightedPercentileMaps` | CDF view: on-fraction `p`, off-region = the always-on sweep floor |
+| What is the long-term / I-N **time-average** EIRP per direction? | `out.timeWeighted.avg_dBm` | `alphaSweepPower*S + alphaUe*T` (linear), duty-cycle weighted |
+| What is the absolute **worst case** per direction? | `out.timeWeighted.peak_dBm` | `max(stats.max_dBm, scaled ssb.envelope_dBm)` (envelope, not a power sum) |
+| What EIRP is exceeded **X % of the time**? | `out.activityWeightedPercentileMaps` | CDF view: on-fraction `p`, off-region = the always-on sweep levels |
 
 The **"% of time exceeded" CDF** (`out.activityWeightedPercentileMaps`,
 opt-in via `opts.activityWeightedCdf`) is the CDF view of the *same*
@@ -1413,19 +1430,22 @@ F(x) = (1 - p) * [off floor] + p * F_on(traffic)
 | `opts.activityModel` | on-fraction `p` | off-region floor |
 | -------------------- | --------------- | ---------------- |
 | `'legacy'` (default) | `tddActivityFactor * networkLoadingFactor` | scalar `opts.activityOffFloorDbm` (default `-Inf`) |
-| `'frame'`            | `alphaUe` from `imtAasDlFrameTimeBudget` | split: `alphaSweep` at the per-cell SSB sweep level, `alphaIdle` at `opts.activityOffFloorDbm` |
+| `'frame'`            | `alphaUe` from `imtAasDlFrameTimeBudget` | split: `alphaSweep` at the levels of the sweep beams, `alphaIdle` at `opts.activityOffFloorDbm` |
 
-Under `'frame'` the CDF is a three-part mixture from one frame budget:
-`alphaUe` of the time on the traffic distribution, `alphaSweep` at the
-SSB sweep level, and `alphaIdle` (nothing radiated) at
+Under `'frame'` the CDF is a mixture from one frame budget: `alphaUe` of
+the time on the traffic distribution, `alphaSweep` on the sweep, and
+`alphaIdle` (nothing radiated) at
 `opts.activityOffFloorDbm` (default `-Inf`). Its linear mean equals
 `timeWeighted.avg_dBm` when the idle floor is `-Inf`, and the SSB
 time-weighted grid uses the same frame budget unless you give it a legacy
 `opts.ssb.timeBudget` (a warning names the mismatch). Before 2026-12-02
 the whole off fraction sat at the sweep level, which read high (red team
-RT-32). `opts.activityOffFloorUses` picks the
-sweep level used: `'timeAvg'` (default, `out.ssb.timeAvg_dBm`) or
-`'envelope'` (`out.ssb.envelope_dBm`). The frame is
+RT-32). The sweep radiates one beam at a time, so by default
+(`opts.activityOffFloorUses = 'perBeam'`) each beam and signal bandwidth
+has its own level for its share of the time. `'timeAvg'` and `'envelope'`
+put all the sweep time at one level, the mean or the largest over the
+beams. `'timeAvg'` keeps the mean but not the percentiles, and
+`'envelope'` keeps neither (red team RT-803). The frame is
 `opts.ssb.timeBudget.frame` when present, else a default frame with
 `frame.ssb.L` = the sweep beam count and `frame.csirsUe.numUes` =
 `numUesPerSector` — the **same** defaults `imtAasTimeWeightedGrid` uses,
@@ -1436,16 +1456,16 @@ available).
 
 ```matlab
 opts.activityWeightedCdf  = true;
-opts.activityModel        = 'frame';     % p = alphaUe, sweep off floor
-opts.ssb                  = struct();    % always-on sweep -> per-cell floor
+opts.activityModel        = 'frame';     % p = alphaUe, sweep levels
+opts.ssb                  = struct();    % always-on sweep -> one level per beam
 result = runR23AasEirpCdfGrid(opts);
 result.activityWeightedPercentileMaps.activeFraction   % == result.timeWeighted.alphaUe (same frame budget)
 ```
 
 **Consistency guard.** With the default `'legacy'` model, if both the
 activity-weighted CDF *and* the SSB sweep are enabled and the legacy
-`p = tdd*load` disagrees with the frame-budget `alphaUe` (e.g. the
-defaults `0.15` vs `~0.1407`), `runR23AasEirpCdfGrid` warns once
+`p = tdd*load` disagrees with `out.timeWeighted.alphaUe` (for example,
+the defaults `0.15` vs `0.1386` with the simple budget), `runR23AasEirpCdfGrid` warns once
 (`runR23AasEirpCdfGrid:activityModelMismatch`) and points you at
 `activityModel='frame'`. The check is the pure helper
 `imtAasActivityFrameConsistency(budget, pLegacy)`

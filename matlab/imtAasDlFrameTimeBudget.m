@@ -30,42 +30,72 @@ function budget = imtAasDlFrameTimeBudget(cfg)
 %     .scs_kHz          sub-carrier spacing [kHz], default 30 (= 15*2^mu)
 %     .loadFactor       network load in [0,1], default 0.20. Gates the
 %                       USS-PDCCH and PDSCH (unicast) terms only.
+%     .channelBandwidth_MHz  channel bandwidth [MHz], default 100. Used
+%                       only for the power of the narrower sweep signals.
 %     .tdd              TDD slot split (TS 38.213 clause 11.1):
 %                         .dlSlots          full DL slots / period (3)
 %                         .specialDlSymbols DL symbols in the special slot (10)
-%                         .ulSlots          full UL slots / period (1)
+%                         .ulSlots          full UL slots / period (1, or 0
+%                                           when no slot is left for it)
 %                         .periodSlots      slots per TDD period (5; DDDSU)
 %     .ssb              SS/PBCH burst set (TS 38.213 clause 4.1):
-%                         .L                # SS/PBCH blocks (= sweep beams), 8
+%                         .L                # SS/PBCH blocks (= sweep beams), 8.
+%                                           An integer up to 64. More than 8
+%                                           at 15 or 30 kHz warns: TS 38.213
+%                                           4.1 has at most 8 candidates in a
+%                                           half frame (cases A to C, licensed
+%                                           spectrum).
 %                         .symbolsPerBlock  OFDM symbols per SSB (4)
-%                         .period_ms        SSB burst period [ms] (20)
+%                         .period_ms        SSB burst period [ms] (20): 5, 10,
+%                                           20, 40, 80, or 160 (TS 38.331,
+%                                           ssb-periodicityServingCell)
+%                         .bandwidth_MHz    occupied bandwidth (240
+%                                           subcarriers, TS 38.211 7.4.3.1:
+%                                           7.2 MHz at 30 kHz)
 %     .sib              SIB1 / Msg2 broadcast (TS 38.214 Table 5.1.2.1.1-2
 %                       row 1):
 %                         .enable           default true
-%                         .symbolsPerSsbPeriod  PDSCH symbols / SSB period (12)
+%                         .symbolsPerSsbPeriod  PDSCH symbols / SSB period
+%                                           (12 * ssb.L: one 12-symbol message
+%                                           in each SSB beam, because every
+%                                           beam has to carry SIB1)
+%                         .bandwidth_MHz    occupied bandwidth (48 resource
+%                                           blocks, a study assumption for
+%                                           CORESET#0: 17.28 MHz at 30 kHz)
 %     .pdcch            CORESET (TS 38.211 7.3.2.2; TS 38.213 clauses 10/13):
-%                         .coresetSymbols   CORESET duration, valid 1..3 (1)
+%                         .coresetSymbols   CORESET duration: 1, 2, or 3 (1)
 %                         .broadcastShare   CSS share of CORESET load (0.2)
+%                         .cssBandwidth_MHz occupied bandwidth of the common
+%                                           search space (48 resource blocks,
+%                                           as for SIB1)
 %     .trs              tracking reference signal (TS 38.214 5.1.6.1.1):
 %                         .enable           default true
 %                         .numSets          NZP-CSI-RS resource sets (1)
 %                         .symbolsPerSet    OFDM symbols per set (4)
 %                         .period_ms        TRS period [ms] (20)
 %                         .mapClass         'sweep' (QCL'd to ssb-Index) or
-%                                           'ue'. Default 'sweep'.
-%     .csirsUe          per-UE periodic CSI-RS (TS 38.214 5.1.6.1.1):
+%                                           'ue'. Default 'sweep'. In the
+%                                           'ue' class, it's counted at the
+%                                           full channel power.
+%                         .bandwidth_MHz    occupied bandwidth (52 resource
+%                                           blocks, the smallest that TS 38.214
+%                                           5.1.6.1.1 allows in a wide
+%                                           channel: 18.72 MHz at 30 kHz)
+%     .csirsUe          per-UE periodic CSI-RS (TS 38.214 5.1.6.1):
 %                         .enable           default true
 %                         .numUes           served UEs (= numUesPerSector)
 %                         .symbolsPerUe     OFDM symbols per UE (1)
 %                         .period_slots     CSI-RS period [slots] (40)
-%     .csirsBeamMgmt    CSI-RS for beam management (TS 38.214 5.1.6.1.1):
+%     .csirsBeamMgmt    CSI-RS for beam management (TS 38.214 5.1.6.1.2):
 %                         .enable           default false
 %                         .symbolsPerPeriod OFDM symbols / period (8)
 %                         .period_ms        period [ms] (20)
+%                         .bandwidth_MHz    occupied bandwidth (whole channel)
 %     .prs              positioning reference signal (TS 38.214 5.1.6.5):
 %                         .enable           default false
 %                         .symbolsPerPeriod OFDM symbols / period (0)
 %                         .period_slots     PRS period [slots] (320)
+%                         .bandwidth_MHz    occupied bandwidth (whole channel)
 %     .pdsch            unicast PDSCH (TS 38.214 Table 5.1.2.1-1):
 %                         .mappingType      'A' or 'B' (default 'A')
 %                         .L                allocation length [symbols] (12).
@@ -74,8 +104,19 @@ function budget = imtAasDlFrameTimeBudget(cfg)
 %                                           Type B: 2..13) -> warning if
 %                                           outside.
 %
+%   Power of the sweep signals (red team RT-802). Every resource element is
+%   taken at the same power, so a signal B MHz wide in a W MHz channel has
+%   min(B, W)/W of the full channel power. The time shares (ALPHA*) don't
+%   depend on the bandwidths.
+%
 %   Output BUDGET struct:
 %     .alphaSweep   sweep-class duty-cycle fraction (load-independent)
+%     .alphaSweepPower  time share x power fraction, summed over the sweep
+%                   signals: the weight of the sweep in an average power
+%     .sweepPeakPowerFraction  largest power fraction of a sweep signal that
+%                   is on
+%     .sweepClasses struct array (name, alpha, powerFraction), one entry per
+%                   sweep signal that is on
 %     .alphaUe      UE-class duty-cycle fraction (scales with loadFactor)
 %     .alphaIdle    max(1 - alphaSweep - alphaUe, 0)
 %     .breakdown    per-term struct, each with .symbolsPerSec and .alpha,
@@ -97,7 +138,7 @@ function budget = imtAasDlFrameTimeBudget(cfg)
     end
 
     % Unknown top-level fields fail closed (RT-16 / RT-27).
-    known = {'scs_kHz', 'tdd', 'ssb', 'sib', 'pdcch', 'loadFactor', 'trs', ...
+    known = {'scs_kHz', 'channelBandwidth_MHz', 'tdd', 'ssb', 'sib', 'pdcch', 'loadFactor', 'trs', ...
         'csirsBeamMgmt', 'prs', 'csirsUe', 'pdsch'};
     badNames = setdiff(fieldnames(cfg), known);
     if ~isempty(badNames)
@@ -108,13 +149,13 @@ function budget = imtAasDlFrameTimeBudget(cfg)
     % Unknown fields inside the sub-structs fail closed too (RT-33).
     subFields = struct( ...
         'tdd',           {{'dlSlots', 'periodSlots', 'specialDlSymbols', 'ulSlots'}}, ...
-        'ssb',           {{'L', 'period_ms', 'symbolsPerBlock'}}, ...
-        'sib',           {{'enable', 'symbolsPerSsbPeriod'}}, ...
-        'pdcch',         {{'broadcastShare', 'coresetSymbols'}}, ...
-        'trs',           {{'enable', 'mapClass', 'numSets', 'period_ms', 'symbolsPerSet'}}, ...
+        'ssb',           {{'L', 'bandwidth_MHz', 'period_ms', 'symbolsPerBlock'}}, ...
+        'sib',           {{'bandwidth_MHz', 'enable', 'symbolsPerSsbPeriod'}}, ...
+        'pdcch',         {{'broadcastShare', 'coresetSymbols', 'cssBandwidth_MHz'}}, ...
+        'trs',           {{'bandwidth_MHz', 'enable', 'mapClass', 'numSets', 'period_ms', 'symbolsPerSet'}}, ...
         'csirsUe',       {{'enable', 'numUes', 'period_slots', 'symbolsPerUe'}}, ...
-        'csirsBeamMgmt', {{'enable', 'period_ms', 'symbolsPerPeriod'}}, ...
-        'prs',           {{'enable', 'period_slots', 'symbolsPerPeriod'}}, ...
+        'csirsBeamMgmt', {{'bandwidth_MHz', 'enable', 'period_ms', 'symbolsPerPeriod'}}, ...
+        'prs',           {{'bandwidth_MHz', 'enable', 'period_slots', 'symbolsPerPeriod'}}, ...
         'pdsch',         {{'L', 'mappingType'}});
     subNames = fieldnames(subFields);
     for iSub = 1:numel(subNames)
@@ -142,14 +183,14 @@ function budget = imtAasDlFrameTimeBudget(cfg)
     slotsPerSec = 2^mu * 1000;          % slots / s  (1 ms / 2^mu per slot)
     symRate     = slotsPerSec * 14;     % OFDM symbols / s (14 sym/slot, normal CP)
     Tsym        = 1 / symRate;          % OFDM symbol duration [s]
+    channelMHz  = getf(cfg, 'channelBandwidth_MHz', 100);
+    requireBandwidth(channelMHz, 'channelBandwidth_MHz');
+    rbMHz       = 12 * scs_kHz / 1000;  % one resource block [MHz]
 
     % ---- TDD slot split (TS 38.213 clause 11.1, e.g. DDDSU) ----------
     tdd              = getf(cfg, 'tdd', struct());
     dlSlots          = getf(tdd, 'dlSlots',          3);
     specialDlSymbols = getf(tdd, 'specialDlSymbols', 10);
-    % ulSlots documents the DDDSU pattern; it is not used directly because
-    % the DL accounting below is expressed against the full TDD period.
-    ulSlots          = getf(tdd, 'ulSlots',          1); %#ok<NASGU>
     periodSlots      = getf(tdd, 'periodSlots',      5);
     % RT-27: an impossible TDD pattern used to give a DL fraction > 1.
     isNonNegInt = @(v) isnumeric(v) && isscalar(v) && isfinite(v) && v >= 0 && v == floor(v);
@@ -160,6 +201,15 @@ function budget = imtAasDlFrameTimeBudget(cfg)
             ['tdd must have integer dlSlots >= 0, specialDlSymbols in 0..14, ' ...
              'periodSlots >= 1, and dlSlots (+1 special slot when it carries ' ...
              'DL symbols) <= periodSlots.']);
+    end
+    % The uplink slots don't enter the downlink count, but they have to fit
+    % in the period (RT-808).
+    freeSlots = periodSlots - dlSlots - double(specialDlSymbols > 0);
+    ulSlots   = getf(tdd, 'ulSlots', min(1, freeSlots));
+    if ~(isNonNegInt(ulSlots) && ulSlots <= freeSlots)
+        error('imtAasDlFrameTimeBudget:invalidTdd', ...
+            ['tdd.ulSlots must be an integer from 0 to %d: dlSlots, the special ' ...
+             'slot, and ulSlots have to fit in periodSlots.'], freeSlots);
     end
 
     % DL OFDM-symbol fraction: full DL slots (14 sym each) + the DL symbols
@@ -177,12 +227,25 @@ function budget = imtAasDlFrameTimeBudget(cfg)
     ssbPeriod_ms    = getf(ssb, 'period_ms',       20);  % 20 ms default SSB period
     requireCount(ssbL, 'ssb.L'); requireCount(ssbSymbolsBlock, 'ssb.symbolsPerBlock');
     requirePeriod(ssbPeriod_ms, 'ssb.period_ms');                       % RT-35
+    if ssbL ~= floor(ssbL) || ssbL > 64                                 % RT-808
+        error('imtAasDlFrameTimeBudget:invalidSsbCount', ...
+            'ssb.L must be an integer from 0 to 64 (TS 38.213 4.1).');
+    end
+    if ~ismember(ssbPeriod_ms, [5 10 20 40 80 160])
+        error('imtAasDlFrameTimeBudget:invalidSsbPeriod', ...
+            'ssb.period_ms must be 5, 10, 20, 40, 80, or 160 (TS 38.331).');
+    end
+    if ssbL > 8 && scs_kHz <= 30
+        warning('imtAasDlFrameTimeBudget:ssbCountAboveCandidates', ...
+            ['ssb.L = %d, but a half frame at %g kHz has at most 8 SSB ' ...
+             'candidates in licensed spectrum (TS 38.213 4.1).'], ssbL, scs_kHz);
+    end
     r_ssb = ssbL * ssbSymbolsBlock / (ssbPeriod_ms * 1e-3);
 
     % ---- SIB1 broadcast PDSCH (TS 38.214 Table 5.1.2.1.1-2 row 1) ----
     sib                = getf(cfg, 'sib', struct());
     sibEnable          = logical(getf(sib, 'enable', true));
-    sibSymPerSsbPeriod = getf(sib, 'symbolsPerSsbPeriod', 12);
+    sibSymPerSsbPeriod = getf(sib, 'symbolsPerSsbPeriod', 12 * ssbL);   % RT-805
     requireCount(sibSymPerSsbPeriod, 'sib.symbolsPerSsbPeriod');        % RT-35
     if sibEnable
         r_sib = sibSymPerSsbPeriod / (ssbPeriod_ms * 1e-3);
@@ -194,10 +257,10 @@ function budget = imtAasDlFrameTimeBudget(cfg)
     pdcch          = getf(cfg, 'pdcch', struct());
     coresetSymbols = getf(pdcch, 'coresetSymbols', 1);   % CORESET duration, 1..3
     broadcastShare = getf(pdcch, 'broadcastShare', 0.2); % CSS fraction of CORESET load
-    if ~(isscalar(coresetSymbols) && coresetSymbols >= 1 && coresetSymbols <= 3)
-        warning('imtAasDlFrameTimeBudget:coresetSymbolsOutOfRange', ...
-            ['pdcch.coresetSymbols = %g is outside the valid CORESET ', ...
-             'duration 1..3 OFDM symbols (TS 38.211 7.3.2.2).'], coresetSymbols);
+    if ~(isnumeric(coresetSymbols) && isscalar(coresetSymbols) && ...
+            ismember(coresetSymbols, [1 2 3]))                          % RT-808
+        error('imtAasDlFrameTimeBudget:invalidCoresetSymbols', ...
+            'pdcch.coresetSymbols must be 1, 2, or 3 (TS 38.211 7.3.2.2).');
     end
     loadFactor = getf(cfg, 'loadFactor', 0.20);
     if ~(isnumeric(loadFactor) && isscalar(loadFactor) && isfinite(loadFactor) && ...
@@ -233,7 +296,7 @@ function budget = imtAasDlFrameTimeBudget(cfg)
         r_trs = 0;
     end
 
-    % ---- per-UE periodic CSI-RS (TS 38.214 clause 5.1.6.1.1) ---------
+    % ---- per-UE periodic CSI-RS (TS 38.214 clause 5.1.6.1) -----------
     csirsUe            = getf(cfg, 'csirsUe', struct());
     csirsUeEnable      = logical(getf(csirsUe, 'enable', true));
     csirsUeNumUes      = getf(csirsUe, 'numUes',       3);
@@ -247,7 +310,7 @@ function budget = imtAasDlFrameTimeBudget(cfg)
         r_csirsUe = 0;
     end
 
-    % ---- CSI-RS for beam management (TS 38.214 clause 5.1.6.1.1) -----
+    % ---- CSI-RS for beam management (TS 38.214 clause 5.1.6.1.2) -----
     csirsBm        = getf(cfg, 'csirsBeamMgmt', struct());
     bmEnable       = logical(getf(csirsBm, 'enable', false));
     bmSymPerPeriod = getf(csirsBm, 'symbolsPerPeriod', 8);
@@ -311,6 +374,27 @@ function budget = imtAasDlFrameTimeBudget(cfg)
     alphaUe    = r_ue / symRate;
     alphaIdle  = max(1 - alphaSweep - alphaUe, 0);
 
+    % ---- power of each sweep signal at equal power per resource element
+    bw = struct();
+    bw.ssb           = getf(ssb,     'bandwidth_MHz',    240 * scs_kHz / 1000);
+    bw.sib           = getf(sib,     'bandwidth_MHz',    48 * rbMHz);
+    bw.pdcchCss      = getf(pdcch,   'cssBandwidth_MHz', 48 * rbMHz);
+    bw.trs           = getf(trs,     'bandwidth_MHz',    52 * rbMHz);
+    bw.csirsBeamMgmt = getf(csirsBm, 'bandwidth_MHz',    channelMHz);
+    bw.prs           = getf(prs,     'bandwidth_MHz',    channelMHz);
+    rate = struct('ssb', r_ssb, 'sib', r_sib, 'pdcchCss', r_pdcchCss, ...
+        'trs', r_trs * strcmp(trsMapClass, 'sweep'), 'csirsBeamMgmt', r_bm, 'prs', r_prs);
+    names = fieldnames(bw).';
+    sweepClasses = struct('name', {}, 'alpha', {}, 'powerFraction', {});
+    for iName = 1:numel(names)
+        nm = names{iName};
+        requireBandwidth(bw.(nm), [nm ' bandwidth']);
+        if rate.(nm) > 0
+            sweepClasses(end+1) = struct('name', nm, 'alpha', rate.(nm) / symRate, ...
+                'powerFraction', min(bw.(nm), channelMHz) / channelMHz); %#ok<AGROW>
+        end
+    end
+
     % ---- per-term breakdown -----------------------------------------
     breakdown = struct();
     breakdown.ssb           = termStruct(r_ssb,      symRate);
@@ -334,11 +418,13 @@ function budget = imtAasDlFrameTimeBudget(cfg)
     frame.mu               = mu;
     frame.slotsPerSec      = slotsPerSec;
     frame.symRate          = symRate;
+    frame.channelBandwidth_MHz = channelMHz;
+    frame.sweepBandwidth_MHz   = bw;
     frame.Tsym_us          = Tsym * 1e6;
     frame.loadFactor       = loadFactor;
     frame.tdd              = struct('dlSlots', dlSlots, ...
                                     'specialDlSymbols', specialDlSymbols, ...
-                                    'ulSlots', getf(tdd, 'ulSlots', 1), ...
+                                    'ulSlots', ulSlots, ...
                                     'periodSlots', periodSlots);
     frame.dlSymbolFraction = dlSymbolFraction;
     frame.dlSymRate        = dlSymRate;
@@ -363,7 +449,8 @@ function budget = imtAasDlFrameTimeBudget(cfg)
                                     'period_slots', prsPeriodSlots);
     frame.pdsch            = struct('mappingType', pdschMapping, 'L', pdschL);
     frame.specReference    = ['3GPP TS 38.214 V19.2.0: Tables 5.1.2.1-1, ', ...
-                              '5.1.2.1.1-2; clauses 5.1.6.1.1, 5.1.6.5. ', ...
+                              '5.1.2.1.1-2; clauses 5.1.6.1, 5.1.6.1.1, ', ...
+                              '5.1.6.1.2, 5.1.6.5. ', ...
                               'Numerology TS 38.211 4.2; TDD TS 38.213 11.1; ', ...
                               'SSB TS 38.213 4.1; CORESET TS 38.211 7.3.2.2.'];
 
@@ -372,6 +459,9 @@ function budget = imtAasDlFrameTimeBudget(cfg)
     budget.alphaSweep = alphaSweep;
     budget.alphaUe    = alphaUe;
     budget.alphaIdle  = alphaIdle;
+    budget.alphaSweepPower        = sum([sweepClasses.alpha] .* [sweepClasses.powerFraction]);
+    budget.sweepPeakPowerFraction = max([0, sweepClasses.powerFraction]);
+    budget.sweepClasses           = sweepClasses;
     budget.breakdown  = breakdown;
     budget.dwell      = dwell;
     budget.frame      = frame;
@@ -421,6 +511,14 @@ function requireCount(v, name)
     if ~(isnumeric(v) && isreal(v) && isscalar(v) && isfinite(v) && v >= 0)
         error('imtAasDlFrameTimeBudget:invalidCount', ...
             '%s must be a finite nonnegative scalar.', name);
+    end
+end
+
+function requireBandwidth(v, name)
+% Finite, real, positive scalar in MHz.
+    if ~(isnumeric(v) && isreal(v) && isscalar(v) && isfinite(v) && v > 0)
+        error('imtAasDlFrameTimeBudget:invalidBandwidth', ...
+            '%s must be a finite positive scalar [MHz].', name);
     end
 end
 

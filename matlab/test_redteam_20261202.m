@@ -57,12 +57,14 @@ end
 function results = check_RT32(results, ctx)
     % Frame activity model: three-part mixture. Idle mass at the off floor
     % (default -Inf), sweep mass at the per-cell sweep level, UE mass on
-    % the traffic distribution. Hand: alphaIdle = 0.7621 at loadFactor 0.2,
+    % the traffic distribution. Hand: alphaIdle = 0.6421 at loadFactor 0.2,
     % so P50 is in the idle atom -> -Inf in every cell (was the sweep level).
     o = ctx.base; o.numMc = 20;
     o.activityWeightedCdf = true; o.activityModel = 'frame';
     o.percentiles = [10 50 80 85 90 95 99];
     o.ssb = struct('enable', true);
+    % One sweep level. test_redteam_w2_part08 has the per-beam default.
+    o.activityOffFloorUses = 'timeAvg';
     r = runR23AasEirpCdfGrid(o);
     A = r.activityWeightedPercentileMaps;
     fb = A.frameBudget;
@@ -75,7 +77,7 @@ function results = check_RT32(results, ctx)
         sprintf('RT-32b: timeWeighted path %s, alphaUe %.6f vs activeFraction %.6f', ...
         r.timeWeighted.timeBudget.path, r.timeWeighted.alphaUe, A.activeFraction));
     % Brute-force three-part mixture quantile, independent of the runner.
-    S = r.ssb.timeAvg_dBm;
+    S = r.ssb.timeAvg_dBm + 10*log10(fb.alphaSweepPower / fb.alphaSweep);   % RT-802
     V = bruteMixture(r.stats, A.percentiles, fb.alphaUe, ...
         {S, -Inf}, [fb.alphaSweep, fb.alphaIdle]);
     d = abs(A.values - V); d(isinf(A.values) & isinf(V) & sign(A.values) == sign(V)) = 0;
@@ -212,11 +214,12 @@ function results = check_RT41(results, ctx)
     p = A.activeFraction;
     V = bruteMixture(r.stats, A.percentiles, p, {30}, 1 - p);
     d = max(abs(A.values(:) - V(:)));
-    % Time-weighted average formula: Pbar = aS*S + aU*T (linear).
+    % Time-weighted average formula: Pbar = aS*S + aU*T (linear), with the
+    % SSB in 7.2 of the 100 MHz (RT-802).
     o2 = ctx.base; o2.ssb = struct('enable', true);
     r2 = runR23AasEirpCdfGrid(o2);
     tw = r2.timeWeighted;
-    Pbar = tw.alphaSweep .* 10.^(r2.ssb.timeAvg_dBm ./ 10) + tw.alphaUe .* r2.stats.mean_lin_mW;
+    Pbar = 0.072 * tw.alphaSweep .* 10.^(r2.ssb.timeAvg_dBm ./ 10) + tw.alphaUe .* r2.stats.mean_lin_mW;
     dTw = max(abs(tw.avg_dBm(:) - 10 * log10(Pbar(:))));
     results = check(results, d < 1e-9 && dTw < 1e-9, sprintf( ...
         'RT-41: legacy finite-floor map vs brute force %.3g dB; time-weighted formula %.3g dB', d, dTw));

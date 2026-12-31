@@ -11,7 +11,8 @@ function results = test_imtAasEpreOffsets()
 %       * PT-RS state 1 -> 0 for all layers.
 %       * PT-RS states 2/3 reserved -> error.
 %       * Layers 7..8 without dmrsTypeEnh -> error.
-%       * csirsOffsetDb passthrough; hottestBoostDb = max(dmrs, ptrs).
+%       * csirsOffsetDb passthrough; hottestBoostDb = max(dmrs, ptrs over
+%         all layers).
 %
 %   Returns struct with .passed (logical) and .summary (cellstr).
 
@@ -92,13 +93,14 @@ function results = test_imtAasEpreOffsets()
     results = check(results, abs(oCsi.csirsOffsetDb - (-3)) <= tol, ...
         'csirsPowerOffsetSsDb passthrough to csirsOffsetDb');
 
-    % ---- hottestBoostDb = max(dmrs, ptrs) ---------------------------
-    % dmrs 3 dB (2 CDM groups), ptrs 6 dB (4 layers) -> hottest 6.
+    % ---- hottestBoostDb = max(dmrs, ptrs over all layers) -----------
+    % dmrs 3 dB (2 CDM groups). ptrs is 6 dB over one of 4 layers, or
+    % 6 - 6.02 = -0.02 dB over the four together -> hottest 3 (RT-804).
     oHot = imtAasEpreOffsets(struct('dmrsCdmGroupsNoData', 2, ...
         'includePtrs', true, 'pdschLayers', 4));
-    results = check(results, abs(oHot.hottestBoostDb - 6) <= tol && ...
-        abs(oHot.hottestBoostDb - max(oHot.dmrsBoostDb, oHot.ptrsBoostDb)) <= tol, ...
-        'hottestBoostDb = max(dmrsBoostDb, ptrsBoostDb)');
+    results = check(results, abs(oHot.hottestBoostDb - 3) <= tol && ...
+        abs(oHot.ptrsBoostOverTotalDb - (6 - 10*log10(4))) <= tol, ...
+        'hottestBoostDb = max(dmrsBoostDb, ptrsBoostOverTotalDb)');
 
     % dmrs 4.77 dB (3 CDM groups), ptrs 3 dB (2 layers) -> hottest 4.77.
     oHot2 = imtAasEpreOffsets(struct('dmrsConfigType', 2, 'dmrsCdmGroupsNoData', 3, ...

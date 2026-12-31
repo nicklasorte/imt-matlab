@@ -6,7 +6,9 @@ function results = test_imtAasTimeWeightedGrid()
 %   Covers, for BOTH the TS 38.214 frame path and the legacy simple budget:
 %       * avg_dBm / peak_dBm / sweepShareOfAvg are finite,
 %       * alphaSweep + alphaUe + alphaIdle == 1,
-%       * peak_dBm == max(stats.max_dBm, ssb.envelope_dBm),
+%       * peak_dBm == max(stats.max_dBm, ssb.envelope_dBm + the power
+%         fraction of the widest sweep signal: TRS, 18.72 of 100 MHz, in the
+%         frame path, and SSB, 7.2 of 100 MHz, in the simple one (RT-802)),
 %       * sweepShareOfAvg in [0, 1],
 %       * back-compat aliases equal their canonical fields,
 %   plus that a grid mismatch between STATS and SSB raises an error.
@@ -39,7 +41,7 @@ function results = test_imtAasTimeWeightedGrid()
     % ---- frame path ----
     tbFrame = struct('frame', struct('scs_kHz', 30, 'loadFactor', 0.20));
     twF = imtAasTimeWeightedGrid(stats, ssb, tbFrame);
-    results = t_common(results, twF, stats, ssb, 'frame');
+    results = t_common(results, twF, stats, ssb, 'frame', 0.1872);
     results = check(results, isfield(twF, 'budget') && isstruct(twF.budget), ...
         'frame: returns full .budget struct');
     results = check(results, strcmp(twF.timeBudget.path, 'frame'), ...
@@ -49,7 +51,7 @@ function results = test_imtAasTimeWeightedGrid()
     tbLegacy = struct('numSSB', 8, 'symbolsPerSSB', 4, 'ssbScs_kHz', 30, ...
                       'ssbPeriod_ms', 20, 'dlFraction', 0.75, 'loadFactor', 0.20);
     twL = imtAasTimeWeightedGrid(stats, ssb, tbLegacy);
-    results = t_common(results, twL, stats, ssb, 'legacy');
+    results = t_common(results, twL, stats, ssb, 'legacy', 0.072);
     results = check(results, ~isfield(twL, 'budget'), ...
         'legacy: no .budget struct (frame-only field)');
     results = check(results, strcmp(twL.timeBudget.path, 'legacy'), ...
@@ -75,7 +77,7 @@ function results = test_imtAasTimeWeightedGrid()
 end
 
 % =====================================================================
-function r = t_common(r, tw, stats, ssb, tag)
+function r = t_common(r, tw, stats, ssb, tag, peakFraction)
     okFinite = all(isfinite(tw.avg_dBm(:))) && ...
                all(isfinite(tw.peak_dBm(:))) && ...
                all(isfinite(tw.sweepShareOfAvg(:)));
@@ -84,9 +86,9 @@ function r = t_common(r, tw, stats, ssb, tag)
     okSum = abs(tw.alphaSweep + tw.alphaUe + tw.alphaIdle - 1) < 1e-9;
     r = check(r, okSum, [tag ': alphas sum to 1']);
 
-    expectedPeak = max(stats.max_dBm, ssb.envelope_dBm);
-    r = check(r, isequaln(tw.peak_dBm, expectedPeak), ...
-        [tag ': peak_dBm == max(stats.max_dBm, ssb.envelope_dBm)']);
+    expectedPeak = max(stats.max_dBm, ssb.envelope_dBm + 10*log10(peakFraction));
+    r = check(r, max(abs(tw.peak_dBm(:) - expectedPeak(:))) <= 1e-9, ...
+        [tag ': peak_dBm == max(stats.max_dBm, scaled ssb.envelope_dBm)']);
 
     okShare = all(tw.sweepShareOfAvg(:) >= -1e-12) && ...
               all(tw.sweepShareOfAvg(:) <= 1 + 1e-12);

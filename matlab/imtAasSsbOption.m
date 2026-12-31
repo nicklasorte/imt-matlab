@@ -24,7 +24,8 @@ function result = imtAasSsbOption(azGridDeg, elGridDeg, params, sector, stats, s
 %                   full sector EIRP -- the worst-case broadcast envelope)
 %     .timeBudget   passed through to imtAasTimeWeightedGrid; default
 %                   struct(). The sweep beam count defaults into both the
-%                   legacy numSSB and the frame ssb.L fields.
+%                   legacy numSSB and the frame ssb.L fields, and
+%                   PARAMS.bandwidthMHz into channelBandwidth_MHz.
 %
 %   For tier t the azimuth centres are spread uniformly across the sweep:
 %       azCentres = azRange(1) + ((1:k) - 0.5) * (diff(azRange) / k)
@@ -39,6 +40,11 @@ function result = imtAasSsbOption(azGridDeg, elGridDeg, params, sector, stats, s
 %                    envelope_dBm, timeAvg_dBm, perBeamEirpDbm)
 %                    envelope_dBm  = per-cell max over sweep beams [dBm]
 %                    timeAvg_dBm   = 10*log10(mean over beams of linear EIRP)
+%                    All three put a sweep beam at the full sector EIRP: the
+%                    EIRP it would have if it filled the channel. They give
+%                    the correct power density, but not the power of a
+%                    narrower signal. TIMEWEIGHTED has the power of each
+%                    signal in its own bandwidth (red team RT-802).
 %     .timeWeighted  imtAasTimeWeightedGrid output
 %     .config        struct(coarseConf, elTiersDeg, azRangeDeg, numBeams,
 %                    splitSectorPower, timeBudget)
@@ -140,7 +146,9 @@ function result = imtAasSsbOption(azGridDeg, elGridDeg, params, sector, stats, s
 
     % ---- time budget: default the beam count into legacy / frame ----
     timeBudget = getf(ssbOpts, 'timeBudget', struct());
-    if isfield(timeBudget, 'frame') && isstruct(timeBudget.frame)
+    imtAasCheckTimeBudget(timeBudget);
+    if isfield(timeBudget, 'frame')
+        timeBudget.frame = setChannelBandwidth(timeBudget.frame, params.bandwidthMHz);
         if ~isfield(timeBudget.frame, 'ssb') || ~isstruct(timeBudget.frame.ssb)
             timeBudget.frame.ssb = struct();
         end
@@ -148,6 +156,7 @@ function result = imtAasSsbOption(azGridDeg, elGridDeg, params, sector, stats, s
             timeBudget.frame.ssb.L = numBeams;
         end
     else
+        timeBudget = setChannelBandwidth(timeBudget, params.bandwidthMHz);
         if ~isfield(timeBudget, 'numSSB') || isempty(timeBudget.numSSB)
             timeBudget.numSSB = numBeams;
         end
@@ -171,6 +180,16 @@ function result = imtAasSsbOption(azGridDeg, elGridDeg, params, sector, stats, s
 end
 
 % =====================================================================
+
+function s = setChannelBandwidth(s, bandwidthMHz)
+%SETCHANNELBANDWIDTH The budget has to use the channel width of the run.
+    nm = 'channelBandwidth_MHz';
+    if isfield(s, nm) && ~isempty(s.(nm)) && ~isequal(double(s.(nm)), double(bandwidthMHz))
+        error('imtAasSsbOption:channelBandwidthMismatch', ...
+            'timeBudget %s = %g, but the channel of this run is %g MHz.', nm, s.(nm), bandwidthMHz);
+    end
+    s.(nm) = double(bandwidthMHz);
+end
 
 function v = getf(s, name, default)
 %GETF Struct field read with default for missing / empty fields.

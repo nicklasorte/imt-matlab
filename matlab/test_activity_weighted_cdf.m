@@ -192,6 +192,7 @@ function results = test_activity_weighted_cdf()
     fOpts = baseOpts;
     fOpts.activityWeightedCdf = true;
     fOpts.activityModel       = 'frame';
+    fOpts.activityOffFloorUses = 'timeAvg';      % one sweep level; per beam: test_redteam_w2_part08
     fOpts.ssb                 = struct();         % enable the always-on sweep
     rf  = runR23AasEirpCdfGrid(fOpts);
     AWf = rf.activityWeightedPercentileMaps;
@@ -209,7 +210,7 @@ function results = test_activity_weighted_cdf()
     % Checked against a brute-force sort-based quantile computed here.
     fb = AWf.frameBudget;
     okMass = abs(fb.alphaIdle + fb.alphaSweep + fb.alphaUe - 1) < 1e-12;
-    floorF = rf.ssb.timeAvg_dBm;
+    floorF = rf.ssb.timeAvg_dBm + 10 * log10(fb.alphaSweepPower / fb.alphaSweep);
     mids = 0.5 .* (rf.stats.binEdges(1:end-1) + rf.stats.binEdges(2:end));
     [nA, nE, nB] = size(rf.stats.counts);
     okFloor = okMass;

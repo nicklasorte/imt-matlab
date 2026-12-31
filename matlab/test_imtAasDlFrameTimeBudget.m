@@ -6,10 +6,11 @@ function results = test_imtAasDlFrameTimeBudget()
 %   Covers (defaults: 30 kHz, TDD DDDSU [3,10,1,period 5], load 0.20,
 %   ssb.L = 8):
 %       T1.  Per-term breakdown alphas match the hand-computed reference
-%            (ssb 0.0571, sib 0.0214, pdcchCss 0.0114, trs 0.0071,
-%            csirsUe 0.0054, pdcchUss 0.0091, pdsch 0.1262).
-%       T2.  Class alphas: alphaSweep 0.0971, alphaUe 0.1407,
-%            alphaIdle 0.7621; they sum to exactly 1.
+%            (ssb 0.0571, sib 0.1714, pdcchCss 0.0114, trs 0.0071,
+%            csirsUe 0.0054, pdcchUss 0.0091, pdsch 0.0962).
+%       T2.  Class alphas: alphaSweep 0.2471, alphaUe 0.1107,
+%            alphaIdle 0.6421; they sum to exactly 1. SIB1 is 96 symbols
+%            of 560, 12 in each of the 8 SSB beams (RT-805).
 %       T3.  frame.dlSymbolFraction 0.7429; dwell.ssbBeam_us ~143;
 %            dwell.pdschAlloc_us (L=12) ~429.
 %       T4.  Calling with all-default cfg reproduces the explicit cfg.
@@ -27,17 +28,17 @@ function results = test_imtAasDlFrameTimeBudget()
 
     % ---- T1: per-term breakdown ----
     results = check(results, abs(b.breakdown.ssb.alpha      - 0.0571) < tol, 'T1: breakdown.ssb.alpha   ~ 0.0571');
-    results = check(results, abs(b.breakdown.sib.alpha      - 0.0214) < tol, 'T1: breakdown.sib.alpha   ~ 0.0214');
+    results = check(results, abs(b.breakdown.sib.alpha      - 0.1714) < tol, 'T1: breakdown.sib.alpha   ~ 0.1714');
     results = check(results, abs(b.breakdown.pdcchCss.alpha - 0.0114) < tol, 'T1: breakdown.pdcchCss    ~ 0.0114');
     results = check(results, abs(b.breakdown.trs.alpha      - 0.0071) < tol, 'T1: breakdown.trs.alpha   ~ 0.0071');
     results = check(results, abs(b.breakdown.csirsUe.alpha  - 0.0054) < tol, 'T1: breakdown.csirsUe     ~ 0.0054');
     results = check(results, abs(b.breakdown.pdcchUss.alpha - 0.0091) < tol, 'T1: breakdown.pdcchUss    ~ 0.0091');
-    results = check(results, abs(b.breakdown.pdsch.alpha    - 0.1262) < tol, 'T1: breakdown.pdsch.alpha ~ 0.1262');
+    results = check(results, abs(b.breakdown.pdsch.alpha    - 0.0962) < tol, 'T1: breakdown.pdsch.alpha ~ 0.0962');
 
     % ---- T2: class alphas + partition ----
-    results = check(results, abs(b.alphaSweep - 0.0971) < tol, 'T2: alphaSweep ~ 0.0971');
-    results = check(results, abs(b.alphaUe    - 0.1407) < tol, 'T2: alphaUe    ~ 0.1407');
-    results = check(results, abs(b.alphaIdle  - 0.7621) < tol, 'T2: alphaIdle  ~ 0.7621');
+    results = check(results, abs(b.alphaSweep - 0.2471) < tol, 'T2: alphaSweep ~ 0.2471');
+    results = check(results, abs(b.alphaUe    - 0.1107) < tol, 'T2: alphaUe    ~ 0.1107');
+    results = check(results, abs(b.alphaIdle  - 0.6421) < tol, 'T2: alphaIdle  ~ 0.6421');
     results = check(results, abs(b.alphaSweep + b.alphaUe + b.alphaIdle - 1) < 1e-12, ...
         'T2: alphaSweep + alphaUe + alphaIdle == 1');
 
@@ -126,7 +127,7 @@ function cfg = defaultFrameCfg()
     cfg.tdd           = struct('dlSlots', 3, 'specialDlSymbols', 10, ...
                                'ulSlots', 1, 'periodSlots', 5);
     cfg.ssb           = struct('L', 8, 'symbolsPerBlock', 4, 'period_ms', 20);
-    cfg.sib           = struct('enable', true, 'symbolsPerSsbPeriod', 12);
+    cfg.sib           = struct('enable', true, 'symbolsPerSsbPeriod', 96);
     cfg.pdcch         = struct('coresetSymbols', 1, 'broadcastShare', 0.2);
     cfg.trs           = struct('enable', true, 'numSets', 1, 'symbolsPerSet', 4, ...
                                'period_ms', 20, 'mapClass', 'sweep');

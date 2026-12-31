@@ -14,8 +14,9 @@ function results = test_runR23AasEirpCdfGrid_epre()
 %            fixed seed -- opts.epre never mutates the band-integrated path.
 %       T2c. The baseline band-integrated sector-peak self-check is
 %            unchanged and still passes when opts.epre is on.
-%       T3.  out.epre.perRePeakEnvelope_dBm == stats.max_dBm +
-%            offsets.hottestBoostDb exactly (elementwise).
+%       T3.  out.epre.perRePeakEnvelope_dBm == the full-density envelope
+%            (the sub-band maximum, over 100 MHz) + offsets.hottestBoostDb,
+%            elementwise (RT-801).
 %       T4.  The per-RE envelope is NOT clamped to the band-integrated
 %            sector peak: with a positive boost it strictly exceeds
 %            stats.max_dBm where finite, and the self-check is computed
@@ -53,7 +54,7 @@ function results = test_runR23AasEirpCdfGrid_epre()
     % ---- T2a: EPRE present (DM-RS 2 CDM groups + PT-RS 4 layers) -----
     epreOpts = baseOpts;
     epreOpts.epre = struct('dmrsCdmGroupsNoData', 2, ...
-        'includePtrs', true, 'pdschLayers', 4);   % hottest = 6 dB (PT-RS)
+        'includePtrs', true, 'pdschLayers', 4);   % hottest = 3 dB (DM-RS)
     withEpre = runR23AasEirpCdfGrid(epreOpts);
 
     ok2a = isfield(withEpre, 'epre') && isstruct(withEpre.epre) && ...
@@ -81,18 +82,20 @@ function results = test_runR23AasEirpCdfGrid_epre()
     results = check(results, ok2c, ...
         'T2c: band-integrated sector-peak self-check unchanged and passes with EPRE on');
 
-    % ---- T3: envelope == stats.max_dBm + hottestBoostDb -------------
-    expectEnv = withEpre.stats.max_dBm + withEpre.epre.hottestBoostDb;
+    % ---- T3: envelope == full-density maximum + hottestBoostDb -------
+    subOpts = baseOpts; subOpts.subband = struct();
+    subRun  = runR23AasEirpCdfGrid(subOpts);
+    expectEnv = subRun.subband.stats.max_dBm + 10*log10(100) + withEpre.epre.hottestBoostDb;
     env = withEpre.epre.perRePeakEnvelope_dBm;
     diffEnv = abs(env - expectEnv);
     ok3 = isequal(size(env), size(withEpre.stats.max_dBm)) && ...
           max(diffEnv(isfinite(diffEnv))) <= 1e-9 && ...
-          abs(withEpre.epre.hottestBoostDb - 6) <= 1e-12;
+          abs(withEpre.epre.hottestBoostDb - 3) <= 1e-12;
     results = check(results, ok3, ...
-        'T3: perRePeakEnvelope_dBm == stats.max_dBm + hottestBoostDb (6 dB)');
+        'T3: perRePeakEnvelope_dBm == full-density maximum + hottestBoostDb (3 dB)');
 
     % ---- T4: envelope not clamped to band-integrated sector peak ----
-    % With a +6 dB boost the envelope strictly exceeds the per-cell
+    % With a +3 dB boost the envelope strictly exceeds the per-cell
     % traffic peak everywhere it is finite, and may exceed the 78.3 dBm
     % sector peak. The self-check is built from stats.max_dBm, never the
     % envelope, so the observed self-check max stays <= the sector peak.

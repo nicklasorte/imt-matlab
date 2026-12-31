@@ -12,8 +12,9 @@ function [values, source] = imtAasActivityMixtureQuantile(stats, percentiles, pO
 %   eirp_percentile_maps) and each atom is a point mass at a scalar or
 %   per-cell (Naz x Nel) level. Used by runR23AasEirpCdfGrid for the
 %   'frame' activity model, whose three parts are idle (no emission, at
-%   opts.activityOffFloorDbm), the always-on SSB sweep, and UE traffic (red
-%   team RT-32).
+%   opts.activityOffFloorDbm), the always-on SSB sweep (one point mass per
+%   beam and signal bandwidth, red team RT-803), and UE traffic (RT-32), and
+%   for the 'legacy' model, with one point mass at the off floor (RT-809).
 %
 %   STATS        struct with .counts (Naz x Nel x Nbin) and .binEdges.
 %   PERCENTILES  vector in [0, 100].
@@ -51,7 +52,9 @@ function [values, source] = imtAasActivityMixtureQuantile(stats, percentiles, pO
     nAtom = numel(atomValues);
     edges = double(stats.binEdges(:).');
     mids  = 0.5 .* (edges(1:end-1) + edges(2:end));
-    q     = double(percentiles(:).') ./ 100 - 1e-9;
+    % A quantile is a value with mass on it, so the target stays above 0:
+    % percentile 0 is the smallest value that occurs.
+    q     = max(double(percentiles(:).') ./ 100 - 1e-9, realmin);
     P     = numel(q);
 
     atomCol = zeros(nCell, nAtom);

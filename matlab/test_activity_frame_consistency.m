@@ -5,8 +5,8 @@ function results = test_activity_frame_consistency()
 %
 %   Covers the helper that reconciles the two time/activity mechanisms in
 %   runR23AasEirpCdfGrid:
-%       T1.  Defaults -> the frame-budget UE duty cycle alphaUe (~0.1407)
-%            disagrees with the legacy p = tdd*load = 0.15 by ~0.009, which
+%       T1.  Defaults -> the frame-budget UE duty cycle alphaUe (~0.1107)
+%            disagrees with the legacy p = tdd*load = 0.15 by ~0.039, which
 %            exceeds the 1e-3 tolerance, so .consistent == false and
 %            .deltaAlphaUe matches abs(alphaUe - p).
 %       T2.  A tuned legacy p (= alphaUe) is reported .consistent == true.
@@ -20,7 +20,7 @@ function results = test_activity_frame_consistency()
     results.summary = {};
     results.passed  = true;
 
-    % ---- T1: defaults disagree (alphaUe ~0.1407 vs p 0.15) ----------
+    % ---- T1: defaults disagree (alphaUe ~0.1107 vs p 0.15) ----------
     frameCfg          = struct();
     frameCfg.ssb      = struct('L', 8);     % imtAasSsbOption default coarseConf [3 3 2]
     frameCfg.csirsUe  = struct('numUes', 3); % r23DefaultParams numUesPerSector
@@ -28,9 +28,9 @@ function results = test_activity_frame_consistency()
     pLegacy = 0.75 * 0.20;                   % default tdd*load = 0.15
     info    = imtAasActivityFrameConsistency(budget, pLegacy);
 
-    okAlpha = abs(budget.alphaUe - 0.1407) < 1e-3;
+    okAlpha = abs(budget.alphaUe - 62.016/560) < 1e-3;
     okDelta = abs(info.deltaAlphaUe - abs(budget.alphaUe - pLegacy)) < 1e-12 && ...
-              abs(info.deltaAlphaUe - 0.009257) < 1e-3 && ...
+              abs(info.deltaAlphaUe - 0.039257) < 1e-3 && ...
               info.deltaAlphaUe > info.tolerance;
     okCons  = islogical(info.consistent) && info.consistent == false && ...
               abs(info.tolerance - 1e-3) < 1e-15 && ...
