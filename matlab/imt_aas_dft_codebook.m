@@ -15,7 +15,8 @@ function cb = imt_aas_dft_codebook(params, opts)
 %       phi_n   = e^{j*pi*n/2},  n in {0,1,2,3}
 %
 %   with PMI indices i1,1 = l in {0..O1*N1-1}, i1,2 = m in {0..O2*N2-1}
-%   and i2 = n. Default oversampling O1 = O2 = 4 (Table 5.2.2.2.1-2).
+%   and i2 = n. Default oversampling O1 = O2 = 4, and 1
+%   for a dimension with one element (Table 5.2.2.2.1-2: O2 = 1 when N2 = 1).
 %
 %   Dimension map (model <-> 3GPP):
 %       N_H = PARAMS.numColumns  horizontal, spatial frequency b_i,
@@ -36,9 +37,11 @@ function cb = imt_aas_dft_codebook(params, opts)
 %      The model's EIRP envelope is built from |AF|^2 of one polarization,
 %      so phi_n (and the 1/sqrt(P_CSI-RS) normalization) are EIRP no-ops
 %      and are NOT included in the returned weights.
-%   3) Honest framing: the literal TS 38.214 port configurations stop at
-%      32 CSI-RS ports (Table 5.2.2.2.1-2), whereas the R23 sub-array grid
-%      is N_H x N_V = 16 x 8 = 128 per polarization. This function
+%   3) Honest framing: the TS 38.214 V19.2.0 Type I single-panel port
+%      configurations stop at 32 CSI-RS ports in Table 5.2.2.2.1-2, and at
+%      128 ports (64 per polarization, up to (N1, N2) = (16, 4) and (8, 8))
+%      in Clause 5.2.2.2.1a, Table 5.2.2.2.1a-1. The R23 sub-array grid is
+%      N_H x N_V = 16 x 8 = 128 per polarization. This function
 %      implements the Type I single-panel CONSTRUCTION (oversampled 2-D
 %      DFT, default O = 4, codebookMode 1) generalized to the actual
 %      N_H x N_V sub-array grid read from PARAMS -- it is NOT a literal
@@ -54,8 +57,10 @@ function cb = imt_aas_dft_codebook(params, opts)
 %       PARAMS  imtAasDefaultParams()-shaped struct (default if [] /
 %               omitted). Reads numColumns (N_H) and numRows (N_V).
 %       OPTS    optional struct:
-%                   oversampleH    O_H, positive integer (default 4)
-%                   oversampleV    O_V, positive integer (default 4)
+%                   oversampleH    O_H, positive integer (default 4; 1
+%                                  when N_H = 1)
+%                   oversampleV    O_V, positive integer (default 4; 1
+%                                  when N_V = 1)
 %                   returnWeights  logical (default false); when true the
 %                                  complex v_{l,m} weight matrix is built
 %                                  (validation only -- the EIRP runner
@@ -75,6 +80,13 @@ function cb = imt_aas_dft_codebook(params, opts)
 %                              v_{l,m} with element ordering
 %                              n = n2 + NV*n1 (vertical index n2 fastest,
 %                              matching the nested-u_m form above).
+%
+%   ELEMENT ORDER when you apply the weights (red team RT-906): n2 = 0 is
+%   the bottom row, and n1 = 0 is the column at the +azimuth end of the
+%   row. The array factor uses +a_i in the vertical and -b_i in the
+%   horizontal, so with the columns counted from the other end, the beam
+%   (kH, kV) that imt_aas_codebook_select returns points at the mirrored
+%   azimuth. EIRP results never use the weights.
 %
 %   See also: imt_aas_codebook_select, imtAasArrayFactor,
 %             runR23AasEirpCdfGrid, imtAasDefaultParams.
@@ -97,8 +109,8 @@ function cb = imt_aas_dft_codebook(params, opts)
     validateattributes(N_V, {'numeric'}, {'integer','positive','scalar'}, ...
         mfilename, 'params.numRows');
 
-    O_H = readOversample(opts, 'oversampleH');
-    O_V = readOversample(opts, 'oversampleV');
+    O_H = readOversample(opts, 'oversampleH', double(N_H));
+    O_V = readOversample(opts, 'oversampleV', double(N_V));
 
     returnWeights = false;
     if isfield(opts, 'returnWeights') && ~isempty(opts.returnWeights)
@@ -142,15 +154,17 @@ function cb = imt_aas_dft_codebook(params, opts)
         end
         cb.weights = W;
         cb.weightOrdering = ...
-            'element n = n2 + NV*n1 (vertical n2 fastest), kron(vH, vV)';
+            ['element n = n2 + NV*n1 (vertical n2 fastest, bottom row first; ' ...
+             'n1 = 0 is the column at the +azimuth end), kron(vH, vV)'];
     end
 end
 
 % =====================================================================
 
-function o = readOversample(opts, name)
-%READOVERSAMPLE Positive-integer oversampling factor, default 4.
+function o = readOversample(opts, name, numElements)
+%READOVERSAMPLE Positive-integer oversampling factor, default 4 (1 for N = 1).
     o = 4;
+    if numElements == 1, o = 1; end
     if isfield(opts, name) && ~isempty(opts.(name))
         o = opts.(name);
     end

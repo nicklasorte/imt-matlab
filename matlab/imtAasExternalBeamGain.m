@@ -51,7 +51,7 @@ function [compositeGainDbi, sel] = imtAasExternalBeamGain(azGridDeg, ...
 %   Azimuth is WRAPPED into the delivered az domain when that domain spans
 %   a full 360 deg (the delivered files span -180..180), because a wrapped
 %   direction is physically inside the pattern, not outside it. Any point
-%   that still falls outside the delivered az/el domain returns
+%   OBSERVATION point that still falls outside the delivered az/el domain returns
 %   BEAMSET.gainFloorDbi -- the delivered floor/null sentinel (-300 dBi in
 %   the delivered files), NEVER 0 dBi. Returning 0 would be read
 %   downstream as a real 0 dBi gain.
@@ -71,7 +71,9 @@ function [compositeGainDbi, sel] = imtAasExternalBeamGain(azGridDeg, ...
 %                         normalized az/el grid.
 %       SEL               struct: beamIndex, gainAtSteerDbi,
 %                         peakGainDbi, peakAzDeg, peakElDeg, mode,
-%                         steerAzDeg, steerElDeg (as evaluated, wrapped).
+%                         steerAzDeg, steerElDeg (as evaluated, wrapped),
+%                         numOutOfDomain (grid directions outside the
+%                         file's angles, returned at the floor).
 %
 %   ERROR IDENTIFIERS:
 %       imtAasExternalBeamGain:notEnoughInputs
@@ -132,7 +134,9 @@ function [compositeGainDbi, sel] = imtAasExternalBeamGain(azGridDeg, ...
             'peakElDeg',      beamset.peakElDeg(beamIndex), ...
             'mode',           mode, ...
             'steerAzDeg',     steerAzEval, ...
-            'steerElDeg',     steerElEval);
+            'steerElDeg',     steerElEval, ...
+            'numOutOfDomain', nnz(AZq < az(1) | AZq > az(end) | ...
+                                  EL < el(1) | EL > el(end)));
     end
 end
 
@@ -182,7 +186,7 @@ function validateBeamset(beamset)
                 needed{i});
         end
     end
-    if ndims(beamset.gainDbi) ~= 3
+    if ndims(beamset.gainDbi) > 3 || size(beamset.gainDbi, 3) ~= beamset.numBeams
         error('imtAasExternalBeamGain:invalidBeamset', ...
             'beamset.gainDbi must be 3-D [nAz x nEl x numBeams].');
     end

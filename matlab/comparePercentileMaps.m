@@ -13,9 +13,12 @@ function cmp = comparePercentileMaps(a, b, varargin)
 %   A and B may EACH be either:
 %       - a pmaps struct (as returned by eirp_percentile_maps): has fields
 %         .values (Naz x Nel x P), .azGrid (1 x Naz), .elGrid (1 x Nel),
-%         .percentiles (1 x P), and optionally .binEdges / .units; OR
+%         .percentiles (1 x P), and optionally .binEdges / .units. Maps
+%         with different .units raise :unitMismatch, and units on one side
+%         only warn :missingUnits (red team RT-904); OR
 %       - a full runner output struct from runR23AasEirpCdfGrid, in which
-%         case the cube is selected per the 'Field' option below.
+%         case the cube is selected per the 'Field' option below. Two
+%         outputs with different metadata.outputFrame raise :frameMismatch.
 %
 %   Inputs:
 %       A, B    pmaps struct or runR23AasEirpCdfGrid output struct.
@@ -139,6 +142,8 @@ function cmp = comparePercentileMaps(a, b, varargin)
     % ---- resolve each input to a pmaps struct --------------------------
     [pmA, fieldUsed] = resolvePmaps(a, fieldOpt, 'A');
     [pmB, ~]         = resolvePmaps(b, fieldOpt, 'B');
+
+    checkUnitsAndFrame(a, b, pmA, pmB);
 
     % ---- conformability checks -----------------------------------------
     checkAxis('azGrid',      pmA.azGrid,      pmB.azGrid,      gridTolDeg);
@@ -330,6 +335,42 @@ function [pm, fieldUsed] = resolvePmaps(x, fieldOpt, label)
     validatePmaps(pm, label);
 end
 
+function checkUnitsAndFrame(a, b, pmA, pmB)
+%CHECKUNITSANDFRAME A unit or frame difference isn't a power difference.
+    u = cell(1, 2);
+    pm = {pmA, pmB};
+    for k = 1:2
+        u{k} = '';
+        if isfield(pm{k}, 'units') && ~isempty(pm{k}.units)
+            u{k} = lower(regexprep(char(pm{k}.units), '\s', ''));
+        end
+    end
+    if ~isempty(u{1}) && ~isempty(u{2}) && ~strcmp(u{1}, u{2})
+        error('comparePercentileMaps:unitMismatch', ...
+            ['A is in %s and B is in %s. Convert one of them first (for a ' ...
+             'channel of W MHz, dBm/MHz = dBm - 10*log10(W)).'], ...
+            char(pmA.units), char(pmB.units));
+    elseif isempty(u{1}) ~= isempty(u{2})
+        warning('comparePercentileMaps:missingUnits', ...
+            'Only one input states its units, so the units weren''t compared.');
+    end
+    fA = outputFrameOf(a);
+    fB = outputFrameOf(b);
+    if ~isempty(fA) && ~isempty(fB) && ~strcmp(fA, fB)
+        error('comparePercentileMaps:frameMismatch', ...
+            'A is in the %s output frame and B is in the %s output frame.', fA, fB);
+    end
+end
+
+function f = outputFrameOf(x)
+    f = '';
+    if isfield(x, 'metadata') && isstruct(x.metadata) && ...
+            isfield(x.metadata, 'outputFrame') && ~isempty(x.metadata.outputFrame)
+        f = lower(char(x.metadata.outputFrame));
+        if strcmp(f, 'sector'), f = 'global'; end     % same frame
+    end
+end
+
 function tf = isPmaps(s)
 %ISPMAPS True for a struct that looks like an eirp_percentile_maps result.
     tf = isstruct(s) && isscalar(s) && ...
@@ -377,7 +418,7 @@ function checkAxis(name, va, vb, tol)
     end
     if ~isempty(va)
         d = max(abs(double(va(:)) - double(vb(:))));
-        if d > tol
+        if ~all(abs(double(va(:)) - double(vb(:))) <= tol)   % NaN fails (RT-905)
             error('comparePercentileMaps:gridMismatch', ...
                 '%s values differ by up to %.6g (> tol %.6g).', ...
                 name, d, tol);

@@ -35,7 +35,13 @@ function [beamIdx, gainAtDirDbi] = imtAasExternalBeamSelect(steerAzDeg, ...
 %   beams that were actually selected. Confusing the two makes a selected-
 %   but-off-peak beam look like it contributed nothing.
 %
+%   A direction outside the file's angles has no beam. It raises
+%   :steerOutsideDomain, except within one grid step of the edge, where the
+%   edge is used. Every beam used to tie there at the floor gain, so beam 1
+%   got the full power (red team RT-901).
+%
 %   Errors:
+%       imtAasExternalBeamSelect:steerOutsideDomain
 %       imtAasExternalBeamSelect:notEnoughInputs
 %       imtAasExternalBeamSelect:invalidBeamset
 %       imtAasExternalBeamSelect:sizeMismatch
@@ -75,8 +81,8 @@ function [beamIdx, gainAtDirDbi] = imtAasExternalBeamSelect(steerAzDeg, ...
     gainAtDirDbi = zeros(size(steerAzDeg));
 
     for k = 1:n
-        aq = wrapIntoDomain(steerAzDeg(k), az);
-        eq = steerElDeg(k);
+        aq = clampToEdge(wrapIntoDomain(steerAzDeg(k), az), az, 'azimuth');
+        eq = clampToEdge(steerElDeg(k), el, 'elevation');
         switch mode
             case 'exhaustive'
                 g = beamGainsAtPoint(G, az, el, aq, eq, floorDbi);
@@ -128,6 +134,20 @@ function [i0, i1, t, ok] = bracket(axisVec, q)
     i1 = i0 + 1;
     den = axisVec(i1) - axisVec(i0);
     if den <= 0, t = 0; else, t = (q - axisVec(i0)) / den; end
+end
+
+function q = clampToEdge(q, axisVec, name)
+%CLAMPTOEDGE Use the edge within one grid step of it; error farther out.
+    step = 0;
+    if numel(axisVec) > 1, step = max(diff(axisVec)); end
+    if ~(q >= axisVec(1) - step && q <= axisVec(end) + step)
+        error('imtAasExternalBeamSelect:steerOutsideDomain', ...
+            ['Panel-frame steering %s %.4g deg is outside the beam set''s ' ...
+             'range [%g, %g]. No beam covers it. Use a file that covers the ' ...
+             'steering range, or limit the UE sector.'], ...
+            name, q, axisVec(1), axisVec(end));
+    end
+    q = min(max(q, axisVec(1)), axisVec(end));
 end
 
 function idx = nearestPeakBeam(beamset, aq, eq)

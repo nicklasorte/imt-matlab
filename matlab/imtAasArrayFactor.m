@@ -53,8 +53,9 @@ function arrayGainDbi = imtAasArrayFactor(azGridDeg, elGridDeg, ...
 %      spatial array-factor power. The EIRP envelope here is built from
 %      |AF|^2 of one polarization, so phi_n is an EIRP no-op and is
 %      deliberately NOT applied -- do not add a polarization term later.
-%   3) Honest framing: literal TS 38.214 port configurations stop at 32
-%      CSI-RS ports (Table 5.2.2.2.1-2), whereas the R23 sub-array grid
+%   3) Honest framing: TS 38.214 V19.2.0 Type I single-panel port
+%      configurations stop at 128 CSI-RS ports, 64 per polarization
+%      (Clause 5.2.2.2.1a), whereas the R23 sub-array grid
 %      is N_H x N_V = 16 x 8 = 128 per polarization. This is the Type I
 %      single-panel CONSTRUCTION (oversampled 2-D DFT, default O = 4,
 %      codebookMode 1) generalized to the actual N_H x N_V sub-array

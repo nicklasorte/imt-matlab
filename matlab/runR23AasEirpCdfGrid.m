@@ -1684,6 +1684,8 @@ function out = runR23AasEirpCdfGrid(varargin)
     % the always-on per-cell SSB sweep floor from out.ssb. See the
     % "activity-weighted EIRP percentile maps" block near the end.
 
+    pmaps.units = sprintf('dBm/%gMHz', params.bandwidthMHz);      % RT-904
+
     % ---- gain percentile maps (only when requested) -----------------
     % Same generic percentile machinery; .values come out in dBi because
     % gainStats was accumulated over the dBi gain envelope.
@@ -2277,7 +2279,7 @@ function out = runR23AasEirpCdfGrid(varargin)
             'onPercentileEquivalent', Pon, 'inOnRegion', onMask, 'offFloorDbm', offFloor, ...
             'cellRegion', awRegion, ...
             'offFloorUses', lower(char(opts.activityOffFloorUses)), ...
-            'units', 'dBm/100MHz', ...
+            'units', sprintf('dBm/%gMHz', params.bandwidthMHz), ...
             'note', activityModelNote(activityModel));
         if ~isempty(frameBudget)
             awMaps.frameBudget = frameBudget;

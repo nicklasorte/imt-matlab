@@ -1541,8 +1541,13 @@ Notes on the delivered data:
   tensor on every access. The loader therefore performs exactly one
   `load()`, before the Monte Carlo loop — never per draw. A small
   `<file>.peakcache.mat` sidecar caches the per-beam peak table so repeat
-  runs skip the recompute; it is invalidated on source size/mtime change
+  runs skip the recompute; it is matched by the source file's MD5
   and never caches the tensor itself.
+* Axes must be in degrees: elevation within ±90 and azimuth within -180 to
+  360. Azimuth 0 to 359 is accepted, and the wrapped sample is added. If `az`
+  and `el` have the same length, a swap of the two can't be detected.
+* A UE direction outside the file's angles raises
+  `imtAasExternalBeamSelect:steerOutsideDomain`.
 
 ### Frame assumption (important)
 
@@ -1562,7 +1567,9 @@ downtilt twice.
 
 Deciding whether a delivered pattern file is panel-frame or sector-frame is
 a measurement, not a reading of the metadata — vendor tilt fields are often
-zero-filled regardless. This records the method that works and the one that
+zero-filled regardless. A nonzero mechanical or electrical tilt in the metadata
+raises `imtAasLoadExternalBeamset:tiltInPatterns`; after you confirm the frame,
+`allowTiltMetadata` in `opts.externalBeamsetOpts` accepts the file. This records the method that works and the one that
 does not, because the obvious calibration is inverted and will send you the
 wrong way.
 
@@ -1659,6 +1666,8 @@ producing wrong numbers. For the delivered 8x8 file the mapping is:
 | `physical_grid_vertical_rows_per_pol` | 8 | `arrayRows` 8 |
 | `aas_subarray_rows` / `_cols` | 3 / 1 | `subarrayElementRows` 3 |
 | `num_physical_elements` | 768 | 768 |
+| `element_spacing_v_wavelengths` | 0.7 | `subarrayElementVerticalSpacingLambda` 0.7 |
+| `element_spacing_h_wavelengths` | 0.5 | `radiatingSubarrayHorizontalSpacingLambda` 0.5 |
 
 Note that `N1` / `N2` in the filename are the **logical port** grid, not
 the physical element grid — `N1=8, N2=8` with a 16x8 physical grid is

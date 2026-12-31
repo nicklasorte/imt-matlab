@@ -10,9 +10,10 @@ function out = imtAasExportEirpGridCsv(azGridDeg, elGridDeg, eirpGridDbm, ...
 %       az_deg, el_deg, eirp_dbm_per_100mhz
 %
 %   plus a sidecar metadata file next to the CSV. The CSV has one header
-%   row and Naz * Nel data rows (one per (az, el) cell). Azimuth varies
-%   slowest, elevation fastest, matching the [Naz x Nel] ndgrid layout
-%   used by imtAasEirpGrid.
+%   row and Naz * Nel data rows (one per (az, el) cell), with
+%   azimuth varying fastest. That is the column order of the [Naz x Nel]
+%   ndgrid layout used by imtAasEirpGrid, so in MATLAB
+%   reshape(column3, Naz, Nel) restores the grid.
 %
 %   Inputs:
 %       azGridDeg     vector, azimuth grid [deg].
@@ -140,7 +141,7 @@ function out = imtAasExportEirpGridCsv(azGridDeg, elGridDeg, eirpGridDbm, ...
 
     metadataPath = fullfile(outDir, [baseName '_metadata.json']);
 
-    % ---- build long-form table (az slowest, el fastest) ---------------
+    % ---- build long-form table (az fastest, el slowest) ---------------
     %   numRows = Naz * Nel
     [AZ, EL] = ndgrid(azVec, elVec);     % both Naz x Nel
     azCol    = AZ(:);

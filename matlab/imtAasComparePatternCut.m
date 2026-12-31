@@ -32,7 +32,10 @@ function cmp = imtAasComparePatternCut(angleDeg, actualDbm, ...
 %     pattern nulls and numeric floor handling can vary across
 %     implementations.
 %   * The main-lobe window is centered on the actual peak angle and is
-%     opts.mainLobeWindowDeg wide (i.e. peakAngle +/- window/2).
+%     opts.mainLobeWindowDeg wide (i.e. peakAngle +/- window/2). It wraps
+%     at +/-180 deg.
+%   * A point that is +/-Inf in only one cut fails the comparison. So does
+%     a reference that doesn't cover every compared angle.
 %   * The pass flag is true only if all three thresholds are met. The
 %     failReasons cell array contains a human-readable line per failure.
 %
@@ -48,6 +51,7 @@ function cmp = imtAasComparePatternCut(angleDeg, actualDbm, ...
 %       cmp.rmsErrorMainLobeDb
 %       cmp.numCompared            points that contributed to metrics
 %       cmp.numIgnored             points dropped via ignoreBelowDbm
+%       cmp.numExtrapolated        compared points outside the reference angles
 %       cmp.numMainLobe            points inside the main-lobe window
 %       cmp.peakAngleDeg           argmax of actualDbm
 %       cmp.peakActualDbm
@@ -115,14 +119,17 @@ function cmp = imtAasComparePatternCut(angleDeg, actualDbm, ...
 
     keepMask = ~(actualDbm < opts.ignoreBelowDbm & ...
                  refAligned < opts.ignoreBelowDbm);
+    oneSided = keepMask & (isfinite(actualDbm) ~= isfinite(refAligned));
     keepMask = keepMask & isfinite(errorDb);
+    outside  = angleDeg < min(refAngleDeg) | angleDeg > max(refAngleDeg);
+    numExtrapolated = nnz(outside & (keepMask | oneSided));
     numIgnored = numel(angleDeg) - sum(keepMask);
 
     % ---- peak / main-lobe window (based on actual cut) ---------------
     [peakActual, peakIdx] = max(actualDbm);
     peakAngle = angleDeg(peakIdx);
     halfWin   = opts.mainLobeWindowDeg / 2;
-    mainMask  = abs(angleDeg - peakAngle) <= halfWin + 1e-12;
+    mainMask  = abs(mod(angleDeg - peakAngle + 180, 360) - 180) <= halfWin + 1e-12;
     mainKeep  = keepMask & mainMask;
 
     % ---- aggregate metrics -------------------------------------------
@@ -163,6 +170,14 @@ function cmp = imtAasComparePatternCut(angleDeg, actualDbm, ...
             'maxAbsErrorMainLobeDb %.4f exceeds threshold %.4f', ...
             maxAbsErrorMainLobeDb, opts.mainLobeMaxAbsErrorDb);
     end
+    if any(oneSided)
+        failReasons{end + 1} = sprintf( ...
+            '%d point(s) are non-finite in only one cut', nnz(oneSided));
+    end
+    if numExtrapolated > 0
+        failReasons{end + 1} = sprintf( ...
+            'the reference doesn''t cover %d compared point(s)', numExtrapolated);
+    end
     if ~any(keepMask)
         failReasons{end + 1} = ...
             'no points contributed (all below ignoreBelowDbm)';
@@ -180,6 +195,7 @@ function cmp = imtAasComparePatternCut(angleDeg, actualDbm, ...
     cmp.rmsErrorMainLobeDb     = rmsErrorMainLobeDb;
     cmp.numCompared            = sum(keepMask);
     cmp.numIgnored             = numIgnored;
+    cmp.numExtrapolated        = numExtrapolated;
     cmp.numMainLobe            = sum(mainKeep);
     cmp.peakAngleDeg           = peakAngle;
     cmp.peakActualDbm          = peakActual;

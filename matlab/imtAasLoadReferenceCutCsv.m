@@ -134,6 +134,11 @@ function ref = imtAasLoadReferenceCutCsv(csvPath)
              'eirp_dbm_per_100mhz values.'], csvPath);
     end
 
+    if numel(unique(angleDeg)) ~= numel(angleDeg)
+        error('imtAasLoadReferenceCutCsv:duplicateAngle', ...
+            'Reference CSV %s has more than one row at the same angle_deg.', csvPath);
+    end
+
     ref = struct();
     ref.csvPath          = csvPath;
     ref.angleDeg         = angleDeg(:).';
@@ -185,8 +190,8 @@ function vec = parseNumericColumn(strCells, colName, csvPath)
                 ['Reference CSV %s row %d column "%s" is empty.'], ...
                 csvPath, i, colName);
         end
-        v = sscanf(s, '%f', 1);
-        if isempty(v)
+        v = str2double(s);      % the whole field must be a number (RT-910)
+        if isnan(v)
             error('imtAasLoadReferenceCutCsv:parseFailed', ...
                 ['Could not parse "%s" as numeric for column "%s" ', ...
                  'in %s row %d.'], s, colName, csvPath, i);

@@ -32,12 +32,21 @@ function beamset = imtAasLoadExternalBeamset(filePath, opts)
 %       el        [1 x numEl] deg, strictly increasing
 %       metadata  JSON CHAR string (NOT a struct)
 %       pmi_env   [numEl x numAz] envelope = squeeze(max(beams,[],1))
+%   Elevation must be within [-90, 90] and azimuth within [-180, 360]. An
+%   azimuth axis that covers the circle without repeating its end point
+%   (for example, 0 to 359) gets the wrapped sample. A swap of the two angle
+%   dimensions CAN'T be detected when az and el have the same number of
+%   samples and both ranges are valid; check one known beam in a new file.
 %   This is type='patterns'. Note the delivered beam dimension is FIRST;
 %   it is permuted here to the canonical [nAz x nEl x numBeams] order.
 %
 %   FRAME CONVENTION (important):
 %   The delivered az/el are PANEL-FRAME, PRE-MECHANICAL-TILT directions --
-%   the same convention imt_aas_codebook_select uses. The delivered
+%   the same convention imt_aas_codebook_select uses. A file whose metadata
+%   states a nonzero mechanical or electrical tilt raises :tiltInPatterns,
+%   because the runner would apply the tilt a second time (red team RT-903).
+%   Set OPTS.allowTiltMetadata only after you confirm that the patterns are
+%   panel-frame. The first delivered
 %   metadata carries array_electrical_tilt_deg = mechanical_downtilt_deg =
 %   subarray_downtilt_deg = 0.0, i.e. no tilt of any kind is baked into
 %   the patterns. Downstream, imtAasCompositeGain rotates the STEERING
@@ -47,7 +56,7 @@ function beamset = imtAasLoadExternalBeamset(filePath, opts)
 %   mechanical downtilt twice.
 %
 %   AS-DELIVERED TILT CAVEAT:
-%   metadata reports subarray_downtilt_deg = 0, whereas
+%   The first delivered metadata reports subarray_downtilt_deg = 0, whereas
 %   aasGeometryPreset('r23_1x3_default') defaults to subarrayDowntiltDeg =
 %   3. The patterns are used AS DELIVERED: no elevation offset is
 %   synthesized to compensate, because that would inject an invented
@@ -69,12 +78,14 @@ function beamset = imtAasLoadExternalBeamset(filePath, opts)
 %                       geometry is cross-checked and a disagreement
 %                       raises :geometryMismatch.
 %       requireGeometryMatch  logical, default true when geometry given.
+%       allowTiltMetadata logical, default false. Accept a file that states
+%                       a mechanical or electrical tilt.
 %       validateEnvelope logical, default true (check pmi_env vs beams).
 %       computeChecksum logical, default true (streaming MD5 of the file).
 %       useCache        logical, default true. Cache the per-beam peak
 %                       table to <file>.peakcache.mat so repeat dev-loop
-%                       loads skip the recompute. Invalidated on source
-%                       size / mtime change. Never caches the tensor.
+%                       loads skip the recompute. Matched by MD5, so it
+%                       needs computeChecksum. Never caches the tensor.
 %       cachePath       char, explicit sidecar path.
 %       verbose         logical, default false.
 %
@@ -92,6 +103,7 @@ function beamset = imtAasLoadExternalBeamset(filePath, opts)
 %       imtAasLoadExternalBeamset:envelopeMismatch
 %       imtAasLoadExternalBeamset:elementCountMismatch
 %       imtAasLoadExternalBeamset:geometryMismatch
+%       imtAasLoadExternalBeamset:tiltInPatterns
 %
 %   See also imtAasExternalBeamGain, imtAasCompositeGain,
 %   runR23AasEirpCdfGrid, aasGeometryPreset.
@@ -116,6 +128,12 @@ function beamset = imtAasLoadExternalBeamset(filePath, opts)
     filePath  = validatePath(filePath);
     cachePath = resolveCachePath(opts, filePath);
     srcInfo   = dir(filePath);
+    checksum  = '';
+    if doChecksum
+        checksum = fileChecksumMd5(filePath);
+    end
+    % Size and time alone can't tell two quick rewrites apart (RT-908).
+    useCache = useCache && ~isempty(checksum);
 
     t0 = tic;
     try
@@ -135,7 +153,7 @@ function beamset = imtAasLoadExternalBeamset(filePath, opts)
     switch layout
         case 'patterns'
             beamset = buildPatterns(S, filePath, validateEnv, useCache, ...
-                cachePath, srcInfo, verbose);
+                cachePath, checksum, verbose);
         case 'weights'
             beamset = buildWeights(S, filePath);
         case 'directions'
@@ -153,17 +171,9 @@ function beamset = imtAasLoadExternalBeamset(filePath, opts)
     meta.metadataStruct = metaStruct;
     [meta.frequencyHz, meta.frequencyLabel, meta.frequencyNote] = ...
         resolveFrequency(metaStruct, filePath);
-    meta.checksum = '';
-    if doChecksum
-        meta.checksum = fileChecksumMd5(filePath);
-    end
-    meta.notes = [ ...
-        'External beam set used AS DELIVERED. az/el are PANEL-FRAME, ', ...
-        'pre-mechanical-tilt (metadata tilt fields are 0). No subarray ', ...
-        'downtilt offset is synthesized: metadata subarray_downtilt_deg ', ...
-        '= 0 vs aasGeometryPreset(''r23_1x3_default'') default of 3 deg. ', ...
-        'For an apples-to-apples external-vs-ideal comparison, run the ', ...
-        'ideal/codebook baseline with subarrayDowntiltDeg = 0.'];
+    meta.checksum = checksum;
+    allowTilt = getLogicalOpt(opts, 'allowTiltMetadata', false);
+    meta.notes = tiltNote(metaStruct, allowTilt, filePath);
     beamset.meta = meta;
 
     % ---- optional geometry cross-check --------------------------------
@@ -211,7 +221,7 @@ end
 % ---------------------------------------------------------------------
 
 function beamset = buildPatterns(S, filePath, validateEnv, useCache, ...
-        cachePath, srcInfo, verbose)
+        cachePath, checksum, verbose)
 %BUILDPATTERNS Canonicalize the delivered [numBeams x nEl x nAz] layout.
     if isfield(S, 'beams')
         raw = S.beams;
@@ -236,6 +246,7 @@ function beamset = buildPatterns(S, filePath, validateEnv, useCache, ...
     [numBeams, numEl, numAz] = size(raw);
     az = validateAxis(S.az, 'az', numAz, filePath);
     el = validateAxis(S.el, 'el', numEl, filePath);
+    checkAxisRanges(az, el, filePath);
 
     % Optional envelope cross-check BEFORE the permute (cheaper here).
     if validateEnv && isfield(S, 'pmi_env') && ~isempty(S.pmi_env)
@@ -255,10 +266,21 @@ function beamset = buildPatterns(S, filePath, validateEnv, useCache, ...
         end
     end
 
+    % Close an azimuth circle whose end point isn't repeated (RT-902).
+    if numAz > 1
+        step = max(diff(az));
+        gap  = az(1) + 360 - az(end);
+        if gap > 1e-6 && gap <= step * (1 + 1e-6)
+            raw(:, :, end + 1) = raw(:, :, 1);
+            az(end + 1) = az(1) + 360;
+            numAz = numAz + 1;
+        end
+    end
+
     % Per-beam peaks in this same pass (single vectorized max over angle).
     peaks = [];
     if useCache
-        peaks = tryReadPeakCache(cachePath, srcInfo, numBeams);
+        peaks = tryReadPeakCache(cachePath, checksum, numBeams);
     end
     if isempty(peaks)
         flat = reshape(raw, numBeams, numEl * numAz);
@@ -270,7 +292,7 @@ function beamset = buildPatterns(S, filePath, validateEnv, useCache, ...
                        'peakAzDeg',   az(azIdx).');
         clear flat;
         if useCache
-            tryWritePeakCache(cachePath, srcInfo, peaks, verbose);
+            tryWritePeakCache(cachePath, checksum, peaks, verbose);
         end
     elseif verbose
         fprintf('imtAasLoadExternalBeamset: peak cache hit (%s)\n', cachePath);
@@ -284,7 +306,12 @@ function beamset = buildPatterns(S, filePath, validateEnv, useCache, ...
     beamset.gainDbi      = permute(raw, [3 2 1]);
     beamset.azDeg        = az(:);
     beamset.elDeg        = el(:);
-    beamset.gainFloorDbi = min(raw(:));
+    % The smallest value is the floor only when it is a null sentinel. In a
+    % partial file it can be a high gain (RT-912).
+    beamset.gainFloorDbi = -300;
+    if min(raw(:)) <= -100
+        beamset.gainFloorDbi = min(raw(:));
+    end
     beamset.peakGainDbi  = peaks.peakGainDbi;
     beamset.peakAzDeg    = peaks.peakAzDeg;
     beamset.peakElDeg    = peaks.peakElDeg;
@@ -385,7 +412,14 @@ function checkGeometry(beamset, geom, requireMatch, filePath)
         'physical_grid_vertical_rows_per_pol',   'arrayRows'; ...
         'aas_subarray_rows',                     'subarrayElementRows'; ...
         'aas_subarray_cols',                     'subarrayElementCols'; ...
-        'num_physical_elements', 'totalPhysicalElementsAcrossPolarizations'};
+        'num_physical_elements', 'totalPhysicalElementsAcrossPolarizations'; ...
+        'element_spacing_v_wavelengths', 'subarrayElementVerticalSpacingLambda'};
+    % The horizontal element spacing is the sub-array spacing only when a
+    % sub-array is one element wide.
+    if isfield(geom, 'subarrayElementCols') && isequal(double(geom.subarrayElementCols), 1)
+        checks(end + 1, :) = {'element_spacing_h_wavelengths', ...
+            'radiatingSubarrayHorizontalSpacingLambda'};
+    end
 
     for i = 1:size(checks, 1)
         mdField = checks{i, 1};
@@ -395,7 +429,7 @@ function checkGeometry(beamset, geom, requireMatch, filePath)
         end
         got = double(md.(mdField));
         want = double(geom.(gField));
-        if ~isequal(got, want)
+        if ~isequal(size(got), size(want)) || ~(abs(got - want) <= 1e-9)
             error('imtAasLoadExternalBeamset:geometryMismatch', ...
                 ['%s: external beam-set metadata %s = %g disagrees with ', ...
                  'preset "%s" %s = %g. The beam set was synthesized for a ', ...
@@ -538,6 +572,50 @@ function ax = validateAxis(ax, name, expectedN, filePath)
     end
 end
 
+function checkAxisRanges(az, el, filePath)
+%CHECKAXISRANGES Reject axes in another convention (red team RT-902).
+    if el(1) < -90 - 1e-6 || el(end) > 90 + 1e-6
+        error('imtAasLoadExternalBeamset:invalidAxis', ...
+            ['%s: "el" runs from %g to %g. It must be elevation in degrees ' ...
+             'within [-90, 90], not a polar angle.'], filePath, el(1), el(end));
+    end
+    if az(1) < -180 - 1e-6 || az(end) > 360 + 1e-6 || az(end) - az(1) > 360 + 1e-6
+        error('imtAasLoadExternalBeamset:invalidAxis', ...
+            ['%s: "az" runs from %g to %g. It must be azimuth in degrees ' ...
+             'within [-180, 360] and span at most 360.'], filePath, az(1), az(end));
+    end
+    if numel(az) > 1 && numel(el) > 1 && az(end) - az(1) < 7 && el(end) - el(1) < 7
+        warning('imtAasLoadExternalBeamset:axisMayBeRadians', ...
+            '%s: "az" and "el" each span less than 7. Are they in radians?', filePath);
+    end
+end
+
+function note = tiltNote(md, allowTilt, filePath)
+%TILTNOTE State the file's own tilt fields; reject a stated tilt (RT-903).
+    names = {'mechanical_downtilt_deg', 'array_electrical_tilt_deg', ...
+        'subarray_downtilt_deg'};
+    parts = cell(1, 3);
+    for i = 1:3
+        parts{i} = [names{i} ' not stated'];
+        if isstruct(md) && isfield(md, names{i}) && isnumeric(md.(names{i})) && ...
+                isscalar(md.(names{i}))
+            v = double(md.(names{i}));
+            parts{i} = sprintf('%s = %g', names{i}, v);
+            if i <= 2 && v ~= 0 && ~allowTilt
+                error('imtAasLoadExternalBeamset:tiltInPatterns', ...
+                    ['%s: the metadata states %s. The patterns must be ' ...
+                     'panel-frame, because the runner applies the mechanical ' ...
+                     'tilt. If you confirmed that they are, set ' ...
+                     'opts.allowTiltMetadata = true.'], filePath, parts{i});
+            end
+        end
+    end
+    note = ['External beam set used AS DELIVERED. az/el are treated as ' ...
+        'PANEL-FRAME, pre-mechanical-tilt. File metadata: ' strjoin(parts, ', ') ...
+        '. No sub-array downtilt offset is added. To compare with the ' ...
+        'ideal or codebook patterns, run them with the same subarrayDowntiltDeg.'];
+end
+
 function [metaStruct, metaRaw] = decodeMetadata(S, filePath)
 %DECODEMETADATA Accept a JSON char descriptor (as delivered) or a struct.
     metaStruct = struct();
@@ -571,7 +649,7 @@ function [metaStruct, metaRaw] = decodeMetadata(S, filePath)
          'scalar struct (got %s).'], filePath, class(metaRaw));
 end
 
-function peaks = tryReadPeakCache(cachePath, srcInfo, numBeams)
+function peaks = tryReadPeakCache(cachePath, checksum, numBeams)
 %TRYREADPEAKCACHE Return [] on any miss; a stale cache is never fatal.
     peaks = [];
     if exist(cachePath, 'file') ~= 2
@@ -582,15 +660,13 @@ function peaks = tryReadPeakCache(cachePath, srcInfo, numBeams)
     catch
         return;
     end
-    needed = {'sourceBytes', 'sourceDatenum', 'peakGainDbi', 'peakAzDeg', 'peakElDeg'};
+    needed = {'sourceMd5', 'peakGainDbi', 'peakAzDeg', 'peakElDeg'};
     for i = 1:numel(needed)
         if ~isfield(C, needed{i})
             return;
         end
     end
-    if ~isequal(C.sourceBytes, srcInfo(1).bytes) || ...
-            abs(C.sourceDatenum - srcInfo(1).datenum) > 1e-9 || ...
-            numel(C.peakGainDbi) ~= numBeams
+    if ~isequal(C.sourceMd5, checksum) || numel(C.peakGainDbi) ~= numBeams
         return;
     end
     peaks = struct('peakGainDbi', C.peakGainDbi(:), ...
@@ -598,10 +674,9 @@ function peaks = tryReadPeakCache(cachePath, srcInfo, numBeams)
                    'peakElDeg',   C.peakElDeg(:));
 end
 
-function tryWritePeakCache(cachePath, srcInfo, peaks, verbose)
+function tryWritePeakCache(cachePath, checksum, peaks, verbose)
 %TRYWRITEPEAKCACHE Best-effort; a read-only directory must not break loading.
-    C = struct('sourceBytes',   srcInfo(1).bytes, ...
-               'sourceDatenum', srcInfo(1).datenum, ...
+    C = struct('sourceMd5',     checksum, ...
                'peakGainDbi',   peaks.peakGainDbi, ...
                'peakAzDeg',     peaks.peakAzDeg, ...
                'peakElDeg',     peaks.peakElDeg);
