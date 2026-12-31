@@ -62,7 +62,7 @@ For each Monte Carlo iteration, the model places three UEs uniformly in area acr
 - The urban sector radius is 400 m and the suburban sector radius is 800 m.[^band-deploy]
 - The sector azimuth is ±60° from the base-station boresight.[^r23-deploy]
 - The minimum distance from the base station to a UE is 35 m.[^r23-deploy]
-- The UE height is 1.5 m.[^r23-ue]
+- The UE height is 1.5 m. The ITU table also puts 70% of UEs indoors, in principle on different floors. The model doesn't include upper floors, which would point some beams higher and raise the EIRP near and above the horizon.[^r23-ue]
 
 Only the base-station height and the cell radius come from the ITU 2-3 GHz deployment table. The model inherits every other deployment field, including the minimum UE distance, sector width, and three sectors per site, from the 7 GHz defaults[^ctia-7ghz].[^band-deploy]
 
@@ -103,13 +103,13 @@ The model calculates the composite gain of the 4 × 8 sub-array panel with the I
 
 : Table 3: Model inputs, 2.7 GHz AAS
 
-The vertical sub-array spacing is the same 2.1λ used at 7 GHz, so the array-factor grating lobe sits about 28° from the steered beam in both bands (derived from arcsin(1/2.1)). In the model's full pattern the lobe appears 30.5° above the beam peak, 14.1 dB below it (Figure 2), because the sub-array and element patterns shape it. With half as many rows, the 2.7 GHz vertical main beam is about twice as wide. At 2750 MHz the wavelength is 0.109 m, so the radiating aperture is about 0.92 m tall by 0.44 m wide (derived).[^ctia-7ghz]
+The vertical sub-array spacing is the same 2.1λ used at 7 GHz, so the array-factor grating lobe sits about 28° from the steered beam in both bands (derived from arcsin(1/2.1)). In the model's full pattern the upper lobe appears 30.5° above the beam peak, 14.1 dB below it, and a stronger lobe appears 25.5° below the beam peak, 8.7 dB below it (Figure 2), because the sub-array and element patterns shape it. With half as many rows, the 2.7 GHz vertical main beam is about twice as wide. At 2750 MHz the wavelength is 0.109 m, so the radiating aperture is about 0.92 m tall by 0.44 m wide (derived).[^ctia-7ghz]
 
 Figures 1 and 2 show cuts through one beam steered to azimuth 0°, elevation −2°, a typical UE direction (Table 2). Both use the global frame, so elevation is measured from the horizon. The measured 3 dB widths, 12.7° by 6.0°, match the approximation in Table 1.
 
 ![Figure 1: The 4 × 8 beam is 12.7° wide in azimuth at its 3 dB points. Horizontal cuts of one beam steered to azimuth 0°, elevation −2° (global frame): through the beam (blue) and at the horizon (gray). Source: NTIA analysis with imt-matlab (2026).](figures/2p7ghz/fig1_horizontal_cut.png){width=6.5in fig-alt="Line chart of gain in dBi against azimuth from minus 180 to 180 degrees. The main lobe peaks at 25.3 dBi at azimuth 0 and is 12.7 degrees wide at its 3 dB points."}
 
-![Figure 2: The vertical beam is 6.0° wide, and a grating lobe sits 30.5° above it at −14.1 dB. Vertical cuts at azimuth 0° for beams steered to −2° (blue), 0°, and −10° (gray), global frame. Source: NTIA analysis with imt-matlab (2026).](figures/2p7ghz/fig2_vertical_cut.png){width=6.5in fig-alt="Line chart of gain in dBi against elevation from minus 90 to 90 degrees for three steering angles. The highlighted beam peaks near minus 2 degrees; a labeled grating lobe appears 30.5 degrees above it, 14.1 dB lower."}
+![Figure 2: The vertical beam is 6.0° wide, and grating lobes sit 30.5° above it at −14.1 dB and 25.5° below it at −8.7 dB. Vertical cuts at azimuth 0° for beams steered to −2° (blue), 0°, and −10° (gray), global frame. Source: NTIA analysis with imt-matlab (2026).](figures/2p7ghz/fig2_vertical_cut.png){width=6.5in fig-alt="Line chart of gain in dBi against elevation from minus 90 to 90 degrees for three steering angles. The highlighted beam peaks near minus 2 degrees; a labeled grating lobe appears 30.5 degrees above it, 14.1 dB lower."}
 
 ### 4. Per-beam EIRP
 
@@ -130,7 +130,7 @@ Where:
 - *G_b(az, el)* is the composite antenna gain of steered beam *b* toward that direction, in dBi.
 - *max G_b* is the peak of that beam's composite gain over the whole sphere, in dBi, found by a search that doesn't depend on the observation grid.[^eirp-grid]
 
-Each beam is normalized to its own peak, so every beam reaches 60.23 dBm/MHz in its peak direction wherever it is steered, and the EIRP toward a direction doesn't depend on which other directions are evaluated. A grid point that misses the peak reads slightly below 60.23 dBm/MHz. This neglects scan loss: a beam steered off boresight has a lower peak gain than 26.22 dBi in the physical array, but the model doesn't reduce its EIRP. The assumption is conservative (it overstates EIRP for off-axis beams), and it is the same assumption the 7 GHz model makes.[^ctia-7ghz]
+Each beam is normalized to its own peak, so every beam reaches 60.23 dBm/MHz in its peak direction wherever it is steered, and the EIRP toward a direction doesn't depend on which other directions are evaluated. A grid point that misses the peak reads slightly below 60.23 dBm/MHz. This neglects scan loss: a beam steered off boresight has a lower peak gain than 26.22 dBi in the physical array, but the model doesn't reduce its EIRP. The assumption is conservative (it overstates EIRP for off-axis beams, by 1.9 dB on average and by up to 5.1 dB), and it is the same assumption the 7 GHz model makes.[^ctia-7ghz]
 
 ### 5. Single-iteration EIRP: combining the N simultaneous beams
 
@@ -143,7 +143,7 @@ The result is the aggregate EIRP for one Monte Carlo snapshot of the simultaneou
 
 ### 6. EIRP distribution and percentile heatmap
 
-The model repeats steps 1 through 5 for the configured number of Monte Carlo iterations (2,000 in the 2.7 GHz runs).[^runs] At each grid cell, it accumulates the empirical distribution of aggregate EIRP across independent snapshots and reports percentile maps, the mean, the minimum, and the maximum.
+The model repeats steps 1 through 5 for the configured number of Monte Carlo iterations (2,000 in the 2.7 GHz runs).[^runs] At each grid cell, it accumulates the empirical distribution of aggregate EIRP across independent snapshots and reports percentile maps, the mean, the minimum, and the maximum. The array is ideal, with no amplitude or phase errors between elements, so the nulls and low sidelobes are deeper than in a real panel.
 
 Figure 3 shows the four steps for the rev 34 configuration. The heatmaps use the panel frame, so elevation is measured from the panel boresight, which points 6° below the horizon.
 
@@ -227,7 +227,7 @@ This paper uses four 2.7 GHz configurations, all at the two power tiers assumed 
 The results below describe one configuration, rev 34: urban macro, 65 dBm/MHz rural tier, 2,000 snapshots, panel frame, 2° × 1° grid. Every number in the bullets comes from `docs/figures/2p7ghz/figure_numbers.json`, written by the figure script; EIRP values are the file's per-100 MHz values less 20 dB. The last bullet describes one deterministic beam in the global frame, not the 2,000-snapshot distribution.
 
 - The maximum EIRP at any grid cell over the 2,000 snapshots is 64.87 dBm/MHz, below the 65 dBm/MHz sector peak. The power self-check status is "pass".
-- The 50th-percentile EIRP map peaks at 53.25 dBm/MHz, at azimuth 44° and elevation 0° (panel frame).
+- The 50th-percentile EIRP map peaks at about 53 dBm/MHz, near azimuth ±44° and elevation 0° (panel frame). The model is symmetric in azimuth, but a run with the same draws on a 3° × 2° grid reads 1.7 dB higher at +45° than at −45°. That difference is sampling error at 2,000 snapshots, so differences of less than about 2 dB between single cells aren't meaningful.
 - The 50th-percentile gain envelope peaks at 15.65 dBi, below the calculated peak gain of 26.22 dBi.
 - At the panel boresight cell, the gain envelope's median is 12.4 dBi and its 95th percentile is 24.9 dBi. At azimuth 0°, elevation +30° (panel frame), the median is −4.9 dBi and the 95th percentile is 7.8 dBi.
 - One beam's measured 3 dB widths are 12.7° by 6.0° (global frame), consistent with Table 1.
@@ -314,8 +314,8 @@ Every row except 1.9 and 1.13 matches Table 9 of Annex 4.4 to Document 5D/716, u
 
 1. **Power basis (decided).** The default is 65 dBm/MHz EIRP, by analogy to the 47 CFR 27.50 rural-county tier (3280 W/MHz, 65.16 dBm/MHz, rounded), kept as an upper bound for the urban and suburban cases. The non-rural tier (1640 W/MHz, 62.15 dBm/MHz) is available as `powerTier = 'nonrural'` (run 39). Part 27 doesn't cover 2700-2800 MHz, so both are study assumptions. The paper doesn't use the ITU table power.
 2. **ITU source tables (resolved).** The antenna geometry rows match Table 9 and the deployment rows match Table 5-1 of Annex 4.4 to Document 5D/716, checked against the document on November 30, 2026.[^itu716] The values were first read from public secondary copies (5D/TEMP/628(Rev.2) and ECC Report 348); one correction followed: Table 5-1 gives the typical 1-3 GHz channel as 10 or 20 MHz, not 10 MHz only.
-3. **Mixed assumption.** The ITU table pairs this panel with a lower power than either tier used here. At 65 dBm/MHz the panel needs 38.78 dBm/MHz of total conducted power, about 755 W over the 100 MHz channel, or 20.72 dBm/MHz (about 11.8 W over 100 MHz) per sub-array per polarization (derived). Because every beam is held at the sector EIRP at its own peak, wide steering angles imply more. The run metadata carries this note as `powerAssumptionNote`. Confirm this is acceptable or document it as a bounding case.
-4. **Rev-number collision.** Rev numbers 34-37 are also used by the July 2026 permutation-sweep blocks later in the entry script, and the script loads a saved `sim_results_<rev>.mat` when one exists (`tf_recalc_eirp = 0`). A stale file from an earlier 7 GHz run would be loaded silently. Before producing 2.7 GHz figures, set `tf_recalc_eirp = 1` or renumber, and check that `result.metadata.frequencyMHz` equals 2750.
+3. **Mixed assumption.** Table 9 gives this panel 72.28 dBm over a 10 or 20 MHz channel, which is 62.28 or 59.27 dBm/MHz. The rural tier is 2.7 to 5.7 dB above that. The non-rural tier (62.15 dBm/MHz) is between the two values. At 65 dBm/MHz the panel needs 38.78 dBm/MHz of total conducted power, about 755 W over the 100 MHz channel, or 20.72 dBm/MHz (about 11.8 W over 100 MHz) per sub-array per polarization (derived). Because every beam is held at the sector EIRP at its own peak, wide steering angles imply more. The conducted power follows the ITU gain formula, which isn't normalized for total radiated power. An antenna that conserves energy would need up to 1.8 dB more for the same EIRP near boresight. The run metadata carries this note as `powerAssumptionNote`. Confirm this is acceptable or document it as a bounding case.
+4. **Rev-number collision.** Rev numbers 34 to 40 are also used by the July 2026 permutation-sweep blocks later in the entry script, and the script loads a saved `sim_results_<rev>.mat` when one exists (`tf_recalc_eirp = 0`). The script now stops if the settings in that file differ from the settings in the script. Before producing 2.7 GHz figures, set `tf_recalc_eirp = 1` or renumber, and check that `result.metadata.frequencyMHz` equals 2750.
 5. **Deferred plan items.** The SSB sweep re-tiling for the wider 2.7 GHz beams, a check of the codebook port layout against TS 38.214, and the optional Phased Array System Toolbox cross-check are deferred (see the plan's "Delivered and deferred" table). The assumptions-table rows are delivered. No independent in-repo check of the 4 × 8 pattern has run: the pycraf strict gate skips where numpy is missing.
 6. **Figures and results.** Figures 1 through 5 and the rev 34 results are in. Runs 35, 36, and 39 are pending. Figures 1 and 2 use the global frame and Figures 3 through 5 the panel frame; a downstream radar analysis needs the global frame, which the runner provides with `outputFrame = 'global'`.
 7. **Superseded function links in the 7 GHz paper.** The 7 GHz working paper links `compute_beam_angles_bs_to_ue.m`, `clamp_beam_to_r23_coverage.m`, and `imt2020_composite_pattern_extended.m`. The runner's call path uses `imtAasUeToBeamAngles.m`, `imtAasApplyBeamLimits.m`, and `imtAasArrayFactor.m` instead. The clamp logic is the same in both families, but this paper cites the functions on the active path.

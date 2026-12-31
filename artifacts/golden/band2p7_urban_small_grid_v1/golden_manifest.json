@@ -41,7 +41,7 @@
   "createdUtc": "2026-12-02T02:25:37Z",
   "repoCommitSha": "0c975d50f33a6bc186d06e381068b826023552bd",
   "tolerances": {
-    "absToleranceDeterministicEirp_dB": 1E-6,
+    "absToleranceDeterministicEirp_dB": 0.0001,
     "absTolerancePercentileBinned_dB": 0.51,
     "rationale": "observedMaxGridEirp_dBm is deterministic from a fixed seed; percentile_summary CSV values are emitted in 1 dB bin centers, so a 0.51 dB tolerance accommodates half-bin behavior."
   }

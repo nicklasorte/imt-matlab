@@ -11,7 +11,8 @@ function result = verifyR23GoldenReference(name, varargin)
 %   The verifier compares:
 %
 %     - self-check status                     (exact)
-%     - observedMaxGridEirp_dBm               (abs tol = 1e-6 dB)
+%     - observedMaxGridEirp_dBm               (abs tol = 1e-4 dB: the peak
+%                                              search is good to about 2e-5 dB)
 %     - percentile_summary.csv values         (abs tol = 0.51 dB,
 %                                              accommodates 1 dB bin
 %                                              half-widths)
@@ -145,7 +146,7 @@ function result = verifyR23GoldenReference(name, varargin)
         getOrDefault(expected, 'expectedSelfCheckStatus', ''), ...
         getOrDefault(out.selfCheck.powerSemantics, 'status', ''));
 
-    tolDet = 1e-6;
+    tolDet = 1e-4;
     if isfield(expected, 'tolerances') && ...
             isfield(expected.tolerances, 'absToleranceDeterministicEirp_dB')
         tolDet = double(expected.tolerances.absToleranceDeterministicEirp_dB);

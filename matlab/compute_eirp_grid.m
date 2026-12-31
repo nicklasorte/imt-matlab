@@ -68,39 +68,25 @@ function out = compute_eirp_grid(bs, uePositions, gridPoints, params, opts)
     rawBeams = compute_beam_angles_bs_to_ue(bs, uePositions, params);
     beams    = clamp_beam_to_r23_coverage(bs, rawBeams, params);
 
+    % The shared engine does the power split and the linear sum. The station
+    % sets the sector EIRP, not PARAMS.
     sectorEirpDbm = double(bs.eirp_dBm_per_100MHz);
-    numBeams = numel(beams.steerAzDeg);
-    if splitSectorPower
-        perBeamPeakEirpDbm = sectorEirpDbm - 10 * log10(double(numBeams));
-    else
-        perBeamPeakEirpDbm = sectorEirpDbm;
-    end
-
+    engineParams = params;
+    engineParams.sectorEirpDbm = sectorEirpDbm;
     azVec = double(gridPoints.azGridDeg(:).');
     elVec = double(gridPoints.elGridDeg(:).');
-    Naz = numel(azVec);
-    Nel = numel(elVec);
     [AZ, EL] = ndgrid(azVec, elVec);
-
-    perBeamEirpDbm = zeros(Naz, Nel, numBeams);
-    for i = 1:numBeams
-        perBeamEirpDbm(:, :, i) = imtAasEirpGrid( ...
-            azVec, elVec, ...
-            beams.steerAzDeg(i), beams.steerElDeg(i), ...
-            perBeamPeakEirpDbm, params);
-    end
-
-    aggregateEirpDbm   = 10 * log10(sum(10 .^ (perBeamEirpDbm / 10), 3));
-    maxEnvelopeEirpDbm = max(perBeamEirpDbm, [], 3);
+    fb = imtAasSectorEirpGridFromBeams(azVec, elVec, beams, engineParams, ...
+        struct('splitSectorPower', splitSectorPower));
 
     out = struct();
-    out.perBeamEirpDbm     = perBeamEirpDbm;
-    out.aggregateEirpDbm   = aggregateEirpDbm;
-    out.maxEnvelopeEirpDbm = maxEnvelopeEirpDbm;
-    out.perBeamPeakEirpDbm = perBeamPeakEirpDbm;
+    out.perBeamEirpDbm     = fb.perBeamEirpDbm;
+    out.aggregateEirpDbm   = fb.aggregateEirpDbm;
+    out.maxEnvelopeEirpDbm = fb.maxEnvelopeEirpDbm;
+    out.perBeamPeakEirpDbm = fb.perBeamPeakEirpDbm;
     out.sectorEirpDbm      = sectorEirpDbm;
     out.splitSectorPower   = splitSectorPower;
-    out.numBeams           = numBeams;
+    out.numBeams           = fb.numBeams;
     out.AZ                 = AZ;
     out.EL                 = EL;
     out.azGridDeg          = azVec;

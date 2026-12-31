@@ -66,10 +66,10 @@ function r = verifierFails(r)
     a = verifyR23GoldenReference(n, 'GoldenDir', d);
     fid = fopen(f, 'w'); fwrite(fid, old); fclose(fid);
     m = fullfile(d, 'golden_manifest.json'); J = jsondecode(fileread(m));
-    J.expectedObservedMaxGridEirp_dBm = J.expectedObservedMaxGridEirp_dBm + 1e-5;
+    J.expectedObservedMaxGridEirp_dBm = J.expectedObservedMaxGridEirp_dBm + 2e-4;
     fid = fopen(m, 'w'); fwrite(fid, jsonencode(J)); fclose(fid);
     b = verifyR23GoldenReference(n, 'GoldenDir', d);
-    r = recordCheck(r, ~a.passed && ~b.passed, 'RT-1105: the verifier fails on 1 dB in a percentile and 1e-5 dB in the maximum');
+    r = recordCheck(r, ~a.passed && ~b.passed, 'RT-1105: the verifier fails on 1 dB in a percentile and 2e-4 dB in the maximum');
 end
 
 function r = skips(r)

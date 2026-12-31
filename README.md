@@ -1961,9 +1961,6 @@ wins.
 | `sample_ue_positions_in_sector(bs, params, seed, N)` | uniform-area UE draws inside sector |
 | `compute_beam_angles_bs_to_ue(bs, ue, params)` | raw geometric BS->UE pointing angles    |
 | `clamp_beam_to_r23_coverage(bs, beams, params)` | clip to +/- 60 az / [-10, 0] el        |
-| `compute_element_pattern(theta, phi, params)` | M.2101 single-element gain (dBi)         |
-| `compute_subarray_factor(theta, phi, params)` | L-element vertical sub-array factor (dB) |
-| `compute_array_factor(theta, phi, steering, params)` | N_H x N_V + L sub-array factor (dB) |
 | `compute_bs_gain_toward_grid(bs, beams, grid, params)` | composite BS gain per beam (dBi)  |
 | `compute_eirp_grid(bs, ue, grid, params, opts)` | one-snapshot per-direction EIRP grid (dBm) |
 | `run_monte_carlo_snapshots(bs, grid, params, simConfig)` | MC EIRP cube `[Naz Nel numSnapshots]` |
@@ -2559,7 +2556,7 @@ against the tracked golden using two tolerances:
 
 | Field | Tolerance | Why |
 | --- | --- | --- |
-| `observedMaxGridEirp_dBm` | 1e-6 dB | deterministic from a fixed seed |
+| `observedMaxGridEirp_dBm` | 1e-4 dB | deterministic from a fixed seed; the pattern peak search is good to about 2e-5 dB |
 | `percentile_summary.csv` values, `maxPercentileAcrossGrid_dBm` | 0.51 dB | values are emitted in 1 dB bin centers; 0.51 dB accommodates half-bin behavior without masking real regressions |
 
 `result` is a struct with `.passed`, a per-field `.summary`, and a

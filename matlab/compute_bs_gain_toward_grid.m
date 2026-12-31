@@ -28,6 +28,9 @@ function out = compute_bs_gain_toward_grid(bs, ueBeams, gridPoints, params)
 %       params             passthrough
 %       beams              passthrough of UEBEAMS
 %
+%   The model itself doesn't call this function. It's a public helper for the
+%   absolute gain, and the geometry tests use it.
+%
 %   The R23 reference peak composite gain is ~32.2 dBi.
 
     if nargin < 1 || isempty(bs)
