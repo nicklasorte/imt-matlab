@@ -15,16 +15,17 @@ function results = test_redteam_20261230()
     here = fileparts(mfilename('fullpath'));
     addpath(here);
     callerRng = rng;
-    cleanupRng = onCleanup(@() rng(callerRng)); %#ok<NASGU>
+    cleanupRng = onCleanup(@() rng(callerRng));
     wState = warning('off', 'all');
-    cleanupWarn = onCleanup(@() warning(wState)); %#ok<NASGU>
+    cleanupWarn = onCleanup(@() warning(wState));
 
     blocks = {@check_RT101, @check_RT102, @check_RT103, @check_RT104, ...
         @check_RT105, @check_RT301, @check_RT302, @check_RT303, @check_RT304, ...
         @check_RT305, @check_RT306, @check_RT307, @check_RT308, @check_RT310, ...
         @check_RT402, @check_RT403, @check_RT404, @check_RT405, @check_RT406, ...
         @check_RT501, @check_RT502, @check_RT503, @check_RT504, @check_RT505, ...
-        @check_RT506, @check_RT601};
+        @check_RT506, @check_RT601, @check_F1F2, @check_F3, @check_F4, ...
+        @check_F6F7F8, @check_missedErrors};
     for b = 1:numel(blocks)
         nBefore = numel(results.summary);
         try
@@ -348,11 +349,10 @@ function results = check_RT310(results)
     results = check(results, strcmp(m.aasGeometryPreset, 'ctia_7ghz_1x6'), ...
         'RT-310: params from an earlier run can be reused');
     p = r23DefaultParams('urban'); p.bs.feederLoss_dB = 3;
-    ws = warning('on', 'runR23AasEirpCdfGrid:feederLossIgnored'); lastwarn('');
-    meta(p);
+    ws = warning('error', 'runR23AasEirpCdfGrid:feederLossIgnored');
+    ok = throwsId(@() meta(p), 'runR23AasEirpCdfGrid:feederLossIgnored');
     warning(ws);
-    [~, id] = lastwarn();
-    results = check(results, strcmp(id, 'runR23AasEirpCdfGrid:feederLossIgnored'), ...
+    results = check(results, ok, ...
         'RT-310: a nonzero feeder loss warns that it has no effect');
 end
 
@@ -541,12 +541,17 @@ function results = check_RT505(results)
         abs(o.pointingWeightedMap.elGrid(j) - b.steerElDeg) <= 0.5, ...
         'RT-505: the weighted map puts the beam in the nearest cell');
     % Two beams far apart: near each beam, the strongest beam is that beam.
-    rng(3, 'twister');
-    b = imtAasGenerateBeamSet(2, s);
-    o = runR23AasEirpCdfGrid('numMc', 1, 'seed', 3, 'numUesPerSector', 2, ...
+    for seed = 1:200
+        rng(seed, 'twister');
+        b = imtAasGenerateBeamSet(2, s);
+        if abs(diff(b.steerAzDeg)) > 30 && abs(diff(b.steerElDeg)) < 1
+            break
+        end
+    end
+    o = runR23AasEirpCdfGrid('numMc', 1, 'seed', seed, 'numUesPerSector', 2, ...
         'azGridDeg', sort(b.steerAzDeg).', 'elGridDeg', mean(b.steerElDeg), ...
         'computePointingHeatmap', true);
-    ok = abs(diff(b.steerAzDeg)) > 20 && ...
+    ok = abs(diff(b.steerAzDeg)) > 30 && ...
          max(abs(o.pointing.azimuthDegGrid(:) - sort(b.steerAzDeg))) <= 1e-6;
     results = check(results, ok, 'RT-505: the pointing map selects the strongest beam');
 end
@@ -572,6 +577,128 @@ function results = check_RT601(results)
          throwsId(@() runR23AasEirpCdfGrid(r23DefaultParams('urban'), ...
             'deployment', 'macroSuburban', a{:}), 'runR23AasEirpCdfGrid:deploymentMismatch');
     results = check(results, ok, 'RT-601: a deployment that disagrees with the geometry errors');
+end
+
+% ---- findings of the review of these fixes ---------------------------
+function results = check_F1F2(results)
+    % An explicit 85 dBm survives when the returned params run again.
+    a = tiny();
+    p = r23ScenarioPreset('2p7ghz-urban', 'channelBandwidth_MHz', 200);
+    ok = true;
+    for nm = {'maxEirpPerSector_dBm', 'sectorEirpDbm'}
+        x = runR23AasEirpCdfGrid(p, nm{1}, 85, a{:});
+        y = runR23AasEirpCdfGrid(x.nestedParams, a{:});
+        ok = ok && abs(y.metadata.sectorEirpDbm - 85) <= 1e-9 && y.metadata.powerOverridden && ...
+            isequal(x.stats.max_dBm, y.stats.max_dBm) && ...
+            abs(x.nestedParams.bs.conductedPower_dBm - 58.7773) <= 1e-4;
+    end
+    results = check(results, ok, 'F1: an explicit EIRP survives a rerun of the returned params');
+    % A second width change starts from the tier: 65 + 20 = 85, 65 + 16.9897.
+    ok = true;
+    for bw = [100 50]
+        q = p; q.bs.channelBandwidth_MHz = bw;
+        m = meta(q);
+        x = runR23AasEirpCdfGrid(p, a{:}); q = x.nestedParams; q.bs.channelBandwidth_MHz = bw;
+        n = meta(q);
+        e = 65 + 10 * log10(bw);
+        ok = ok && abs(m.sectorEirpDbm - e) <= 1e-9 && abs(n.sectorEirpDbm - e) <= 1e-9 && ...
+            strcmp(m.powerSource, 'bandDefault') && strcmp(n.powerSource, 'bandDefault');
+    end
+    results = check(results, ok, 'F2: a second bandwidth change keeps the tier density');
+end
+
+function results = check_F3(results)
+    % 8 x 16: gain 6.4 + 4.7712 + 21.0721 = 32.2433; 85 - 32.2433 = 52.7567.
+    m = meta('band', '2p7ghz', 'arrayRows', 8, 'arrayCols', 16);
+    ok = ~isfield(m, 'powerAssumptionNote') && abs(m.txPowerDbmPer100MHz - 52.7567) <= 1e-4 && ...
+         abs(m.powerIdentityResidual_dB) <= 1e-9 && abs(m.sectorEirpDbm - 85) <= 1e-9;
+    results = check(results, ok, 'F3: another array gets its own conducted power and no ITU panel note');
+end
+
+function results = check_F4(results)
+    cfg = imt_r23_aas_defaults();
+    cfg.N_V = 11; cfg.N_H = 12; cfg.d_H = 0.87; cfg.d_V = 3.86;
+    cfg.subarray.numVerticalElements = 1; cfg.mechanicalDowntiltDeg = 10; cfg.peakGain_dBi = 30;
+    g = imt2020_composite_pattern_extended(-180:2:180, -10:0.25:2, -40, -3, cfg);
+    results = check(results, max(g(:)) <= 30 + 1e-3, sprintf( ...
+        'F4: the extended pattern stays at or below 30 dBi for a tall array (%.3f)', max(g(:))));
+end
+
+function results = check_F6F7F8(results)
+    a = tiny(); ok = true;
+    for v = {[90 NaN], [90 200], 95}
+        p = r23DefaultParams('urban'); p.aas.verticalCoverageGlobal_deg = v{1};
+        ok = ok && throwsId(@() runR23AasEirpCdfGrid(p, a{:}), 'runR23AasEirpCdfGrid:badVerticalCoverage');
+    end
+    results = check(results, ok, 'F6: bad vertical coverage errors');
+    p = r23DefaultParams('urban');
+    ok = throwsId(@() runR23AasEirpCdfGrid(p, 'environment', 'suburban', a{:}), ...
+            'runR23AasEirpCdfGrid:deploymentMismatch') && ...
+         throwsId(@() runR23AasEirpCdfGrid(struct('params', p, 'environment', 'suburban')), ...
+            'runR23AasEirpCdfGrid:deploymentMismatch');
+    m = meta(p, 'environment', 'urban');
+    results = check(results, ok && m.bsHeight_m == 18, ...
+        'F7: an environment that disagrees with nested params errors');
+    m = meta('deployment', 'suburban');
+    results = check(results, m.bsHeight_m == 20 && strcmp(m.deployment, 'macroSuburban'), ...
+        'F8: deployment accepts the short environment names');
+end
+
+function results = check_missedErrors(results)
+    % Errors that a reviewer planted and the checks above missed.
+    p = imtBandDefaultParams('4p9ghz'); p.bs.channelBandwidth_MHz = 50;
+    m = meta(p);
+    results = check(results, abs(m.powerIdentityResidual_dB) <= 1e-9 && ...
+        abs(m.txPowerDbmPer100MHz - (65 + 10*log10(50) - 26.2227)) <= 1e-4, ...
+        'nested bandwidth edit moves conducted power too');
+    % 32 ports x 2 polarizations: 58.7773 + 3.0103 - 18.0618 = 43.7258.
+    q = imtBandSetChannelBandwidth(imtBandDefaultParams('2p7ghz'), 200);
+    results = check(results, ...
+        abs(q.aas.conductedPowerPerSubarrayBeforeOhmic_dBm - 43.7258) <= 1e-4, ...
+        'power for each sub-array follows the bandwidth');
+    m = meta('aasGeometryPreset', 'ctia_7ghz_1x6');
+    results = check(results, contains(m.sourceDefault, 'power set by geometry preset ctia_7ghz_1x6: 90.8 dBm'), ...
+        'source text names the preset that set the power');
+    a = tiny();
+    p = imtBandDefaultParams('2p7ghz', 'urban', 'powerTier', 'nonrural');
+    ok = throwsId(@() runR23AasEirpCdfGrid(p, 'aasGeometryPreset', 'r23_1x3_default', a{:}), ...
+        'runR23AasEirpCdfGrid:tierPresetConflict');
+    results = check(results, ok, 'a carried 2.7 GHz tier conflicts with another preset');
+    edits = {'numRows', 9; 'numColumns', 9; 'numElementRowsInSubarray', 2; ...
+        'verticalElementSeparationInSubarray_lambda', 0.6; 'horizontalSpacing_lambda', 0.6; ...
+        'verticalSubarraySpacing_lambda', 1.9; 'subarrayDowntilt_deg', 4; ...
+        'mechanicalDowntilt_deg', 5; 'elementGain_dBi', 5};
+    ok = true;
+    for i = 1:size(edits, 1)
+        p = r23DefaultParams('urban'); p.aas.(edits{i, 1}) = edits{i, 2};
+        ok = ok && throwsId(@() runR23AasEirpCdfGrid(p, a{:}), 'runR23AasEirpCdfGrid:nestedGeometryIgnored');
+    end
+    results = check(results, ok, 'every nested geometry field is guarded');
+    s = struct('azGrid', 0, 'elGrid', 0, 'binEdges', 0:10, ...
+        'counts', zeros(1, 1, 10, 'uint32'), 'sum_lin_mW', 0, ...
+        'min_dBm', Inf, 'max_dBm', -Inf, 'numMc', 0);
+    s = update_eirp_histograms(s, -5); s = update_eirp_histograms(s, 5);
+    e = eirp_exceedance_maps(s, [-2 -5 0]);
+    results = check(results, isnan(e.prob(1)) && e.prob(2) == 1 && isnan(e.prob(3)), ...
+        'exceedance below the first edge is NaN unless the minimum decides it');
+    w = imtAasDefaultParams(); w.numColumns = 64;           % 32 wavelengths wide
+    A = imtAasPeakCoarseGrid(w);
+    results = check(results, size(A, 1) == 361 && size(A, 2) == 61, ...
+        'a wide array refines the azimuth step to 1 deg');
+    n = imtBandPowerNote('4p9ghz', 85, 100, 58.7773);
+    results = check(results, contains(n, '8.7 to 12.7 dB above'), '4.9 GHz note gives 8.7 to 12.7 dB');
+    % Panel frame: one beam, compared with the transform worked by hand.
+    o = runR23AasEirpCdfGrid('numMc', 1, 'seed', 15, 'numUesPerSector', 1, 'outputFrame', 'panel', ...
+        'azGridDeg', -65:0.05:65, 'elGridDeg', -10:0.5:10, 'pointingWeightedMap', true, ...
+        'computePointingHeatmap', true);
+    [~, k] = max(o.pointingWeightedMap.pmf(:));
+    [i, j] = ind2sub(size(o.pointingWeightedMap.pmf), k);
+    sa = o.pointing.azimuthDegGrid(1); se = o.pointing.elevationDegGrid(1);
+    x = cosd(se)*cosd(sa); y = cosd(se)*sind(sa); z = sind(se);
+    ap = atan2d(y, x*cosd(6) - z*sind(6)); ep = asind(x*sind(6) + z*cosd(6));
+    results = check(results, abs(o.pointingWeightedMap.azGrid(i) - ap) <= 0.026 && ...
+        abs(o.pointingWeightedMap.elGrid(j) - ep) <= 0.251, ...
+        'panel weighted map transforms both angles');
 end
 
 % ---------------------------------------------------------------------

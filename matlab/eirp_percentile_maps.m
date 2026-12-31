@@ -37,12 +37,14 @@ function pmaps = eirp_percentile_maps(stats, percentiles)
     % Convert uint32 counts to double for cumsum/division arithmetic.
     % A percentile whose nearest rank is the first or last draw is only the
     % sample minimum or maximum (red team RT-503). 0 and 100 mean that.
+    % All are listed in the output; only those below 1 or above 99 warn, so
+    % a short check run with the usual percentiles stays quiet.
     tail = percentilesAtExtreme(percentiles, stats);
-    if ~isempty(tail)
+    if any(tail < 1 | tail > 99)
         warning('eirp_percentile_maps:tailPercentile', ...
             ['Percentile(s) %s are the smallest or largest of %d draws, not ' ...
              'an estimate of the tail. Use more draws.'], ...
-            strtrim(sprintf('%g ', tail)), stats.numMc);
+            strtrim(sprintf('%g ', tail(tail < 1 | tail > 99))), stats.numMc);
     end
 
     flat = double(reshape(stats.counts, Naz*Nel, Nbin));

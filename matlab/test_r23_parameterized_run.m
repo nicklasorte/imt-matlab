@@ -228,6 +228,7 @@ function r = t_metadata_carries_run_inputs(r)
     opts.numUesPerSector = 4;
     opts.maxEirpPerSector_dBm = 76.0;
     opts.environment = 'suburban';
+    opts.deployment  = 'macroSuburban';   % must agree since RT-601
     out = runR23AasEirpCdfGrid(opts);
     md = out.metadata;
     ok = strcmp(md.environment, 'suburban') && ...

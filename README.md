@@ -46,7 +46,7 @@ matlab/
 ├── plotR23AasPointingHeatmap.m        antenna pointing-angle (az/el) heatmaps for the R23 MVP
 ├── eirp_percentile_maps.m             per-angle percentile maps from histograms
 ├── eirp_cdf_at_angle.m                empirical CDF at one (az,el)
-├── eirp_exceedance_maps.m             P(EIRP > threshold) maps
+├── eirp_exceedance_maps.m             P(EIRP >= threshold) maps
 ├── export_eirp_percentile_table.m     one-row-per-(az,el) p000:p100 CSV export
 ├── demo_aas_monte_carlo_eirp.m        end-to-end example
 ├── demo_export_eirp_percentile_table.m demo for the percentile-table CSV
@@ -528,6 +528,8 @@ geometry envelope:
 | --------------- | ---------- | ------------ | --------------- | ------ |
 | `macroUrban`    | 18         | 400          | 35              | +/-60 deg |
 | `macroSuburban` | 20         | 800          | 35              | +/-60 deg |
+| `microUrban`    | 6          | 180          | 5               | +/-60 deg |
+| `microSuburban` | 6          | 300          | 5               | +/-60 deg |
 
 UE height defaults to `1.5 m` and the BS sits at the origin with a
 sector boresight of `0 deg` azimuth.
@@ -551,7 +553,13 @@ sector boresight of `0 deg` azimuth.
 | axis      | limit      |
 | --------- | ---------- |
 | azimuth   | `[-60, 60]` deg |
-| elevation | `[-10, 0]` deg  |
+| elevation | `[-10, 0]` deg macro, `[-30, 0]` deg micro |
+
+`runR23AasEirpCdfGrid` takes the elevation limits from
+`aas.verticalCoverageGlobal_deg` and the azimuth limits from
+`deployment.sectorHalfWidthDeg` in the nested params. Set
+`aas.horizontalCoverage_deg` to match the half-width; a mismatch errors.
+`metadata.elevationClampedFraction` gives the share of beams at a limit.
 
 The vertical limit reflects the R23 vertical coverage of 90-100 deg in
 the M.2101 global-theta convention, which maps to elevation
@@ -569,7 +577,7 @@ the M.2101 global-theta convention, which maps to elevation
   r = sqrt(r_min^2 + u * (r_max^2 - r_min^2)),  u ~ U(0, 1)
   ```
 
-  with `r_min = 35 m` and `r_max = sector.cellRadius_m`.
+  with `r_min = 35 m` (macro) or `5 m` (micro) and `r_max = sector.cellRadius_m`.
 
 The sampler accepts an optional `seed` for deterministic draws, and
 saves / restores the global RNG state on entry / exit so it does not
@@ -739,10 +747,24 @@ nested params raises `runR23AasEirpCdfGrid:bandParamsMismatch`. A nested
 `bs.maxEirpPerSector_dBm` edit (including the `r23ScenarioPreset`
 `maxEirpPerSector_dBm` override) is honored with the band's default preset; a
 non-default preset (for example `ctia_7ghz_1x6`) applies its own power. A
-sector EIRP above the band's assumed density limit sets
+sector EIRP above the power tier's density sets
 `metadata.eirpDensityExceedsLimit` and warns. Flat `bandwidthMHz`,
 `frequencyMHz`, `bsHeight_m`, and `cellRadius_m` aren't runner options; they
 warn `runR23AasEirpCdfGrid:ignoredFlatOption`.
+
+**Channel width.** A power tier is a density. When `channelBandwidth_MHz`
+changes, the sector EIRP follows it at the tier's dBm/MHz: 65 dBm/MHz is
+85 dBm over 100 MHz and 88.01 dBm over 200 MHz. The antenna gain stays the
+same and conducted power changes. An explicit `maxEirpPerSector_dBm` wins.
+In nested params that you edit by hand, an EIRP still at the tier's 100 MHz
+value counts as unedited; use `r23ScenarioPreset` with both overrides, or the
+flat `maxEirpPerSector_dBm` option, to hold that total.
+
+**Nested antenna edits.** The geometry preset sets the array fields, so an
+edited `aas.numRows`, tilt, or spacing raises `nestedGeometryIgnored`. Pass the
+flat option (`arrayRows`, `mechanicalDowntiltDeg`, and so on) instead. A band
+preset without its `band` raises `presetRequiresBand`, and a `deployment` that
+disagrees with the environment raises `deploymentMismatch`.
 
 Frequency is metadata only: the antenna math works in wavelengths, so no
 antenna-math file changed. No independent in-repo check of the 4 x 8 pattern
@@ -817,7 +839,7 @@ result = runR23AasEirpCdfGrid(opts);       % 68 dBm/MHz
 - 65 dBm/MHz is 8.7 to 12.7 dB above the ITU density (72.28 dBm over a 40 to
   100 MHz channel).
 - Totals are per 100 MHz channel, not for the whole band.
-- A `powerTier` with a different `aasGeometryPreset` errors
+- In both bands, a `powerTier` with a different `aasGeometryPreset` errors
   (`tierPresetConflict`), because that preset brings its own power.
 
 Scenario presets: `4p9ghz-urban` and `4p9ghz-suburban`. Example:
@@ -1121,7 +1143,8 @@ The `ctia_7ghz_1x6` preset represents the CTIA 7 GHz AAS
 design/sensitivity case based on the table showing a 4x16 subarray
 configuration, six elements per subarray, 768 total elements across two
 polarizations, approximately 32.2 dBi antenna gain, and approximately
-90.8 dBm total macrocell EIRP at 58.6 dBm conducted power. Note that
+90.8 dBm total macrocell EIRP at 58.6 dBm conducted power. No public source
+for that table is on record, so name one before you cite the values. Note that
 the CTIA preset rebalances the vertical aperture (more elements per
 subarray, fewer radiating subarrays) and increases conducted power /
 sector EIRP — the antenna gain stays at ~32.2 dBi.
@@ -2591,7 +2614,7 @@ end:
 * `mean_lin_mW` and `mean_dBm` reflect averaging in linear mW (not dBm),
   cross-checked against an independent recomputation of the EIRP cube
 * per-percentile maps are monotonic non-decreasing in `p`
-* exceedance probability `P(EIRP > thr)` is non-increasing in threshold
+* exceedance probability `P(EIRP >= thr)` is non-increasing in threshold
 
 `test_export_eirp_percentile_table` covers:
 

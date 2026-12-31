@@ -469,8 +469,18 @@ the band picks the default geometry preset (`'2p7ghz'` ->
   (65 dBm/MHz) and `'plus3db'` (68 dBm/MHz) are study assumptions; don't
   describe them as Part 27 or ITU values. Same seed: baseline stats are
   `isequal` to the 2.7 GHz rural tier, and `'plus3db'` is +3 dB in every
-  cell (`test_band4p9`). Tiers don't cross bands; a tier with another
-  geometry preset errors (`tierPresetConflict`).
+  cell (`test_band4p9`). Tiers don't cross bands; in both bands, a tier with
+  another geometry preset errors (`tierPresetConflict`).
+- **A tier is a density.** `imtBandSetChannelBandwidth` keeps dBm/MHz when the
+  channel width changes (owner decision, 2026-12-30): the gain is fixed, and
+  the sector EIRP and conducted power follow. An explicit EIRP wins. 7 GHz has
+  no tier, so its 78.3 dBm doesn't scale.
+- **Labels follow the run.** `resolveNestedPower` compares the nested power with
+  the default of the same band, environment, tier, and width. Build any text
+  that states a power from the resolved values (`imtBandPowerNote`,
+  `withPowerNote`). `test_redteam_20261230` covers this.
+- **Fail closed (wave 1).** `presetRequiresBand`, `nestedGeometryIgnored`,
+  `coverageMismatch`, `deploymentMismatch`.
 - Only `runR23AasEirpCdfGrid` (camelCase family) is band-aware. The
   snake_case Monte Carlo and single-sector MVP families stay 7 GHz.
 
