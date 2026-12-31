@@ -3,9 +3,9 @@ function results = test_7ghz_channel_width()
 %
 %   RESULTS = test_7ghz_channel_width()
 %
-%   Owner decision, 2026-12-31. ITU-R WP 5D Doc. 5D/989 Annex 4.4, Table 19,
-%   Note 3 keeps the conducted power density of the 100 MHz channel at other
-%   widths. The gain is fixed, so the sector EIRP moves by 10*log10(W/100).
+%   Owner decision, 2026-12-31. ITU-R WP 5D Annex 4.15 to Doc. 5D/1191,
+%   Tables 4A-2 and 4A-48, Note 3 keep the power density of the 100 MHz
+%   channel at other widths. The gain is fixed, so the sector EIRP moves by 10*log10(W/100).
 %
 %   Returns struct with .passed (logical) and .summary (cellstr).
 

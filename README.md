@@ -755,8 +755,8 @@ warn `runR23AasEirpCdfGrid:ignoredFlatOption`.
 **Channel width.** In every band, the power is a density. When
 `channelBandwidth_MHz` changes, the sector EIRP follows it at the same
 dBm/MHz: 65 dBm/MHz is 85 dBm over 100 MHz and 88.01 dBm over 200 MHz. At
-7 GHz, 78.3 dBm over 100 MHz is 81.31 dBm over 200 MHz (ITU-R WP 5D Doc.
-5D/989 Annex 4.4, Table 19, Note 3), and the power of the other 7 GHz geometry
+7 GHz, 78.3 dBm over 100 MHz is 81.31 dBm over 200 MHz (ITU-R WP 5D
+Annex 4.15 to Doc. 5D/1191, Tables 4A-2 and 4A-48, Note 3), and the power of the other 7 GHz geometry
 presets scales the same way. The antenna gain stays the
 same and conducted power changes. An explicit `maxEirpPerSector_dBm` wins.
 In nested params that you edit by hand, an EIRP still at the default 100 MHz

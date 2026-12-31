@@ -16,7 +16,7 @@ function params = imtBandSetChannelBandwidth(params, bandwidth_MHz)
 %   The antenna gain doesn't change. For example, 65 dBm/MHz is 85 dBm over
 %   100 MHz and 88.01 dBm over 200 MHz, and the 7 GHz default of 78.3 dBm over
 %   100 MHz is 81.31 dBm over 200 MHz. ITU source for 7 GHz: WP 5D
-%   Doc. 5D/989 Annex 4.4, Table 19, Note 3.
+%   Annex 4.15 to Doc. 5D/1191, Tables 4A-2 and 4A-48, Note 3.
 %   To hold the total EIRP instead, set maxEirpPerSector_dBm yourself.
 %
 %   See also imtBandDefaultParams, r23ScenarioPreset, runR23AasEirpCdfGrid.
