@@ -113,6 +113,7 @@ function out = imtAasPrbWeights(layerUeIndex, prbCfg)
 %       imtAasPrbWeights:invalidMode
 %       imtAasPrbWeights:invalidWeights
 %       imtAasPrbWeights:invalidSpread
+%       imtAasPrbWeights:unknownOption      (a PRBCFG field not listed above)
 %
 %   See also: imtAasExpandUeLayers, imtAasSectorEirpGridFromBeams,
 %             runR23AasEirpCdfGrid, imtAasEpreOffsets.
@@ -141,6 +142,7 @@ function out = imtAasPrbWeights(layerUeIndex, prbCfg)
         error('imtAasPrbWeights:invalidMode', ...
             'PRBCFG must be a struct (or [] for defaults).');
     end
+    imtAasCheckOptionNames(prbCfg, {'enable', 'mode', 'spread', 'weights'}, 'imtAasPrbWeights');
 
     % ---- resolve + validate config ----------------------------------
     % weights without an explicit mode mean 'fixed'; weights with mode

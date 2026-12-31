@@ -27,7 +27,7 @@ function out = imtAasCreateDefaultSectorEirpGrid(Nues, deployment, opts)
 %       .seed
 %       .splitSectorPower
 %   plus any field accepted by imtAasGenerateBeamSet or
-%   imtAasSectorEirpGridFromBeams.
+%   imtAasSectorEirpGridFromBeams. Any other field is an error (unknownOption).
 %
 %   Output: same fields as imtAasSectorEirpGridFromBeams, plus:
 %       out.sector  the imtAasSingleSectorParams sector struct
@@ -53,6 +53,11 @@ function out = imtAasCreateDefaultSectorEirpGrid(Nues, deployment, opts)
         error('imtAasCreateDefaultSectorEirpGrid:invalidOpts', ...
             'OPTS must be a struct (or [] for defaults).');
     end
+    imtAasCheckOptionNames(opts, {'azGridDeg', 'elGridDeg', 'seed', ...
+        'azRelDeg', 'r_m', 'ueHeight_m', 'applyLimits', 'clampElevation', ...   % imtAasGenerateBeamSet
+        'sectorEirpDbm', 'splitSectorPower', 'aggregationMode', 'returnPerBeam', ...
+        'normalizeEachBeamToPeak', 'computeGain', 'beamPrep'}, ...              % imtAasSectorEirpGridFromBeams
+        'imtAasCreateDefaultSectorEirpGrid');
 
     sector = imtAasSingleSectorParams(deployment, params);
     if strncmp(sector.deployment, 'micro', 5)

@@ -2947,7 +2947,7 @@ function [opts, nestedParams, geom, info] = resolveInputs(args)
     % Unknown flat option names fail closed (red team RT-16): a misspelled
     % name used to be ignored silently, so the run reported results for
     % the defaults under the caller's scenario label.
-    checkOptionNames(opts, [knownFlatOptionNames(), ignoredNames], ...
+    imtAasCheckOptionNames(opts, [knownFlatOptionNames(), ignoredNames], ...
         'runR23AasEirpCdfGrid');
     present = ignoredNames(isfield(opts, ignoredNames));
     if ~isempty(present)
@@ -4268,29 +4268,6 @@ function names = knownFlatOptionNames()
         'tddActivityFactor', 'ueCountModel'};
 end
 
-function checkOptionNames(s, allowed, ctx)
-%CHECKOPTIONNAMES Error on a struct field name that is not in ALLOWED.
-    if ~isstruct(s) || isempty(fieldnames(s))
-        return;
-    end
-    f = fieldnames(s);
-    bad = f(~ismember(f, allowed));
-    if isempty(bad)
-        return;
-    end
-    hints = cell(size(bad));
-    for i = 1:numel(bad)
-        m = allowed(strcmpi(allowed, bad{i}));
-        if isempty(m)
-            hints{i} = bad{i};
-        else
-            hints{i} = sprintf('%s (did you mean ''%s''?)', bad{i}, m{1});
-        end
-    end
-    error([ctx ':unknownOption'], ...
-        'Unknown option name(s): %s.', strjoin(hints, ', '));
-end
-
 function checkNestedOptionNames(opts)
 %CHECKNESTEDOPTIONNAMES Error on an unknown field of a nested option struct
 % (RT-16). A misspelled field (for example prbWeighting.sigma or
@@ -4310,7 +4287,7 @@ function checkNestedOptionNames(opts)
     for i = 1:size(spec, 1)
         nm = spec{i, 1};
         if isfield(opts, nm) && isstruct(opts.(nm))
-            checkOptionNames(opts.(nm), spec{i, 2}, ...
+            imtAasCheckOptionNames(opts.(nm), spec{i, 2}, ...
                 ['runR23AasEirpCdfGrid:' nm]);
         end
     end

@@ -59,6 +59,7 @@ matlab/
 ├── test_r23_extended_aas_eirp.m       self tests for the R23 extended AAS path
 ├── estimate_aas_mc_memory.m           memory estimator for hist / pctile / CSV
 ├── estimate_r23_mvp_cube_memory.m     memory estimator for the R23 MVP EIRP cube
+├── imtAasCheckOptionNames.m           error on a misspelled setting name, with the right spelling
 ├── mustBeStructOrEmpty.m              validator for arguments blocks: a struct, or [] for the default
 ├── profile_aas_monte_carlo_runtime.m  runtime profiler + full-grid extrapolation
 ├── test_runtime_scaling_controls.m    self tests for chunking / memory / progress

@@ -76,6 +76,8 @@ function offsets = imtAasEpreOffsets(cfg)
 %     imtAasEpreOffsets:layersRequireEnhancedDmrs
 %     imtAasEpreOffsets:invalidCsirsOffset
 %     imtAasEpreOffsets:invalidFlag
+%     imtAasEpreOffsets:unknownOption   (a CFG field not listed above; .enable
+%                                        is accepted and ignored)
 %
 %   See also: imtAasApplyEpreEnvelope, runR23AasEirpCdfGrid,
 %             imtAasDlFrameTimeBudget.
@@ -87,6 +89,9 @@ function offsets = imtAasEpreOffsets(cfg)
         error('imtAasEpreOffsets:badCfg', ...
             'CFG must be a struct (or [] for defaults).');
     end
+    imtAasCheckOptionNames(cfg, {'enable', 'csirsPowerOffsetSsDb', 'dmrsCdmGroupsNoData', ...
+        'dmrsConfigType', 'dmrsTypeEnh', 'epreRatioState', 'includePtrs', 'pdschLayers'}, ...
+        'imtAasEpreOffsets');
 
     % ---- resolve CFG with defaults ----------------------------------
     dmrsConfigType      = getf(cfg, 'dmrsConfigType',      1);

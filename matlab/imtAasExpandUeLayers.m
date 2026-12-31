@@ -113,6 +113,7 @@ function expanded = imtAasExpandUeLayers(beams, sector, layeringCfg)
 %       imtAasExpandUeLayers:invalidMaxLayers
 %       imtAasExpandUeLayers:invalidSpread
 %       imtAasExpandUeLayers:invalidClipRule
+%       imtAasExpandUeLayers:unknownOption   (a LAYERINGCFG field not listed above)
 %
 %   See also: imtAasGenerateBeamSet, imtAasSectorEirpGridFromBeams,
 %             imtAasApplyBeamLimits, runR23AasEirpCdfGrid.
@@ -139,6 +140,8 @@ function expanded = imtAasExpandUeLayers(beams, sector, layeringCfg)
         error('imtAasExpandUeLayers:invalidRank', ...
             'LAYERINGCFG must be a struct (or [] for defaults).');
     end
+    imtAasCheckOptionNames(layeringCfg, {'enable', 'rank', 'layerSpreadDeg', ...
+        'maxTotalLayers', 'clipRule'}, 'imtAasExpandUeLayers');
 
     az = double(beams.steerAzDeg(:));
     el = double(beams.steerElDeg(:));
