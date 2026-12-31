@@ -66,8 +66,9 @@ function plotPercentileHeatmaps(stats, T)
     Naz = numel(azGrid);
     Nel = numel(elGrid);
 
-    P50 = reshape(T.p050, Naz, Nel);
-    P95 = reshape(T.p095, Naz, Nel);
+    % Plots are in dBm per 1 MHz. The demo's power is taken over 100 MHz.
+    P50 = reshape(T.p050, Naz, Nel) - imtAasPer1MHzDb(100);
+    P95 = reshape(T.p095, Naz, Nel) - imtAasPer1MHzDb(100);
 
     figure('Name', 'EIRP percentile heatmaps');
     tiledlayout(1, 2);
@@ -76,11 +77,11 @@ function plotPercentileHeatmaps(stats, T)
     imagesc(azGrid, elGrid, P50.');
     axis xy; colorbar;
     xlabel('Azimuth [deg]'); ylabel('Elevation [deg]');
-    title('p050: median EIRP [dBm]');
+    title('p050: median EIRP [dBm / 1 MHz]');
 
     nexttile;
     imagesc(azGrid, elGrid, P95.');
     axis xy; colorbar;
     xlabel('Azimuth [deg]'); ylabel('Elevation [deg]');
-    title('p095: 95th-percentile EIRP [dBm]');
+    title('p095: 95th-percentile EIRP [dBm / 1 MHz]');
 end

@@ -9,7 +9,7 @@ function fig = plotImtAasReferenceComparison(cmp, titleText)
 %
 %       top    panel:  actualDbm and referenceDbm vs angleDeg
 %                      (x-axis label: "Angle (deg)",
-%                       y-axis label: "EIRP (dBm/100 MHz)")
+%                       y-axis label: "EIRP (dBm/1 MHz)")
 %       bottom panel:  errorDb = actualDbm - referenceDbm vs angleDeg
 %                      (x-axis label: "Angle (deg)",
 %                       y-axis label: "Error (dB)")
@@ -21,7 +21,8 @@ function fig = plotImtAasReferenceComparison(cmp, titleText)
 %       cmp        struct from imtAasComparePatternCut. Required fields:
 %                    angleDeg, actualDbm, referenceDbm, errorDb,
 %                    maxAbsErrorDb, rmsErrorDb. Optional fields:
-%                    pass, peakAngleDeg, mainLobeWindowDeg.
+%                    pass, peakAngleDeg, mainLobeWindowDeg, bandwidthMHz
+%                    (channel width of the EIRP values, default 100).
 %       titleText  optional char/string prepended to the auto title.
 %
 %   Output:
@@ -57,8 +58,9 @@ function fig = plotImtAasReferenceComparison(cmp, titleText)
     end
 
     angle  = cmp.angleDeg(:).';
-    actual = cmp.actualDbm(:).';
-    refV   = cmp.referenceDbm(:).';
+    perMHz = imtAasPer1MHzDb(cmp);
+    actual = cmp.actualDbm(:).' - perMHz;
+    refV   = cmp.referenceDbm(:).' - perMHz;
     errDb  = cmp.errorDb(:).';
 
     if numel(actual) ~= numel(angle) || numel(refV) ~= numel(angle) ...
@@ -68,7 +70,7 @@ function fig = plotImtAasReferenceComparison(cmp, titleText)
              'match cmp.angleDeg length (%d).'], numel(angle));
     end
 
-    fig = figure('Name', 'IMT AAS reference comparison', 'Color', 'w');
+    fig = imtAasFigure('Name', 'IMT AAS reference comparison');
 
     % ---- top panel: actual vs reference -------------------------------
     ax1 = subplot(2, 1, 1);
@@ -88,7 +90,7 @@ function fig = plotImtAasReferenceComparison(cmp, titleText)
     hold(ax1, 'off');
     grid(ax1, 'on');
     xlabel(ax1, 'Angle (deg)');
-    ylabel(ax1, 'EIRP (dBm/100 MHz)');
+    ylabel(ax1, 'EIRP (dBm/1 MHz)');
     legend(ax1, {'Actual (MATLAB)', 'Reference'}, 'Location', 'best');
 
     autoTitle = sprintf('maxAbsErr = %.3f dB, RMS = %.3f dB', ...

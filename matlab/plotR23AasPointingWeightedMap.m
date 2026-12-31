@@ -15,6 +15,8 @@ function figs = plotR23AasPointingWeightedMap(out, quantity)
 %   map for the FSS-zone (0,0) analysis. Cells the beam never points to are
 %   -Inf. This is antenna-face EIRP / gain only - it is NOT path loss.
 %
+%   The EIRP map is drawn in dBm per 1 MHz.
+%
 %   See also: runR23AasEirpCdfGrid, plotR23AasPointingHeatmap,
 %             plotR23AasPointingHistogram, imtAasHeatmapStyle.
 
@@ -46,8 +48,8 @@ function figs = plotR23AasPointingWeightedMap(out, quantity)
 
     switch lower(quantity)
         case 'eirp'
-            M       = pw.eirpWeightedDbm;
-            cbLabel = 'Weighted EIRP [dBm/100MHz]';
+            M       = pw.eirpWeightedDbm - imtAasPer1MHzDb(out);
+            cbLabel = 'Weighted EIRP [dBm / 1 MHz]';
         case 'gain'
             M       = pw.gainWeightedDbi;
             cbLabel = 'Weighted gain [dBi]';
@@ -90,16 +92,14 @@ function txt = titleFor(modelLabel, quantity, envTag, numMc, numBeams)
 end
 
 function fig = renderWeightedMap(az, el, gridVals, titleText, cbLabel, elLabel)
-    fig = figure('Name', 'R23 AAS Pointing-Weighted Map', 'Color', 'w');
+    fig = imtAasFigure('Name', 'R23 AAS Pointing-Weighted Map');
     ax  = axes(fig);
-    imagesc(ax, el, az, gridVals);
-    set(ax, 'YDir', 'normal');
+    imtAasDrawMap(ax, el, az, gridVals);
     xlabel(ax, elLabel);
     ylabel(ax, 'Pointing azimuth [deg]    (relative to sector boresight)');
     title(ax, titleText);
     cb = colorbar(ax);
     ylabel(cb, cbLabel);
-    axis(ax, 'tight');
     if exist('imtAasHeatmapStyle', 'file') == 2
         imtAasHeatmapStyle(ax);
     end

@@ -345,11 +345,12 @@ function results = check_RT11(results, ctx)
         ctx.base, ctx.here); %#ok<ASGLU>
     % ---- RT-11: no machine-specific paths in the entry scripts -----
     root = fileparts(here);
+    addpath(root);
     scripts = dir(fullfile(root, 'init_run_*.m'));
     bad = {};
     for i = 1:numel(scripts)
         t = fileread(fullfile(root, scripts(i).name));
-        if contains(t, 'C:\Users') || contains(t, 'OneDrive')
+        if any(imt_has_machine_path(splitlines(string(t))))             % RT-1213
             bad{end+1} = scripts(i).name; %#ok<AGROW>
         end
     end

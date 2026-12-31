@@ -20,7 +20,7 @@ function runAasEirpGridExample()
 %         elevation).
 %
 %   Run from the repo root:
-%       runAasEirpGridExample
+%       addpath('matlab', 'examples'); runAasEirpGridExample
 %
 %   Or, with cd:
 %       cd examples

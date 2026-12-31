@@ -36,7 +36,7 @@ function [x, y, v] = hottest(fig)
     else
         s = findobj(fig, 'Type', 'surface');
         C = s(end).CData(1:end-1, 1:end-1);
-        xe = s(end).XData(1, :); ye = s(end).YData(:, 1).';
+        xe = unique(s(end).XData(:)).'; ye = unique(s(end).YData(:)).';
         X = (xe(1:end-1) + xe(2:end)) / 2; Y = (ye(1:end-1) + ye(2:end)) / 2;
     end
     [v, k] = max(C(:)); [i, j] = ind2sub(size(C), k); x = X(j); y = Y(i);
@@ -72,7 +72,7 @@ function r = units(r)
     g = plotImtAasEirpGrid(az, el, M, 20); [~, ~, b] = hottest(g);
     r = recordCheck(r, abs(a - 50) < 1e-9 && abs(b - (70 - 10*log10(20))) < 1e-9, ...
         'RT-1202: plotImtAasEirpGrid takes the channel width');
-    cuts = imtAasPatternCuts(-60:60, -30:10, 0, -9, 78.3, imtAasDefaultParams());
+    cuts = imtAasPatternCuts(-60:60, -30:10, imtAasEirpGrid(-60:60, -30:10, 0, -9, 78.3, imtAasDefaultParams()), 0, -9);
     f = plotImtAasPatternCuts(cuts); ax = axesOf(f.horizontal); l = findobj(ax, 'Type', 'line');
     r = recordCheck(r, abs(max([l.YData]) - max([max(cuts.horizontalCutAtSteerElDbm) - 20, ax.YLim])) < 1 && ...
         contains(str(ax.YLabel), 'dBm/1 MHz'), 'RT-1202: pattern cuts are in dBm/1 MHz');
@@ -148,9 +148,15 @@ function r = steps(r)
         t = findall(gcf, 'Type', 'textboxshape'); s = '';
         for i = 1:numel(t), s = [s ' ' str(t(i))]; end %#ok<AGROW>
         cb = findobj(gcf, 'Type', 'colorbar'); l = arrayfun(@(h) str(h.Label), cb, 'UniformOutput', false);
+        % Markers must be on the beams: panel 2, value within 1 dB of its peak.
+        a = findobj(gcf, 'Type', 'axes'); a = a(end-1); m = findobj(a, 'Type', 'line'); im = findobj(a, 'Type', 'image');
+        X = linspace(im.XData(1), im.XData(end), size(im.CData, 2)); Y = linspace(im.YData(1), im.YData(end), size(im.CData, 1));
+        ok = ok && interp2(X, Y, im.CData, m(1).XData, m(1).YData) > max(im.CData(:)) - 1;
         ok = ok && contains(s, sprintf('%.1f dBm/1 MHz', want(k))) && sum(contains(l, 'dBm / 1 MHz')) == 3;
         close all force
     end
+    f = imtAasFigure('Name', 'x'); a = axes(f);
+    ok = ok && isequal(f.Color, [1 1 1]) && max(a.XColor) < 0.5;       % dark text on white
     r = recordCheck(r, ok, 'RT-1204: the steps figure runs, with the power, band, and frame of the result');
 end
 
@@ -205,7 +211,7 @@ function r = staticText(r)
     bad = '';
     for n = {'runAasBeamDrivenEirp', 'runAasEirpGridExample', 'runAasEirpValidationExport', ...
             'runAasUeDrivenSectorEirpGrid', 'runR23AasEirpCdfGridExample', 'runR23AasMorphologyHeatmaps'}
-        if ~contains(help(fullfile(root, 'examples', n{1})), 'addpath'), bad = [bad ' ' n{1}]; end %#ok<AGROW>
+        if ~contains(fileread(fullfile(root, 'examples', [n{1} '.m'])), ["addpath('matlab', 'examples'); " + n{1}]), bad = [bad ' ' n{1}]; end %#ok<AGROW>
     end
     r = recordCheck(r, isempty(bad), ['RT-1211: the example help sets the path.' bad]);
     p = {'x=''C:\Users\me\a'';', 'x=''/Users/me/a'';', 'x=''/home/me/a'';', 'x=''D:\work\a'';', ...

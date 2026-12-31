@@ -1,7 +1,12 @@
-function figHandle = plotImtAasEirpGrid(azGridDeg, elGridDeg, eirpGridDbm)
+function figHandle = plotImtAasEirpGrid(azGridDeg, elGridDeg, eirpGridDbm, bandwidthMHz)
 %PLOTIMTAASEIRPGRID Heatmap of AAS EIRP over azimuth / elevation.
 %
 %   FIGHANDLE = plotImtAasEirpGrid(AZGRIDDEG, ELGRIDDEG, EIRPGRIDDBM)
+%
+%   FIGHANDLE = plotImtAasEirpGrid(..., BANDWIDTHMHZ)
+%
+%   EIRPGRIDDBM is the EIRP over a channel of BANDWIDTHMHZ (default 100). The
+%   plot is in dBm per 1 MHz.
 %
 %   Plots EIRP_dBm versus azimuth and elevation as a 2-D heatmap and
 %   returns the figure handle.
@@ -18,6 +23,9 @@ function figHandle = plotImtAasEirpGrid(azGridDeg, elGridDeg, eirpGridDbm)
         error('plotImtAasEirpGrid:badGrid', ...
             'azGridDeg and elGridDeg must be vectors.');
     end
+    if nargin < 4 || isempty(bandwidthMHz)
+        bandwidthMHz = 100;
+    end
     az = double(azGridDeg(:).');
     el = double(elGridDeg(:).');
     Naz = numel(az);
@@ -30,13 +38,11 @@ function figHandle = plotImtAasEirpGrid(azGridDeg, elGridDeg, eirpGridDbm)
             mat2str(size(eirpGridDbm)), Naz, Nel);
     end
 
-    figHandle = figure('Name', 'IMT AAS EIRP grid', 'Color', 'w');
-    imagesc(el, az, eirpGridDbm);
-    set(gca, 'YDir', 'normal');
+    figHandle = imtAasFigure('Name', 'IMT AAS EIRP grid');
+    imtAasDrawMap(axes(figHandle), el, az, eirpGridDbm - imtAasPer1MHzDb(bandwidthMHz));
     xlabel('Elevation [deg]   (0 = horizon)');
     ylabel('Azimuth [deg]    (0 = sector boresight)');
-    title('IMT AAS sector EIRP [dBm / 100 MHz]');
+    title('IMT AAS sector EIRP [dBm / 1 MHz]');
     cb = colorbar;
-    ylabel(cb, 'EIRP [dBm / 100 MHz]');
-    axis tight;
+    ylabel(cb, 'EIRP [dBm / 1 MHz]');
 end

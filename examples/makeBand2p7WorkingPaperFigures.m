@@ -165,6 +165,12 @@ function figs = makeBand2p7WorkingPaperFigures(opts)
     nums.cut.gratingLobeElDeg   = gl.elDeg;
     nums.cut.gratingLobeOffsetDeg = gl.elDeg - elCut(iPk);
     nums.cut.gratingLobeRelDb   = gl.gainDbi - peakV;
+    % The lobe below the main beam, which is the stronger one (RT-1209).
+    lo = gratingLobe(-flip(elCut), flip(gV(:, kMain)), -elCut(iPk));
+    lo.elDeg = -lo.elDeg;
+    nums.cut.lowerGratingLobeElDeg     = lo.elDeg;
+    nums.cut.lowerGratingLobeOffsetDeg = lo.elDeg - elCut(iPk);
+    nums.cut.lowerGratingLobeRelDb     = lo.gainDbi - peakV;
 
     % Figure 1
     f1 = newFig(sty, [6.5 3.0]);
@@ -201,7 +207,12 @@ function figs = makeBand2p7WorkingPaperFigures(opts)
     text(ax, gl.elDeg + 2, gl.gainDbi + 2, sprintf('Grating lobe: +%.1f%s, %.1f dB', ...
         gl.elDeg - elCut(iPk), char(176), gl.gainDbi - peakV), ...
         'Color', sty.darkBlue, 'FontName', sty.font, 'FontSize', sty.fontSize);
-    text(ax, -88, 24, sprintf('Gray: beams steered to 0%s and -10%s', char(176), char(176)), ...
+    plot(ax, lo.elDeg, lo.gainDbi, 'o', 'Color', sty.darkBlue, 'MarkerSize', 4);
+    text(ax, lo.elDeg - 2, lo.gainDbi + 2, sprintf('Grating lobe: %.1f%s, %.1f dB', ...
+        lo.elDeg - elCut(iPk), char(176), lo.gainDbi - peakV), ...
+        'Color', sty.darkBlue, 'HorizontalAlignment', 'right', ...
+        'FontName', sty.font, 'FontSize', sty.fontSize);
+    text(ax, -88, 27, sprintf('Gray: beams steered to 0%s and -10%s', char(176), char(176)), ...
         'Color', sty.midGray, 'FontName', sty.font, 'FontSize', sty.fontSize);
     figs.fig2 = exportFig(f2, fullfile(outDir, 'fig2_vertical_cut.png'));
 
@@ -254,7 +265,7 @@ function figs = makeBand2p7WorkingPaperFigures(opts)
              fb.aggregateEirpDbm - bwOff, p50 - bwOff};
     clims = {[-15 30], [5 65], [5 65], [5 65]};
     ttl = {'(1) Gain of one beam (dBi)', ...
-           sprintf('(2) Same beam as EIRP, peak %.2f dBm/MHz', pBeam - bwOff), ...
+           sprintf('(2) Same beam as EIRP, peak %.2f dBm/1 MHz', pBeam - bwOff), ...
            '(3) One snapshot: power sum of 3 beams', ...
            sprintf('(4) 50th percentile over %s snapshots', addComma(md.numMc))};
     for i = 1:4
@@ -271,7 +282,7 @@ function figs = makeBand2p7WorkingPaperFigures(opts)
         if mod(i, 2) == 1, ylabel(ax, 'Elevation (deg, panel frame)'); end
         cb = colorbar(ax);
         cb.FontName = sty.font; cb.FontSize = 7.5; cb.Color = sty.darkBlue;
-        if i == 1, cb.Label.String = 'dBi'; else, cb.Label.String = 'dBm/MHz'; end
+        if i == 1, cb.Label.String = 'dBi'; else, cb.Label.String = 'EIRP [dBm / 1 MHz]'; end
         hold(ax, 'on');
         if i <= 2
             ks = 2;

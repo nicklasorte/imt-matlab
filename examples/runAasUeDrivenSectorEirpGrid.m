@@ -21,7 +21,7 @@ function runAasUeDrivenSectorEirpGrid()
 %   EIRP that the sector radiates from the antenna face.
 %
 %   Run from the repo root:
-%       runAasUeDrivenSectorEirpGrid
+%       addpath('matlab', 'examples'); runAasUeDrivenSectorEirpGrid
 %
 %   Or, with cd:
 %       cd examples

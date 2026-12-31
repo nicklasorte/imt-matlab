@@ -8,12 +8,18 @@ function figs = plotR23AasEirpCdfGrid(out, percentileList, varargin)
 %   OUT is the struct returned by runR23AasEirpCdfGrid. The function plots:
 %
 %       FIGS.mean              heatmap of OUT.stats.mean_dBm.
+%
+%   All EIRP values are drawn in dBm per 1 MHz: the channel EIRP in OUT minus
+%   10*log10(channel width in MHz). OUT itself doesn't change.
+%
 %       FIGS.percentiles       containers.Map (or struct fallback) keyed
 %                              by percentile (numeric) -> figure handle,
 %                              one heatmap per requested percentile from
 %                              PERCENTILELIST. Default PERCENTILELIST is
 %                              [50 95]. Percentiles must already be
 %                              present in OUT.percentileMaps.percentiles.
+%                              Field names come from imtAasPercentileKey:
+%                              p095, p099_5.
 %
 %   Optional Name-Value style arguments (shared with plotImtAasSectorEirpGrid
 %   and plotR23AasGainHeatmap through imtAasHeatmapStyle):
@@ -22,7 +28,7 @@ function figs = plotR23AasEirpCdfGrid(out, percentileList, varargin)
 %                   standard IMT-AAS colormap ('turbo'); switching to that
 %                   standard colormap is the ONLY visual change versus the
 %                   historical single-argument call.
-%       'CLim'      1-by-2 [lo hi] color-axis limits applied to every heatmap
+%       'CLim'      1-by-2 [lo hi] color-axis limits in dBm per 1 MHz, applied to every heatmap
 %                   axis so figures (e.g. urban vs suburban) are directly
 %                   comparable. Default [] leaves the color-axis on auto
 %                   (the historical autoscaled behavior).
@@ -62,16 +68,18 @@ function figs = plotR23AasEirpCdfGrid(out, percentileList, varargin)
     el = double(stats.elGrid(:).');
 
     figs = struct();
-    figs.percentiles = struct();   % field names like p050, p095
+    figs.percentiles = struct();   % field names like p050, p099_5
+    perMHz  = imtAasPer1MHzDb(out);
+    elLabel = imtAasElevationLabel(out);
 
     % ---- mean map ----------------------------------------------------
     modelLabel = imtAasModelLabel(out);
     titleMean = sprintf( ...
         ['%s antenna-face EIRP only - no path loss\n', ...
          'mean EIRP (linear-mW averaged, numMc=%d, numBeams=%d, ', ...
-         'sectorEirp=%.2f dBm/100MHz)'], ...
-        modelLabel, stats.numMc, stats.numBeams, stats.sectorEirpDbm);
-    figs.mean = renderHeatmap(az, el, stats.mean_dBm, titleMean, cmap, clim);
+         'sector EIRP %.2f dBm/1 MHz)'], ...
+        modelLabel, stats.numMc, stats.numBeams, stats.sectorEirpDbm - perMHz);
+    figs.mean = renderHeatmap(az, el, stats.mean_dBm - perMHz, titleMean, cmap, clim, elLabel);
 
     % ---- percentile maps --------------------------------------------
     available = double(pmaps.percentiles(:).');
@@ -84,30 +92,28 @@ function figs = plotR23AasEirpCdfGrid(out, percentileList, varargin)
                  'out.percentileMaps.percentiles; skipping.'], p);
             continue;
         end
-        slice = pmaps.values(:, :, idx);
+        slice = pmaps.values(:, :, idx) - perMHz;
         titleP = sprintf( ...
             ['%s antenna-face EIRP only - no path loss\n', ...
              'P%g EIRP per direction (numMc=%d, numBeams=%d, ', ...
-             'sectorEirp=%.2f dBm/100MHz)'], ...
-            modelLabel, p, stats.numMc, stats.numBeams, stats.sectorEirpDbm);
-        fig = renderHeatmap(az, el, slice, titleP, cmap, clim);
-        figs.percentiles.(sprintf('p%03d', round(p))) = fig;
+             'sector EIRP %.2f dBm/1 MHz)'], ...
+            modelLabel, p, stats.numMc, stats.numBeams, stats.sectorEirpDbm - perMHz);
+        fig = renderHeatmap(az, el, slice, titleP, cmap, clim, elLabel);
+        figs.percentiles.(imtAasPercentileKey(p)) = fig;
     end
 end
 
 % =====================================================================
 
-function fig = renderHeatmap(az, el, gridVals, titleText, cmap, clim)
-    fig = figure('Name', 'R23 AAS EIRP CDF grid', 'Color', 'w');
-    imagesc(el, az, gridVals);
-    ax = gca;
-    set(ax, 'YDir', 'normal');
-    xlabel('Elevation [deg]   (0 = horizon)');
+function fig = renderHeatmap(az, el, gridVals, titleText, cmap, clim, elLabel)
+    fig = imtAasFigure('Name', 'R23 AAS EIRP CDF grid');
+    ax = axes(fig);
+    imtAasDrawMap(ax, el, az, gridVals);
+    xlabel(elLabel);
     ylabel('Azimuth [deg]    (0 = sector boresight)');
     title(titleText);
     cb = colorbar;
-    ylabel(cb, 'EIRP [dBm / 100 MHz]');
-    axis tight;
+    ylabel(cb, 'EIRP [dBm / 1 MHz]');
     imtAasHeatmapStyle(ax, cmap, clim);
 end
 

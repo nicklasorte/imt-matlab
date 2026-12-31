@@ -34,7 +34,7 @@ function out = runR23AasEirpCdfGridExample(varargin)
 %   distance, and NO 19-site laydown.
 %
 %   Run from the repo root:
-%       runR23AasEirpCdfGridExample
+%       addpath('matlab', 'examples'); runR23AasEirpCdfGridExample
 %
 %   Or, with cd:
 %       cd examples

@@ -20,7 +20,8 @@ function figs = plotImtAasPatternCuts(cuts)
 %             azGridDeg, elGridDeg, steerAzDeg, steerElDeg,
 %             horizontalCutAtSteerElDbm, horizontalCutElevationDeg,
 %             verticalCutAtSteerAzDbm, verticalCutAzimuthDeg,
-%             peakEirpDbm.
+%             peakEirpDbm. Optional: bandwidthMHz (default 100). The
+%             plots are in dBm per 1 MHz.
 %
 %   Output:
 %       figs  struct with two fields:
@@ -50,8 +51,9 @@ function figs = plotImtAasPatternCuts(cuts)
 
     az  = cuts.azGridDeg(:).';
     el  = cuts.elGridDeg(:).';
-    yAz = cuts.horizontalCutAtSteerElDbm(:).';
-    yEl = cuts.verticalCutAtSteerAzDbm(:).';
+    perMHz = imtAasPer1MHzDb(cuts);
+    yAz = cuts.horizontalCutAtSteerElDbm(:).' - perMHz;
+    yEl = cuts.verticalCutAtSteerAzDbm(:).' - perMHz;
 
     if numel(yAz) ~= numel(az)
         error('plotImtAasPatternCuts:sizeMismatch', ...
@@ -65,8 +67,7 @@ function figs = plotImtAasPatternCuts(cuts)
     end
 
     % ---- horizontal cut ----------------------------------------------
-    figs.horizontal = figure('Name', 'IMT AAS EIRP - horizontal cut', ...
-                             'Color', 'w');
+    figs.horizontal = imtAasFigure('Name', 'IMT AAS EIRP - horizontal cut');
     plot(az, yAz, 'b-', 'LineWidth', 1.25);
     hold on;
     [yPeak, iPeak] = max(yAz);
@@ -77,15 +78,14 @@ function figs = plotImtAasPatternCuts(cuts)
     hold off;
     grid on;
     xlabel('Azimuth relative to sector boresight (deg)');
-    ylabel('EIRP (dBm/100 MHz)');
+    ylabel('EIRP (dBm/1 MHz)');
     title(sprintf( ...
-        'Horizontal cut at elevation = %.2f deg (steer az = %.2f, peak %.2f dBm)', ...
+        'Horizontal cut at elevation = %.2f deg (steer az = %.2f, peak %.2f dBm/1 MHz)', ...
         cuts.horizontalCutElevationDeg, cuts.steerAzDeg, yPeak));
     legend({'EIRP cut', 'Cut peak', 'Steer azimuth'}, 'Location', 'best');
 
     % ---- vertical cut ------------------------------------------------
-    figs.vertical = figure('Name', 'IMT AAS EIRP - vertical cut', ...
-                           'Color', 'w');
+    figs.vertical = imtAasFigure('Name', 'IMT AAS EIRP - vertical cut');
     plot(el, yEl, 'b-', 'LineWidth', 1.25);
     hold on;
     [yPeakV, iPeakV] = max(yEl);
@@ -96,9 +96,9 @@ function figs = plotImtAasPatternCuts(cuts)
     hold off;
     grid on;
     xlabel('Elevation relative to horizon (deg)');
-    ylabel('EIRP (dBm/100 MHz)');
+    ylabel('EIRP (dBm/1 MHz)');
     title(sprintf( ...
-        'Vertical cut at azimuth = %.2f deg (steer el = %.2f, peak %.2f dBm)', ...
+        'Vertical cut at azimuth = %.2f deg (steer el = %.2f, peak %.2f dBm/1 MHz)', ...
         cuts.verticalCutAzimuthDeg, cuts.steerElDeg, yPeakV));
     legend({'EIRP cut', 'Cut peak', 'Steer elevation'}, 'Location', 'best');
 end

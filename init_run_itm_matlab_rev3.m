@@ -329,16 +329,29 @@ if tf_recalc_eirp==1
     var_exist=0;
 end
 if var_exist==2
+    %%%%%%%%The file is found by rev_num only: stop if its settings aren't the ones above
+    [same_settings,settings_text]=imtAasCheckSavedRun(struct_results_filename,opts);
+    if ~isempty(settings_text)
+        disp(settings_text)
+    end
+    if ~same_settings
+        error('init_run:savedRunDiffers','%s has other settings. Use a new rev_num, or set tf_recalc_eirp=1 to replace it.',struct_results_filename)
+    end
     tic;
     load(struct_results_filename,'result')
     toc;
 else
     result=runR23AasEirpCdfGrid(opts);
     tic;
-    save(struct_results_filename,'result')
+    save(struct_results_filename,'result','opts')
     toc;
 end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%%%%%%%Plots are in dBm per 1 MHz. The tables and CSV files stay in dBm per channel.
+per_mhz_db=imtAasPer1MHzDb(result)
+ele_label=imtAasElevationLabel(result)  %%%%%%Says which frame 0 degrees belongs to
+map_name=strcat(num2str(rev_num),'_',result.metadata.aasGeometryPreset,'_',num2str(result.stats.sectorEirpDbm-per_mhz_db,'%.1f'),'dBm_per_1MHz')
 
 disp(result.metadata.deployment)
 result.percentileMaps
@@ -413,9 +426,9 @@ horzcat(array_max_cdf',full_per')
 %'find the max eirp az/el and plot that cdf'
 figure;
 hold on;
-plot(array_max_cdf,full_per,'-ob')
+plot(array_max_cdf-per_mhz_db,full_per,'-ob')
 ylabel('CDF')
-xlabel('EIRP')
+xlabel('EIRP [dBm / 1 MHz]')
 grid on;
 pause(0.1)
 saveas(gcf,char(strcat('cdf_max_single_',num2str(rev_num),'.png')))
@@ -424,9 +437,9 @@ pause(0.1);
 
 figure;
 hold on;
-plot(array_zero,opts.percentiles,'-ob')
+plot(array_zero-per_mhz_db,opts.percentiles,'-ob')
 ylabel('CDF')
-xlabel('EIRP')
+xlabel('EIRP [dBm / 1 MHz]')
 grid on;
 pause(0.1)
 saveas(gcf,char(strcat('cdf_single_zero_',num2str(rev_num),'.png')))
@@ -466,18 +479,18 @@ Z=z_eirp;
 size(X)
 size(Y)
 size(Z)
-surf(X,Y,Z','EdgeColor','none')
+imtAasDrawMap(gca,uni_azi,uni_el,Z'-per_mhz_db); %%%%Each cell is centered on its own angle
 (max(uni_azi)-min(uni_azi))/10
 xticks(min(uni_azi):(max(uni_azi)-min(uni_azi))/10:max(uni_azi))
 yticks(min(uni_el):(max(uni_el)-min(uni_el))/10:max(uni_el))
 xlabel('Azimuth [Degrees]')
-ylabel('Elevation [Degrees]')
+ylabel(ele_label)
 h = colorbar;
-ylabel(h, 'EIRP [dBm/100MHz]')
+ylabel(h, 'EIRP [dBm / 1 MHz]')
 grid on;
 colormap(f1,color_set)
 toc;
-filename1=strcat('ITU_heatmap',num2str(rev_num),'.png');
+filename1=strcat('max_eirp_heatmap_',map_name,'.png');
 saveas(gcf,char(filename1))
 toc;
 pause(0.1)

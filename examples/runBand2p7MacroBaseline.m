@@ -173,21 +173,19 @@ function summary = runBand2p7MacroBaseline(varargin)
 
     % ---- figure ----------------------------------------------------------
     if in.makePlots
-        f = figure('Visible', 'off', 'Units', 'inches', 'Position', [0 0 9 6.5], ...
-            'Color', 'w');
+        f = imtAasFigure('Visible', 'off', 'Units', 'inches', 'Position', [0 0 9 6.5]);
         tl = tiledlayout(f, 2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
-        title(tl, sprintf(['2.7 GHz macro %s, %s tier (%.2f dBm/MHz sector peak), ' ...
+        title(tl, sprintf(['2.7 GHz macro %s, %s tier (%.2f dBm/1 MHz sector peak), ' ...
             '%d snapshots'], env, tier, sectorPeak, in.numMc), 'FontSize', 11);
-        subtitle(tl, 'EIRP in dBm/MHz, panel frame. DRAFT//PRE-DECISIONAL', 'FontSize', 9);
+        subtitle(tl, 'EIRP in dBm/1 MHz, panel frame. DRAFT//PRE-DECISIONAL', 'FontSize', 9);
 
         cRange = [sectorPeak - 60, sectorPeak];
         maps = {iP50, 'P50 EIRP'; iP95, 'P95 EIRP'};
         for m = 1:2
             ax = nexttile(tl);
-            imagesc(ax, az, el, vals(:, :, maps{m, 1}).');
-            set(ax, 'YDir', 'normal'); axis(ax, 'tight');
+            imtAasDrawMap(ax, az, el, vals(:, :, maps{m, 1}).');
             colormap(ax, parula); clim(ax, cRange);
-            cb = colorbar(ax); cb.Label.String = 'dBm/MHz';
+            cb = colorbar(ax); cb.Label.String = 'EIRP [dBm / 1 MHz]';
             title(ax, maps{m, 2}); xlabel(ax, 'Azimuth (deg)');
             ylabel(ax, 'Elevation (deg, panel frame)');
         end
@@ -198,9 +196,9 @@ function summary = runBand2p7MacroBaseline(varargin)
             ax = nexttile(tl); hold(ax, 'on'); grid(ax, 'on');
             [cdf, edges] = eirp_cdf_at_angle(result.stats, cells(c, 1), cells(c, 2));
             stairs(ax, toMHz(edges(2:end)), cdf, 'LineWidth', 1.4);
-            xline(ax, sectorPeak, '--', sprintf('%.2f dBm/MHz', sectorPeak), ...
+            xline(ax, sectorPeak, '--', sprintf('%.2f dBm/1 MHz', sectorPeak), ...
                 'LabelVerticalAlignment', 'bottom');
-            xlabel(ax, 'EIRP (dBm/MHz)'); ylabel(ax, 'CDF');
+            xlabel(ax, 'EIRP (dBm/1 MHz)'); ylabel(ax, 'CDF');
             title(ax, names{c}); xlim(ax, cRange); ylim(ax, [0 1]);
         end
         exportgraphics(f, fullfile(outDir, 'baseline_dBmPerMHz.png'), 'Resolution', 200);

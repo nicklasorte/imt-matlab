@@ -22,8 +22,8 @@ function results = runCheckBlocks(name, blocks)
         try
             results = blocks{b}(results);
         catch err
-            results = recordCheck(results, false, sprintf('%s stopped: %s (%s)', ...
-                func2str(blocks{b}), err.message, err.identifier));
+            results = recordCheck(results, false, sprintf('%s stopped: %s (%s) at %s, line %d', ...
+                func2str(blocks{b}), err.message, err.identifier, err.stack(1).name, err.stack(1).line));
         end
         if numel(results.summary) == nBefore
             results = recordCheck(results, false, [func2str(blocks{b}) ' recorded no check']);

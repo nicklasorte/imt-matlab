@@ -82,24 +82,22 @@ function figs = plotR23AasGainHeatmap(out, percentileList, varargin)
              'P%g gain per direction (numMc=%d, numBeams=%d, ', ...
              'peakGain=%.2f dBi)'], ...
             imtAasModelLabel(out), p, numMc, numBeams, peakGainDbi);
-        fig = renderHeatmap(az, el, slice, titleP, cmap, clim);
-        figs.percentiles.(sprintf('p%03d', round(p))) = fig;
+        fig = renderHeatmap(az, el, slice, titleP, cmap, clim, imtAasElevationLabel(out));
+        figs.percentiles.(imtAasPercentileKey(p)) = fig;
     end
 end
 
 % =====================================================================
 
-function fig = renderHeatmap(az, el, gridVals, titleText, cmap, clim)
-    fig = figure('Name', 'R23 AAS gain heatmap', 'Color', 'w');
-    imagesc(el, az, gridVals);
-    ax = gca;
-    set(ax, 'YDir', 'normal');
-    xlabel('Elevation [deg]   (0 = horizon)');
+function fig = renderHeatmap(az, el, gridVals, titleText, cmap, clim, elLabel)
+    fig = imtAasFigure('Name', 'R23 AAS gain heatmap');
+    ax = axes(fig);
+    imtAasDrawMap(ax, el, az, gridVals);
+    xlabel(elLabel);
     ylabel('Azimuth [deg]    (0 = sector boresight)');
     title(titleText);
     cb = colorbar;
     ylabel(cb, 'Gain [dBi]');
-    axis tight;
     imtAasHeatmapStyle(ax, cmap, clim);
 end
 

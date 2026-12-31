@@ -118,7 +118,7 @@ The data come from a reduced 3° × 2° grid, so the maps look coarser than the 
 ### 9. One heatmap pixel is a CDF
 
 - **Headline:** "Each pixel of the heatmap is one point on a distribution; the 50th and 95th percentile maps read different points of the same curves."
-- **Chart:** Left: the 50th-percentile EIRP heatmap with three marked cells, panel boresight (0°, 0°), a main-lobe cell at the sector edge (45°, 0°), and an upper-sidelobe cell (0°, +30°). Right: the three EIRP distributions in dBm/MHz (5th to 95th percentile), with the 50th and 95th percentiles marked on each curve and a dotted line at the 65 dBm/MHz sector peak.
+- **Chart:** Left: the 50th-percentile EIRP heatmap with three marked cells, panel boresight (0°, 0°), a main-lobe cell inside the sector (45°, 0°), and an upper-sidelobe cell (0°, +30°). Right: the three EIRP distributions in dBm/MHz (5th to 95th percentile), with the 50th and 95th percentiles marked on each curve and a dotted line at the 65 dBm/MHz sector peak.
 - **Data and code:** `eirp_cdf_at_angle` on the run's `stats`, which `runBand2p7MacroBaseline` already uses for its CDF panels. The 45° cell is on the 3° example grid; the 50th-percentile map peaks near ±45°.
 - **Effort:** Low.
 - **Placement:** Step 6, after Figure 3. It explains how to read every percentile map in the paper.

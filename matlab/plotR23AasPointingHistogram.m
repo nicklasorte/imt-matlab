@@ -81,9 +81,8 @@ function figs = plotR23AasPointingHistogram(out, mode)
     xlabEl = 'Pointing elevation [deg]   (0 = horizon)';
 
     % ---- joint 2-D heatmap (az on y, el on x) -----------------------
-    figJoint = figure('Name', 'R23 AAS Pointing Histogram', 'Color', 'w');
-    imagesc(elCenters, azCenters, M);
-    set(gca, 'YDir', 'normal');
+    figJoint = imtAasFigure('Name', 'R23 AAS Pointing Histogram');
+    imtAasDrawMap(axes(figJoint), elCenters, azCenters, M);
     xlabel(xlabEl);
     ylabel(xlabAz);
     title(sprintf( ...
@@ -104,8 +103,7 @@ function figs = plotR23AasPointingHistogram(out, mode)
     axis tight;
 
     % ---- azimuth marginal -------------------------------------------
-    figAz = figure('Name', 'R23 AAS Pointing Histogram - Azimuth marginal', ...
-        'Color', 'w');
+    figAz = imtAasFigure('Name', 'R23 AAS Pointing Histogram - Azimuth marginal');
     bar(azCenters, double(ph.azMarginalCounts(:)));
     xlabel(xlabAz);
     ylabel('Count');
@@ -113,8 +111,7 @@ function figs = plotR23AasPointingHistogram(out, mode)
     axis tight;
 
     % ---- elevation marginal -----------------------------------------
-    figEl = figure('Name', 'R23 AAS Pointing Histogram - Elevation marginal', ...
-        'Color', 'w');
+    figEl = imtAasFigure('Name', 'R23 AAS Pointing Histogram - Elevation marginal');
     bar(elCenters, double(ph.elMarginalCounts(:)));
     xlabel(xlabEl);
     ylabel('Count');

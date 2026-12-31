@@ -33,7 +33,7 @@ function out = runR23AasMorphologyHeatmaps(eirpPercentile)
 %   distance, and NO 19-site laydown.
 %
 %   Run from the repo root:
-%       runR23AasMorphologyHeatmaps
+%       addpath('matlab', 'examples'); runR23AasMorphologyHeatmaps
 %   Or:
 %       cd examples
 %       runR23AasMorphologyHeatmaps
@@ -78,13 +78,14 @@ function out = runR23AasMorphologyHeatmaps(eirpPercentile)
     gainU = pctSlice(urban.gainPercentileMaps,    pct);
     gainS = pctSlice(suburban.gainPercentileMaps, pct);
 
-    eirpClim = sharedClim([eirpU(:); eirpS(:)]);
+    % The EIRP plots are in dBm per 1 MHz, so the limits are too.
+    eirpClim = sharedClim([eirpU(:); eirpS(:)] - imtAasPer1MHzDb(urban));
     gainClim = sharedClim([gainU(:); gainS(:)]);
 
     cmap = imtAasHeatmapStyle();   % the standard IMT-AAS colormap name
 
     % ---- render the four comparable heatmaps ------------------------
-    pKey = sprintf('p%03d', round(pct));
+    pKey = imtAasPercentileKey(pct);
 
     feU = plotR23AasEirpCdfGrid(urban,    pct, 'Colormap', cmap, 'CLim', eirpClim);
     feS = plotR23AasEirpCdfGrid(suburban, pct, 'Colormap', cmap, 'CLim', eirpClim);
@@ -109,7 +110,7 @@ function out = runR23AasMorphologyHeatmaps(eirpPercentile)
     fprintf('  runR23AasMorphologyHeatmaps (R23 7/8 GHz Extended AAS)\n');
     fprintf('=========================================================\n');
     fprintf('  percentile rendered  : P%g\n', pct);
-    fprintf('  shared EIRP CLim     : [%.1f %.1f] dBm/100MHz\n', ...
+    fprintf('  shared EIRP CLim     : [%.1f %.1f] dBm/1 MHz\n', ...
         eirpClim(1), eirpClim(2));
     fprintf('  shared gain CLim     : [%.1f %.1f] dBi\n', ...
         gainClim(1), gainClim(2));

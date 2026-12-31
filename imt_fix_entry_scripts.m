@@ -7,8 +7,8 @@ function report = imt_fix_entry_scripts(folder)
 %   For every init_run_*.m in the folder:
 %     - converts Windows CRLF line endings to LF in place (red team RT-45).
 %       Nothing else in the file changes.
-%     - lists each line that holds an absolute user path (C:\Users\...,
-%       OneDrive, /Users/..., /home/...) with its line number (RT-11).
+%     - lists each line that holds a path that only one computer has
+%       (imt_has_machine_path) with its line number (RT-11, RT-1213).
 %       These lines are NOT edited: replace them with imt_setup_paths and
 %       move the machine-specific path into the gitignored
 %       imt_local_paths.m.
@@ -28,7 +28,6 @@ function report = imt_fix_entry_scripts(folder)
 
     files = dir(fullfile(folder, 'init_run_*.m'));
     report = struct('file', {}, 'convertedCrlf', {}, 'absolutePathLines', {});
-    pathPattern = '([A-Za-z]:\\Users\\|OneDrive|(?<![\w.])/Users/|(?<![\w.])/home/)';
 
     for i = 1:numel(files)
         f = fullfile(files(i).folder, files(i).name);
@@ -52,7 +51,7 @@ function report = imt_fix_entry_scripts(folder)
         end
 
         lines = splitlines(string(txt));
-        hit = find(~cellfun(@isempty, regexp(cellstr(lines), pathPattern, 'once')));
+        hit = find(imt_has_machine_path(lines));
         hits = struct('line', {}, 'text', {});
         for k = 1:numel(hit)
             hits(k).line = hit(k);

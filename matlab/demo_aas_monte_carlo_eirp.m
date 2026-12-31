@@ -61,25 +61,27 @@ function out = demo_aas_monte_carlo_eirp()
 end
 
 function plotSummary(stats, pmaps, emaps, cdf, edges)
+    % Plots are in dBm per 1 MHz. The demo's power is taken over 100 MHz.
+    perMHz = imtAasPer1MHzDb(100);
     figure('Name', 'AAS Monte Carlo EIRP Demo');
     tiledlayout(2, 2);
 
     nexttile;
-    imagesc(stats.azGrid, stats.elGrid, stats.mean_dBm.');
+    imagesc(stats.azGrid, stats.elGrid, stats.mean_dBm.' - perMHz);
     axis xy; colorbar; xlabel('Azimuth [deg]'); ylabel('Elevation [deg]');
-    title('Mean EIRP (linear-mW averaged) [dBm]');
+    title('Mean EIRP (linear-mW averaged) [dBm / 1 MHz]');
 
     nexttile;
-    imagesc(stats.azGrid, stats.elGrid, pmaps.values(:,:,2).');  % 50%
+    imagesc(stats.azGrid, stats.elGrid, pmaps.values(:,:,2).' - perMHz);  % 50%
     axis xy; colorbar; xlabel('Azimuth [deg]'); ylabel('Elevation [deg]');
-    title('Median EIRP [dBm]');
+    title('Median EIRP [dBm / 1 MHz]');
 
     nexttile;
     imagesc(stats.azGrid, stats.elGrid, emaps.prob(:,:,2).');    % 50 dBm
     axis xy; colorbar; xlabel('Azimuth [deg]'); ylabel('Elevation [deg]');
-    title('P(EIRP >= 50 dBm)');
+    title('P(EIRP >= 30 dBm / 1 MHz)');
 
     nexttile;
-    plot(edges(2:end), cdf, 'LineWidth', 1.5);
-    grid on; xlabel('EIRP [dBm]'); ylabel('CDF'); title('CDF at (0,0)');
+    plot(edges(2:end) - perMHz, cdf, 'LineWidth', 1.5);
+    grid on; xlabel('EIRP [dBm / 1 MHz]'); ylabel('CDF'); title('CDF at (0,0)');
 end

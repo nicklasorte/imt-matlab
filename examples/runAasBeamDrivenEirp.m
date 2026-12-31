@@ -21,7 +21,7 @@ function runAasBeamDrivenEirp()
 %   EIRP) for downstream consumers.
 %
 %   Run from the repo root:
-%       runAasBeamDrivenEirp
+%       addpath('matlab', 'examples'); runAasBeamDrivenEirp
 %
 %   Or, with cd:
 %       cd examples
@@ -64,7 +64,7 @@ function runAasBeamDrivenEirp()
     end
 
     % ---- Histograms -------------------------------------------------
-    figAz = figure('Name', 'AAS beam azimuth histogram', 'Color', 'w');
+    figAz = imtAasFigure('Name', 'AAS beam azimuth histogram');
     histogram(beams.steerAzDeg, 24);
     xlabel('Steering azimuth [deg] (relative to sector boresight)');
     ylabel('Count');
@@ -72,7 +72,7 @@ function runAasBeamDrivenEirp()
     grid on;
     saveFigure(figAz, fullfile(outDir, 'aas_beam_az_histogram.png'));
 
-    figEl = figure('Name', 'AAS beam elevation histogram', 'Color', 'w');
+    figEl = imtAasFigure('Name', 'AAS beam elevation histogram');
     histogram(beams.steerElDeg, 24);
     xlabel('Steering elevation [deg] (0 = horizon)');
     ylabel('Count');

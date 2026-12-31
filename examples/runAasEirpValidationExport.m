@@ -32,7 +32,7 @@ function runAasEirpValidationExport()
 %   not a path-loss / receiver / coordination-distance / I-N pipeline.
 %
 %   Run from the repo root:
-%       runAasEirpValidationExport
+%       addpath('matlab', 'examples'); runAasEirpValidationExport
 %
 %   Or, with cd:
 %       cd examples

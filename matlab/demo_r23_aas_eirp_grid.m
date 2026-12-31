@@ -24,14 +24,14 @@ function out = demo_r23_aas_eirp_grid()
         max(out.gain_dBi(:)),            cfg.peakGain_dBi);
 
     figure('Name', 'R23 7/8 GHz Extended AAS EIRP grid');
-    imagesc(out.azGrid, out.elGrid, out.eirp_dBm_per100MHz.');
+    imagesc(out.azGrid, out.elGrid, out.eirp_dBm_per100MHz.' - imtAasPer1MHzDb(100));
     set(gca, 'YDir', 'normal');
     xlabel('Azimuth [deg]');
-    ylabel('Elevation [deg]');
+    ylabel('Elevation [deg]   (0 = horizon)');
     title(sprintf(['R23 macro AAS EIRP @ %g MHz, %g MHz BW ' ...
                    '(beam az=%g, el=%g deg)'], ...
         cfg.frequencyMHz, cfg.bandwidthMHz, ...
         out.beamAzimDeg, out.beamElevDeg));
     cb = colorbar;
-    ylabel(cb, 'EIRP [dBm / 100 MHz]');
+    ylabel(cb, 'EIRP [dBm / 1 MHz]');
 end

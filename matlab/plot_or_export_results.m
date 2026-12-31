@@ -19,8 +19,8 @@ function out = plot_or_export_results(mcOut, cdfOut, opts)
 %                 .show            default true
 %                 .plotPercentile  default 95 (must be in CDFOUT.percentiles)
 %
-%   The plot uses base MATLAB / imagesc and labels axes in degrees. The
-%   CSV has columns:
+%   The plot is in dBm per 1 MHz (the 100 MHz EIRP minus 20 dB) and labels
+%   the axes in degrees. The CSV stays in dBm per 100 MHz, with columns:
 %       az_deg, el_deg, mean_dBm, min_dBm, max_dBm,
 %       p<P1>_dBm, p<P2>_dBm, ...
 %
@@ -58,18 +58,17 @@ function out = plot_or_export_results(mcOut, cdfOut, opts)
 
     if opts.savePlot
         ensureDir(opts.plotPath);
-        fig = figure('Visible', booleanToOnOff(opts.show));
+        fig = imtAasFigure('Visible', booleanToOnOff(opts.show));
         cleanupFig = onCleanup(@() closeIfNotShown(fig, opts.show));
 
-        slice = cdfOut.percentileEirpDbm(:, :, pIdx).';
-        imagesc(mcOut.azGridDeg, mcOut.elGridDeg, slice);
-        set(gca, 'YDir', 'normal');
+        slice = cdfOut.percentileEirpDbm(:, :, pIdx).' - imtAasPer1MHzDb(100);
+        imtAasDrawMap(axes(fig), mcOut.azGridDeg, mcOut.elGridDeg, slice);
         xlabel('azimuth [deg, sector frame]');
-        ylabel('elevation [deg]');
+        ylabel('elevation [deg]   (0 = horizon)');
         title(sprintf('R23 single-sector aggregate EIRP P%g (numSnapshots=%d)', ...
             opts.plotPercentile, mcOut.numSnapshots));
         cb = colorbar();
-        ylabel(cb, 'EIRP [dBm / 100 MHz]');
+        ylabel(cb, 'EIRP [dBm / 1 MHz]');
         try
             saveas(fig, opts.plotPath);
         catch err

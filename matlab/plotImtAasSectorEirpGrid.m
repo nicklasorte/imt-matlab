@@ -13,11 +13,14 @@ function figs = plotImtAasSectorEirpGrid(out, varargin)
 %                          per-beam heatmaps (K = min(3, out.numBeams));
 %                          empty when out.perBeamEirpDbm is missing.
 %
+%   All values are drawn in dBm per 1 MHz. The channel width comes from
+%   OUT.params.bandwidthMHz (100 MHz when it's missing).
+%
 %   Optional Name-Value style arguments (shared with plotR23AasEirpCdfGrid
 %   and plotR23AasGainHeatmap through imtAasHeatmapStyle):
 %       'Colormap'  colormap name or N-by-3 RGB matrix. Default is the
 %                   standard IMT-AAS colormap ('turbo').
-%       'CLim'      1-by-2 [lo hi] color-axis limits applied to every heatmap
+%       'CLim'      1-by-2 [lo hi] color-axis limits in dBm per 1 MHz, applied to every heatmap
 %                   axis for direct comparability. Default [] = auto.
 %
 %   Every title carries the explicit reminder
@@ -46,16 +49,19 @@ function figs = plotImtAasSectorEirpGrid(out, varargin)
     el = double(out.elGridDeg(:).');
 
     figs = struct();
+    perMHz = imtAasPer1MHzDb(out);
+    aggregate = out.aggregateEirpDbm - perMHz;
+    envelope  = out.maxEnvelopeEirpDbm - perMHz;
 
-    figs.aggregate = renderHeatmap(az, el, out.aggregateEirpDbm, ...
+    figs.aggregate = renderHeatmap(az, el, aggregate, ...
         sprintf(['Sector aggregate EIRP (numBeams = %d, peak %.2f ' ...
-                 'dBm/100MHz)\nAntenna-face EIRP only - no path loss'], ...
-                out.numBeams, max(out.aggregateEirpDbm(:))), cmap, clim);
+                 'dBm/1 MHz)\nAntenna-face EIRP only - no path loss'], ...
+                out.numBeams, max(aggregate(:))), cmap, clim);
 
-    figs.envelope = renderHeatmap(az, el, out.maxEnvelopeEirpDbm, ...
+    figs.envelope = renderHeatmap(az, el, envelope, ...
         sprintf(['Sector envelope EIRP (max over beams, peak %.2f ' ...
-                 'dBm/100MHz)\nAntenna-face EIRP only - no path loss'], ...
-                max(out.maxEnvelopeEirpDbm(:))), cmap, clim);
+                 'dBm/1 MHz)\nAntenna-face EIRP only - no path loss'], ...
+                max(envelope(:))), cmap, clim);
 
     figs.perBeam = [];
     if isfield(out, 'perBeamEirpDbm') && ~isempty(out.perBeamEirpDbm)
@@ -72,12 +78,12 @@ function figs = plotImtAasSectorEirpGrid(out, varargin)
                 end
             end
             beamFigs{k} = renderHeatmap(az, el, ...
-                out.perBeamEirpDbm(:, :, k), ...
+                out.perBeamEirpDbm(:, :, k) - perMHz, ...
                 sprintf(['Per-beam EIRP %d / %d  (steer az=%.2f, ' ...
-                         'el=%.2f deg, peak %.2f dBm/100MHz)\n' ...
+                         'el=%.2f deg, peak %.2f dBm/1 MHz)\n' ...
                          'Antenna-face EIRP only - no path loss'], ...
                         k, out.numBeams, steerAz, steerEl, ...
-                        max(reshape(out.perBeamEirpDbm(:, :, k), [], 1))), ...
+                        max(reshape(out.perBeamEirpDbm(:, :, k), [], 1)) - perMHz), ...
                 cmap, clim);
         end
         figs.perBeam = beamFigs;
@@ -87,16 +93,14 @@ end
 % =====================================================================
 
 function fig = renderHeatmap(az, el, grid, titleText, cmap, clim)
-    fig = figure('Name', 'IMT AAS sector EIRP grid', 'Color', 'w');
-    imagesc(el, az, grid);
-    ax = gca;
-    set(ax, 'YDir', 'normal');
+    fig = imtAasFigure('Name', 'IMT AAS sector EIRP grid');
+    ax = axes(fig);
+    imtAasDrawMap(ax, el, az, grid);
     xlabel('Elevation [deg]   (0 = horizon)');
     ylabel('Azimuth [deg]    (0 = sector boresight)');
     title(titleText);
     cb = colorbar;
-    ylabel(cb, 'EIRP [dBm / 100 MHz]');
-    axis tight;
+    ylabel(cb, 'EIRP [dBm / 1 MHz]');
     imtAasHeatmapStyle(ax, cmap, clim);
 end
 

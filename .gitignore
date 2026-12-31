@@ -3,3 +3,8 @@ examples/output/
 
 # Machine-specific paths for imt_setup_paths (never commit)
 imt_local_paths.m
+
+# Outputs of the entry scripts, which write to the repo root
+/sim_results_*.mat
+/*.png
+/*.csv
