@@ -2,7 +2,8 @@
 
 **Status:** DRAFT // PRE-DECISIONAL. Written 2026-12-30 against commit
 `fc6fa4c`. An independent reviewer red teamed this plan the same day, and its 9
-major and 11 minor findings are addressed here. No part has been run yet.
+major and 11 minor findings are addressed here. Wave 1 has run; see
+`reviews/red-team/2026-12-30-wave-1-summary.md`.
 
 **Goal:** Check every MATLAB file in the repo once, in pieces small enough for
 one reviewer to run and break. Each piece has its own prompt.
@@ -881,11 +882,11 @@ Don't commit or push.
 
 | Part | Report | Findings (critical / major / minor) | Fixed in |
 |---|---|---|---|
-| 1 | Not started | | |
+| 1 | `reviews/red-team/2026-12-30-part-01.md` | 0 / 0 / 5 | Not fixed yet |
 | 2 | Not started | | |
-| 3 | Not started | | |
-| 4 | Not started | | |
-| 5 | Not started | | |
+| 3 | `reviews/red-team/2026-12-30-part-03.md` | 0 / 5 / 4 | Not fixed yet |
+| 4 | `reviews/red-team/2026-12-30-part-04.md` | 0 / 2 / 4 | Not fixed yet |
+| 5 | `reviews/red-team/2026-12-30-part-05.md` | 0 / 1 / 5 | Not fixed yet |
 | 6 | Not started | | |
 | 7 | Not started | | |
 | 8 | Not started | | |
