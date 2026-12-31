@@ -894,8 +894,8 @@ Don't commit or push.
 | 7 | `reviews/red-team/2026-12-30-part-07.md` | 0 / 1 / 8 | `879d946` |
 | 8 | `reviews/red-team/2026-12-30-part-08.md` | 0 / 5 / 8 | `879d946` |
 | 9 | `reviews/red-team/2026-12-30-part-09.md` | 0 / 4 / 9 | `879d946` |
-| 10 | `reviews/red-team/2026-12-31-part-10.md` | 0 / 4 / 8 | Not fixed yet |
-| 11 | `reviews/red-team/2026-12-31-part-11.md` | 0 / 1 / 8 | Not fixed yet |
-| 12 | `reviews/red-team/2026-12-31-part-12.md` | 0 / 6 / 7 | Not fixed yet |
-| 13 | `reviews/red-team/2026-12-31-part-13.md` | 0 / 4 / 5 | Not fixed yet |
+| 10 | `reviews/red-team/2026-12-31-part-10.md` | 0 / 4 / 8 | Fixed, except RT-1012 (needs approval) |
+| 11 | `reviews/red-team/2026-12-31-part-11.md` | 0 / 1 / 8 | Fixed, except the tolerance and refreeze in RT-1106 |
+| 12 | `reviews/red-team/2026-12-31-part-12.md` | 0 / 6 / 7 | Fixed, except RT-1203 (needs a full run) |
+| 13 | `reviews/red-team/2026-12-31-part-13.md` | 0 / 4 / 5 | Code and docs fixed. Paper edits drafted; sensitivity runs on hold |
 | 14 | Not started | | |
