@@ -593,6 +593,13 @@ function results = check_F1F2(results)
             abs(x.nestedParams.bs.conductedPower_dBm - 58.7773) <= 1e-4;
     end
     results = check(results, ok, 'F1: an explicit EIRP survives a rerun of the returned params');
+    % Explicit 85 dBm at 100 MHz equals the tier value, but it's still the
+    % caller's: a later width change must not rescale it.
+    x = runR23AasEirpCdfGrid('band', '2p7ghz', 'maxEirpPerSector_dBm', 85, a{:});
+    q = x.nestedParams; q.bs.channelBandwidth_MHz = 200;
+    m = meta(q);
+    results = check(results, abs(m.sectorEirpDbm - 85) <= 1e-9 && ...
+        strcmp(m.powerSource, 'nestedOverride'), 'F1: an explicit EIRP isn''t rescaled later');
     % A second width change starts from the tier: 65 + 20 = 85, 65 + 16.9897.
     ok = true;
     for bw = [100 50]
