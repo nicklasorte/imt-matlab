@@ -537,9 +537,12 @@ function out = runR23AasEirpCdfGrid(varargin)
 %       .params             imtAasDefaultParams-shaped struct used.
 %       .nestedParams       full nested r23DefaultParams struct with the
 %                           values that the run used, flat options included.
-%                           Pass it back in to repeat the run. Repeat the
-%                           geometry options and the optional layers too:
-%                           they aren't nested fields.
+%                           Pass it back in to repeat the run. Repeat
+%                           these options too, because they aren't nested
+%                           fields: the geometry options, outputFrame,
+%                           clampElevation, ueCountModel and its limits,
+%                           beamSelection and its options, and the
+%                           optional layers. .opts lists them.
 %       .sector             imtAasSingleSectorParams(deployment, params).
 %       .opts               resolved flat opts struct (with defaults).
 %       .stats              streaming aggregator (counts, sum_lin_mW,
@@ -3088,6 +3091,8 @@ function [nestedParams, powerSource] = applyGeometryPresetToNested(nestedParams,
 %        maxEirpPerSector_dBm override). For every default construction
 %        the nested and preset values are identical, so default runs are
 %        unchanged.
+%        An EIRP that metadata.eirpIsExplicit marks as set by the caller
+%        wins over any preset too.
 %     3. Otherwise (a non-default preset, e.g. ctia_7ghz_1x6), the preset's
 %        own power applies. Preset tables state it over 100 MHz; in a 7 GHz
 %        run at another channel width, it keeps its dBm/MHz.
@@ -3138,7 +3143,9 @@ function [nestedParams, powerSource] = applyGeometryPresetToNested(nestedParams,
         % The preset has its own power unless it is the band's default or a
         % custom preset without power; then the nested params carry it (the
         % band default, a tier, or a caller edit).
-        usesNestedPower = isDefaultPreset || ~hasGeomEirp;
+        explicitEirp = isfield(nestedParams, 'metadata') && ...
+            isequal(getFieldOr(nestedParams.metadata, 'eirpIsExplicit', false), true);
+        usesNestedPower = isDefaultPreset || ~hasGeomEirp || explicitEirp;
 
         if eirpOverridden
             powerSource = 'geometryOverride';
@@ -3146,6 +3153,9 @@ function [nestedParams, powerSource] = applyGeometryPresetToNested(nestedParams,
             if hasGeomCond, b.conductedPower_dBm   = double(geom.conductedPowerDbm); end
         elseif usesNestedPower
             [b, nestedParams, powerSource] = resolveNestedPower(b, nestedParams, geom);
+            if explicitEirp && ~isDefaultPreset
+                powerSource = 'nestedOverride';
+            end
         else
             powerSource = 'preset';
             if hasGeomEirp, b.maxEirpPerSector_dBm = double(geom.sectorEirpDbm); end
@@ -3917,8 +3927,12 @@ function checkOptionsInUse(opts, given, computeGain, ueCountVariable)
         external, 'beamSelection = ''external''', {'externalBeamSelectionMode', 'externalBeamsetOpts'}; ...
         strcmp(opts.beamSelection, 'codebook'), 'beamSelection = ''codebook''', {'codebookOversample'}; ...
         opts.activityWeightedCdf, 'activityWeightedCdf = true', ...
-            {'activityModel', 'activityOffFloorUses', 'activityOffFloorDbm', ...
-             'tddActivityFactor', 'networkLoadingFactor'}; ...
+            {'activityModel', 'activityOffFloorDbm'}; ...
+        opts.activityWeightedCdf && strcmp(opts.activityModel, 'frame'), ...
+            'activityWeightedCdf = true and activityModel = ''frame''', {'activityOffFloorUses'}; ...
+        opts.activityWeightedCdf && strcmp(opts.activityModel, 'legacy'), ...
+            'activityWeightedCdf = true and activityModel = ''legacy''', ...
+            {'tddActivityFactor', 'networkLoadingFactor'}; ...
         ueCountVariable, 'a variable ueCountModel', ...
             {'minUesPerSector', 'maxUesPerSector', 'meanUesPerSector'}; ...
         computeGain, 'outputDomain = ''gain'' or ''both''', {'gainBinEdgesDbi'}; ...
@@ -3973,6 +3987,17 @@ function warnNestedWithoutEffect(p)
     ref = nestedBandDefault(p);
     if isempty(ref)
         return
+    end
+    % Two of these follow other settings, so compare with what follows.
+    w = getFieldOr(p.bs, 'channelBandwidth_MHz', 100);
+    if isnumeric(w) && isscalar(w) && isfinite(w) && w > 0 && w ~= 100
+        ref = imtBandSetChannelBandwidth(ref, w);
+    end
+    radius = getFieldOr(p.deployment, 'cellRadius_m', NaN);
+    isd    = getFieldOr(p.deployment, 'interSiteDistance_m', NaN);
+    if isnumeric(radius) && isnumeric(isd) && isscalar(radius) && isscalar(isd) && ...
+            abs(isd - sqrt(3) * radius) <= 1e-9 * abs(isd)
+        ref.deployment.interSiteDistance_m = isd;
     end
     edited = {};
     for i = 1:size(names, 1)

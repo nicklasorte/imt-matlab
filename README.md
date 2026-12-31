@@ -986,7 +986,7 @@ deg horizontal coverage, 90-100 deg global-theta vertical coverage) is
 | field             | meaning |
 | ----------------- | ------- |
 | `out.params`           | flat `imtAasDefaultParams`-shaped struct used (with overrides applied) |
-| `out.nestedParams`     | nested `r23DefaultParams` struct used (full provenance) |
+| `out.nestedParams`     | nested `r23DefaultParams` struct with the values that ran, flat options included. Pass it back in to repeat the run, and repeat the options that aren't nested fields (geometry, `outputFrame`, `clampElevation`, `ueCountModel`, `beamSelection`, and the optional layers; `out.opts` lists them) |
 | `out.sector`           | `imtAasSingleSectorParams` deployment / steering envelope |
 | `out.stats`            | streaming aggregator (counts, sum_lin_mW, min/max, mean_dBm, ...) |
 | `out.percentileMaps`   | per-cell percentile EIRP maps |
@@ -1340,7 +1340,10 @@ the channel that it fills, at the power density of the traffic:
 
 Set another width with the `bandwidth_MHz` field of each signal
 (`cssBandwidth_MHz` for the common PDCCH). The default SIB1 count is one
-12-symbol message in each SSB beam.
+12-symbol message in each SSB beam every 20 ms, the repetition that
+TS 38.331 gives for multiplexing pattern 1. Where that doesn't fit (a sparse
+downlink pattern or many beams), the budget errors; set
+`sib.symbolsPerSsbPeriod`.
 
 ```
 Pbar = alphaSweepPower * S + alphaUe * T     (linear mW)

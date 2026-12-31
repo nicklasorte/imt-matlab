@@ -56,9 +56,13 @@ function budget = imtAasDlFrameTimeBudget(cfg)
 %                       row 1):
 %                         .enable           default true
 %                         .symbolsPerSsbPeriod  PDSCH symbols / SSB period
-%                                           (12 * ssb.L: one 12-symbol message
-%                                           in each SSB beam, because every
-%                                           beam has to carry SIB1)
+%                                           (default: one 12-symbol message
+%                                           in each SSB beam every 20 ms, or
+%                                           12 * ssb.L * ssb.period_ms / 20.
+%                                           Every beam has to carry SIB1, and
+%                                           TS 38.331 repeats it every 20 ms
+%                                           for multiplexing pattern 1,
+%                                           whatever the SSB period is)
 %                         .bandwidth_MHz    occupied bandwidth (48 resource
 %                                           blocks, a study assumption for
 %                                           CORESET#0: 17.28 MHz at 30 kHz)
@@ -211,7 +215,8 @@ function budget = imtAasDlFrameTimeBudget(cfg)
     % ---- SIB1 broadcast PDSCH (TS 38.214 Table 5.1.2.1.1-2 row 1) ----
     sib                = getf(cfg, 'sib', struct());
     sibEnable          = logical(getf(sib, 'enable', true));
-    sibSymPerSsbPeriod = getf(sib, 'symbolsPerSsbPeriod', 12 * ssbL);   % RT-805
+    sibSymPerSsbPeriod = getf(sib, 'symbolsPerSsbPeriod', ...
+        12 * ssbL * ssbPeriod_ms / 20);                                 % RT-805
     requireCount(sibSymPerSsbPeriod, 'sib.symbolsPerSsbPeriod');        % RT-35
     if sibEnable
         r_sib = sibSymPerSsbPeriod / (ssbPeriod_ms * 1e-3);
@@ -320,8 +325,10 @@ function budget = imtAasDlFrameTimeBudget(cfg)
         error('imtAasDlFrameTimeBudget:alwaysOnExceedsDl', ...
             ['Always-on signals (SSB, SIB1, CSS PDCCH, TRS, CSI-RS, PRS) plus ' ...
              'the UE search space need %.4g symbols/s, more than the %.4g DL ' ...
-             'symbols/s the TDD pattern provides. Check ssb.L / ssb.period_ms ' ...
-             'and the other periodic signals.'], r_alwaysOn + r_pdcchUss, dlSymRate);
+             'symbols/s the TDD pattern provides. Reduce ' ...
+             'sib.symbolsPerSsbPeriod (%.4g here), ssb.L, or the other ' ...
+             'periodic signals.'], r_alwaysOn + r_pdcchUss, dlSymRate, ...
+            sibSymPerSsbPeriod * sibEnable);
     end
     % PDSCH fills the remaining DL symbols, gated by load.
     r_pdsch = max(dlSymRate - r_alwaysOn - r_pdcchUss, 0) * loadFactor;
