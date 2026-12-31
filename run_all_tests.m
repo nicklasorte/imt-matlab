@@ -238,6 +238,7 @@ function results = run_all_tests(tests)
     fprintf(' imt-matlab :: run_all_tests\n');
     fprintf('============================================================\n');
 
+    nPart = 0;                       % checks skipped inside tests that ran
     for i = 1:nTests
         name = tests{i};
         fprintf('\n>>> %s\n', name);
@@ -246,14 +247,15 @@ function results = run_all_tests(tests)
         try
             r = feval(name);
             entry.skipped = isfield(r, 'skipped') && logical(r.skipped);
-            if ~isfield(r, 'passed')
-                error('run_all_tests:noResult', 'The test returned no .passed field.');
+            if ~isfield(r, 'passed') || ~isscalar(r.passed) || ~(islogical(r.passed) || isnumeric(r.passed))
+                error('run_all_tests:noResult', 'The test must return one true or false in .passed.');
             end
             entry.passed = logical(r.passed);
             if entry.skipped && isfield(r, 'reason') && ~isempty(r.reason)
                 entry.message = char(r.reason);
             end
             if isfield(r, 'skippedChecks') && ~isempty(r.skippedChecks)
+                nPart = nPart + numel(r.skippedChecks);
                 entry.message = strtrim([entry.message ' skipped checks: ' strjoin(r.skippedChecks, '; ')]);
             end
         catch err
@@ -298,8 +300,10 @@ function results = run_all_tests(tests)
     fprintf('  -----------------------------------\n');
     fprintf('  total=%d  pass=%d  fail=%d  skip=%d  error=%d\n', ...
         nTests, nPass, nFail, nSkip, nError);
-    if allPassed && nSkip > 0
-        fprintf('  RESULT: NO FAILURES, %d SKIPPED\n', nSkip);
+    if allPassed && nSkip + nPart > 0
+        fprintf('  RESULT: NO FAILURES, %d SKIPPED', nSkip);
+        if nPart > 0, fprintf(' (and %d check(s) inside other tests)', nPart); end
+        fprintf('\n');
     elseif allPassed
         fprintf('  RESULT: ALL TESTS PASSED\n');
     else

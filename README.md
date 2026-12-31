@@ -2277,8 +2277,11 @@ accepts two optional `simConfig` fields:
 
 * `simConfig.maxCubeMiB` - cap on the estimated full EIRP cube size in
   MiB. Default `256`. The estimate is produced by
-  `estimate_r23_mvp_cube_memory(Naz, Nel, numSnapshots)` and includes a
-  small per-snapshot beam / UE struct overhead.
+  `estimate_r23_mvp_cube_memory(Naz, Nel, numSnapshots)` and includes
+  about 30 kB for each snapshot's beam and UE structs. With small grids, the
+  structs are most of the total, so a run with 10,000 snapshots needs
+  `allowLargeCube = true`. MATLAB used about 57 kB per snapshot in a test, so
+  the estimate isn't an overcount.
 * `simConfig.allowLargeCube` - logical, default `false`. When the
   estimate exceeds `maxCubeMiB` and `allowLargeCube` is `false` the
   call errors out with id

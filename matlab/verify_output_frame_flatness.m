@@ -111,25 +111,27 @@ function results = verify_output_frame_flatness(outDir)
     %   det_ctia_global.png / det_ctia_panel.png  ctia deterministic gain
     %   compare_frames.png                        combined 2x2 (det EIRP + mc p50)
 
-    % (1-2) Deterministic R23-default EIRP maps [dBm / 100 MHz].
+    % (1-2) Deterministic R23-default EIRP maps [dBm / 1 MHz].
     cfgRG = cfgR; cfgRG.observationFrame = 'global';
     cfgRP = cfgR; cfgRP.observationFrame = 'panel';
     eRG = imt_r23_aas_eirp_grid(az, el, cfgRG);
     eRP = imt_r23_aas_eirp_grid(az, el, cfgRP);
-    ZdetG = eRG.eirp_dBm_per100MHz;
-    ZdetP = eRP.eirp_dBm_per100MHz;
+    ZdetG = eRG.eirp_dBm_per100MHz - imtAasPer1MHzDb(100);
+    ZdetP = eRP.eirp_dBm_per100MHz - imtAasPer1MHzDb(100);
     detEirpClim = [ZdetG(:); ZdetP(:)];
     saveMap(ZdetG, az, el, 'Deterministic EIRP - global (curved)', ...
-        fullfile(outDir, 'det_global.png'), detEirpClim, 'EIRP [dBm]');
+        fullfile(outDir, 'det_global.png'), detEirpClim, 'EIRP [dBm / 1 MHz]');
     saveMap(ZdetP, az, el, 'Deterministic EIRP - panel (flat)', ...
-        fullfile(outDir, 'det_panel.png'),  detEirpClim, 'EIRP [dBm]');
+        fullfile(outDir, 'det_panel.png'),  detEirpClim, 'EIRP [dBm / 1 MHz]');
 
-    % (3-4) Monte-Carlo p50 EIRP maps [dBm].
+    % (3-4) Monte-Carlo p50 EIRP maps [dBm / 1 MHz].
+    p50G = p50G - imtAasPer1MHzDb(rG);
+    p50P = p50P - imtAasPer1MHzDb(rP);
     mcClimData = [p50G(:); p50P(:)];
     saveMap(p50G, az, el, 'Monte-Carlo p50 EIRP - global (curved)', ...
-        fullfile(outDir, 'mc_global_p50.png'), mcClimData, 'EIRP [dBm]');
+        fullfile(outDir, 'mc_global_p50.png'), mcClimData, 'EIRP [dBm / 1 MHz]');
     saveMap(p50P, az, el, 'Monte-Carlo p50 EIRP - panel (flat)', ...
-        fullfile(outDir, 'mc_panel_p50.png'),  mcClimData, 'EIRP [dBm]');
+        fullfile(outDir, 'mc_panel_p50.png'),  mcClimData, 'EIRP [dBm / 1 MHz]');
 
     % (5-6) Deterministic ctia-geometry composite-gain maps [dBi] (finer el).
     elCtia = -30:1:30;
@@ -147,10 +149,10 @@ function results = verify_output_frame_flatness(outDir)
     f = figure('Visible', 'off', 'Position', [100 100 1200 800]);
     detClim = [min(detEirpClim) max(detEirpClim)];
     mcClim  = [min(mcClimData)  max(mcClimData)];
-    subplot(2,2,1); paintMap(ZdetG, az, el, 'det global (curved)', detClim, 'EIRP [dBm]');
-    subplot(2,2,2); paintMap(ZdetP, az, el, 'det panel (flat)',   detClim, 'EIRP [dBm]');
-    subplot(2,2,3); paintMap(p50G,  az, el, 'mc p50 global (curved)', mcClim, 'EIRP [dBm]');
-    subplot(2,2,4); paintMap(p50P,  az, el, 'mc p50 panel (flat)',   mcClim, 'EIRP [dBm]');
+    subplot(2,2,1); paintMap(ZdetG, az, el, 'det global (curved)', detClim, 'EIRP [dBm / 1 MHz]');
+    subplot(2,2,2); paintMap(ZdetP, az, el, 'det panel (flat)',   detClim, 'EIRP [dBm / 1 MHz]');
+    subplot(2,2,3); paintMap(p50G,  az, el, 'mc p50 global (curved)', mcClim, 'EIRP [dBm / 1 MHz]');
+    subplot(2,2,4); paintMap(p50P,  az, el, 'mc p50 panel (flat)',   mcClim, 'EIRP [dBm / 1 MHz]');
     exportgraphics(f, fullfile(outDir, 'compare_frames.png'), 'Resolution', 120);
     close(f);
 

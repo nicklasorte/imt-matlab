@@ -1,5 +1,5 @@
 function cuts = imtAasPatternCuts(azGridDeg, elGridDeg, eirpGridDbm, ...
-        steerAzDeg, steerElDeg)
+        steerAzDeg, steerElDeg, bandwidthMHz)
 %IMTAASPATTERNCUTS Extract 1-D horizontal / vertical cuts from an EIRP grid.
 %
 %   CUTS = imtAasPatternCuts(AZGRIDDEG, ELGRIDDEG, EIRPGRIDDBM, ...
@@ -18,6 +18,9 @@ function cuts = imtAasPatternCuts(azGridDeg, elGridDeg, eirpGridDbm, ...
 %                     imtAasEirpGrid (Naz x Nel ndgrid layout).
 %       steerAzDeg    scalar, electronic steering azimuth [deg].
 %       steerElDeg    scalar, electronic steering elevation [deg].
+%       bandwidthMHz  optional, channel width of the EIRP. It goes in
+%                     cuts.bandwidthMHz, and plotImtAasPatternCuts uses it.
+%                     Without it, the plot assumes 100 MHz.
 %
 %   Output struct:
 %       cuts.azGridDeg                 input azimuth grid (row vector)
@@ -124,6 +127,9 @@ function cuts = imtAasPatternCuts(azGridDeg, elGridDeg, eirpGridDbm, ...
     cuts.peakEirpDbm               = peakVal;
     cuts.peakAzDeg                 = azVec(peakAzIdx);
     cuts.peakElDeg                 = elVec(peakElIdx);
+    if nargin > 5
+        cuts.bandwidthMHz          = bandwidthMHz;
+    end
 end
 
 % =====================================================================

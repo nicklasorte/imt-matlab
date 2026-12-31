@@ -319,9 +319,12 @@ function r = checkCells(r, path, observed)
         ok = false;
         note = 'missing, or on another grid';
     else
-        dMean = max(max(abs(expected(:, 4:5) - observed(:, 4:5))));
-        dPct  = max(max(abs(expected(:, 6:end) - observed(:, 6:end))));
-        ok = dMean <= 1e-4 && dPct <= 0.01;                 % false for NaN
+        d = abs(expected - observed);
+        d(expected == observed) = 0;                        % equal infinities
+        d(isnan(d)) = Inf;                                  % max ignores NaN
+        dMean = max(max(d(:, 4:5)));
+        dPct  = max(max(d(:, 6:end)));
+        ok = dMean <= 1e-4 && dPct <= 0.01;
         note = sprintf('mean and maximum |delta|=%.3g dB, percentiles %.3g dB', dMean, dPct);
     end
     r.differences(end+1) = makeDiff('percentile_cells.csv', path, '<current run>', 1e-4, ok, note);

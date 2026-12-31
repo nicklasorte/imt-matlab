@@ -47,7 +47,7 @@ function [same, why] = imtAasCheckSavedRun(file, opts)
             want.(given{k}) = opts.(given{k});
         end
     end
-    differ = {}; unknown = {};
+    differ = {}; unknown = given(~isfield(opts, given));
     f = fieldnames(want);
     for k = 1:numel(f)
         if ~isfield(ran, f{k})
@@ -69,6 +69,14 @@ function r = recorded(result, leaveOut)
     r = result.opts;
     drop = [leaveOut, {'outputCsvPath', 'outputMetadataPath', 'progressEvery', 'mcChunkSize'}];
     r = rmfield(r, drop(isfield(r, drop)));
+    if isfield(r, 'params')
+        r = rmfield(r, 'params');                % nestedParams holds the values used
+    end
+    if isfield(result, 'nestedParams') && isstruct(result.nestedParams)
+        n = result.nestedParams;
+        part = {'sim', 'metadata'};              % compared as options, or only labels
+        r.params = rmfield(n, part(isfield(n, part)));
+    end
     r.sectorEirpDbm = result.stats.sectorEirpDbm;
     if isfield(result.metadata, 'aasGeometryPreset')
         r.aasGeometryPreset = result.metadata.aasGeometryPreset;

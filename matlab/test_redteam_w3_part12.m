@@ -220,7 +220,7 @@ function r = staticText(r)
         L = splitlines(string(fileread(fullfile(d(k).folder, d(k).name))));
         L = L(~startsWith(strtrim(L), "%"));
         lab = contains(L, ["label(", "title(", "cbl ", "cbLabel", "Label.String"]) & contains(L, 'EIRP');
-        hit = (lab & contains(L, 'dBm') | contains(L, 'EIRP [dBm') & ~contains(L, 'printf')) & ~contains(L, "1 MHz");
+        hit = (lab & contains(L, 'dBm') | contains(L, "'EIRP [dBm")) & ~contains(L, "1 MHz");
         if any(hit), bad = [bad ' ' d(k).name]; end %#ok<AGROW>
     end
     r = recordCheck(r, isempty(bad), ['RT-1202: no plot label has another EIRP unit.' bad]);

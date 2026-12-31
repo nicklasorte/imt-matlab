@@ -56,10 +56,10 @@ function runAasEirpValidationExport()
         steerAzDeg, steerElDeg, params.sectorEirpDbm, params);
 
     cuts = imtAasPatternCuts(azGridDeg, elGridDeg, eirpGridDbm, ...
-        steerAzDeg, steerElDeg);
+        steerAzDeg, steerElDeg, params.bandwidthMHz);
 
     % ---- plots --------------------------------------------------------
-    figGrid    = plotImtAasEirpGrid(azGridDeg, elGridDeg, eirpGridDbm);
+    figGrid    = plotImtAasEirpGrid(azGridDeg, elGridDeg, eirpGridDbm, params.bandwidthMHz);
     figCuts    = plotImtAasPatternCuts(cuts);
 
     % ---- output paths -------------------------------------------------

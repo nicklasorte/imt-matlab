@@ -76,6 +76,8 @@ function manifest = freezeR23GoldenReference(name, varargin)
         end
     end
 
+    [sha, modified] = imtRepoCommit();          % before the tracked files change
+
     % ---- build + run exactly as the verifier does -------------------
     params = r23GoldenReferenceScenario(name);
     runOpts = getGoldenRunOptions(params);
@@ -101,6 +103,8 @@ function manifest = freezeR23GoldenReference(name, varargin)
 
     % ---- golden manifest --------------------------------------------
     manifest = buildManifest(name, params, out, runOpts);
+    manifest.repoCommitSha = sha;
+    manifest.repoModified  = modified;
     writeManifest(fullfile(opts.goldenDir, 'golden_manifest.json'), manifest);
 
     fprintf('Froze golden "%s" -> %s\n', name, opts.goldenDir);
@@ -137,7 +141,6 @@ function m = buildManifest(name, params, out, runOpts)
     m.goldenRunOptions       = runOpts;
     m.createdBy              = 'freezeR23GoldenReference';
     m.createdUtc             = utcNow();
-    [m.repoCommitSha, m.repoModified] = imtRepoCommit();
     m.tolerances = struct( ...
         'absToleranceDeterministicEirp_dB', 1e-6, ...
         'absTolerancePercentileBinned_dB', 0.51, ...

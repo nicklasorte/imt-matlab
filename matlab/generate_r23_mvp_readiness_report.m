@@ -279,6 +279,11 @@ end
 % =====================================================================
 function write_markdown(reportPath, timestamp, matlabVersion, testResults, ...
         coreFiles, legacyHygiene)
+    % Read the commit first: the report is tracked, so writing it changes the repo.
+    sha = ''; modified = false;
+    if exist('imtRepoCommit', 'file') == 2
+        [sha, modified] = imtRepoCommit();
+    end
     fid = fopen(reportPath, 'w');
     if fid < 0
         error('generate_r23_mvp_readiness_report:cannotOpen', ...
@@ -292,10 +297,6 @@ function write_markdown(reportPath, timestamp, matlabVersion, testResults, ...
     %% Summary
     fprintf(fid, '## Summary\n\n');
     fprintf(fid, '- Timestamp: `%s`\n', timestamp);
-    sha = ''; modified = false;
-    if exist('imtRepoCommit', 'file') == 2
-        [sha, modified] = imtRepoCommit();
-    end
     if isempty(sha)
         sha = 'unknown (no git repo)';
     elseif modified
