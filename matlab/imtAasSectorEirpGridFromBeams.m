@@ -64,6 +64,9 @@ function out = imtAasSectorEirpGridFromBeams(azGridDeg, elGridDeg, beams, params
 %                                               false the EIRP path is
 %                                               byte-identical to the
 %                                               historical behaviour.
+%                       beamPrep                optional imtAasBeamGridPrep
+%                                               output for the same grid and
+%                                               params (faster, same result)
 %
 %   Output struct fields:
 %       azGridDeg                  vector passthrough [deg]
@@ -97,10 +100,6 @@ function out = imtAasSectorEirpGridFromBeams(azGridDeg, elGridDeg, beams, params
 %       peakEnvelopeGainDbi        max(maxEnvelopeGainDbi(:)) [dBi]
 %       perBeamGainDbi             Naz x Nel x numBeams [dBi] (only when
 %                                  opts.returnPerBeam == true)
-%
-%                       beamPrep                optional imtAasBeamGridPrep
-%                                               output for the same grid and
-%                                               params (faster, same result)
 %
 %   Important - this function is antenna-face EIRP only:
 %     * NO TDD activity factor
