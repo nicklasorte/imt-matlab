@@ -171,7 +171,7 @@ function out = imtAasPrbWeights(layerUeIndex, prbCfg)
             if sigma > 0
                 z = sigma .* randn(1, Nue);                 % RNG: exactly Nue draws
                 e = exp(z);
-                if ~all(isfinite(e)) || ~(sum(e) > 0)
+                if ~isfinite(sum(e)) || ~(sum(e) > 0)
                     % Overflow / underflow at large spread (RT-26): use the
                     % stable softmax. Kept off the normal path so ordinary
                     % spreads stay bit-identical to earlier runs.
@@ -266,6 +266,9 @@ function f = resolveFixedWeights(w, Nue)
     if any(~isfinite(w)) || any(w < 0)
         error('imtAasPrbWeights:invalidWeights', ...
             'prbWeighting.weights must be nonnegative and finite.');
+    end
+    if ~isfinite(sum(w))
+        w = w ./ max(w);          % the sum overflowed (RT-708)
     end
     s = sum(w);
     if s <= 0

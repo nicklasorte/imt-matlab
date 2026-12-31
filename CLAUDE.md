@@ -215,16 +215,16 @@ path.
 layering layer driven by the nested `opts.layering` struct. It replaces the
 implicit "N beams = N rank-1 UEs, each at `sectorEirp − 10·log10(N)`"
 assumption with a **rank / MU-MIMO layering** model consistent with the
-3GPP **TS 38.214 V19.2.0** framework (Clause 5.1.1.1 transmission scheme 1
-up to 8 layers on ports 1000-1023; Clause 5.1.6.2 DM-RS port bound; Clause
+3GPP **TS 38.214 V19.2.0** framework (Clause 5.1.1.1 transmission scheme 1,
+up to 8 layers for one UE; Clause 5.1.6.2 DM-RS port bound; Clause
 5.2.2.5.1 RI/rank reporting; Clause 5.2.2.2.x PMI codebook / CSI-RS port
 bound). Implemented by one new one-function-per-file module that reuses the
 existing antenna engine — **no new antenna math**:
 
 - `imtAasExpandUeLayers.m` — expands the N-UE beam set from
   `imtAasGenerateBeamSet` into an `L = Σ r_u` layer beam set. Each UE is
-  served with a rank `r_u` (fixed, or drawn from a rank PMF); `L` is capped
-  at `maxTotalLayers` (default 8) via a `greedy` clip rule that never takes
+  served with a rank `r_u` (1 to 8, fixed or drawn from a rank PMF); `L` is capped
+  at `maxTotalLayers` (default 8, a study assumption, not a 3GPP limit) via a `greedy` clip rule that never takes
   a UE below rank 1 (when N alone exceeds the cap, every UE keeps rank 1,
   `L = N`, and `out.layering.ueCountExceedsMaxLayersDraws` counts the draws,
   with a warning); the `r_u > 1`
@@ -253,6 +253,11 @@ sensitivity, not the new default.
   unchanged and consumes **zero RNG**, so the traffic `stats` are
   byte-identical to the off case. (A *fixed* rank consumes no RNG; a rank
   PMF draws one rank per UE; spread offsets draw only when `sigma > 0`.)
+- **Own random stream (RT-709).** Layering and PRB weighting each draw from
+  their own stream, seeded from `opts.seed`, so the UE positions equal the
+  baseline's for the same seed and difference maps are paired. A variable UE
+  count still draws from the main stream. Layering requires
+  `splitSectorPower = true`.
 - **Power conserved.** `L` layers at `sectorEirp − 10·log10(L)` sum to
   `sectorEirp`, so the band-integrated sector peak and the power self-check
   are unchanged in **bound** (the observed aggregate max stays

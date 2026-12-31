@@ -302,7 +302,7 @@ function out = runR23AasEirpCdfGrid(varargin)
 %           sectorEirp - 10*log10(N)" assumption. Each of the
 %           numUesPerSector co-scheduled UEs is served with a RANK r_u
 %           (1..8 layers); the total layer count L = sum(r_u) is capped at
-%           maxTotalLayers (single-panel port bound); the sector power is
+%           maxTotalLayers (a study assumption); the sector power is
 %           split across L LAYERS (perLayer = sectorEirp - 10*log10(L));
 %           and the r_u > 1 layers of a UE are placed in a small Gaussian
 %           angular cone around that UE's direction (a stand-in for channel
@@ -626,8 +626,15 @@ function out = runR23AasEirpCdfGrid(varargin)
 %                                 and .counts (ranks observed across all
 %                                 UE-draws)
 %                             .perLayerPeakEirpDbm   struct .min/.mean/.max of
-%                                 the realized per-layer peak EIRP
-%                                 (sectorEirp - 10*log10(L))
+%                                 the realized per-layer peak EIRP, after
+%                                 any PRB weighting. .mean is the mean
+%                                 power in mW, as dBm.
+%                             .radiatingLayers  struct .min/.mean/.max of the
+%                                 layers with power (a UE with a zero PRB
+%                                 share is scheduled but doesn't radiate)
+%                             .spreadLayersClampedElevationFraction /
+%                             .spreadLayersClampedAzimuthFraction  share of
+%                                 the spread layers moved to a steering limit
 %                             .clipCount   total layers trimmed by clipRule
 %                             .config      resolved layering config
 %                             .notes / .specReference
@@ -641,6 +648,7 @@ function out = runR23AasEirpCdfGrid(varargin)
 %                           (SENSITIVITY ONLY, departs from ITU):
 %                             .perBeamPeakEirpDbm   struct .min/.mean/.max of
 %                                 the realized per-beam EIRP across draws
+%                                 (.mean is the mean power in mW, as dBm)
 %                             .participationRatio   struct .min/.mean/.max of
 %                                 the effective number of UEs (1/sum f_u^2)
 %                             .config / .notes / .specReference
@@ -1225,7 +1233,15 @@ function out = runR23AasEirpCdfGrid(varargin)
         layAgg = struct( ...
             'totalLayersMin', inf, 'totalLayersMax', -inf, 'totalLayersSum', 0, ...
             'clipSum', 0, 'exceedSum', 0, 'rankTally', [], 'config', [], ...
-            'perLayerMin', inf, 'perLayerMax', -inf, 'perLayerSum', 0);
+            'radMin', inf, 'radMax', -inf, 'radSum', 0, ...
+            'numSpread', 0, 'numSpreadEl', 0, 'numSpreadAz', 0, ...
+            'perLayerMin', inf, 'perLayerMax', -inf, 'perLayerSum_mW', 0);
+        if ~logical(opts.splitSectorPower)
+            % Every layer would be at full power, and the total wouldn't be
+            % conserved (RT-702).
+            error('runR23AasEirpCdfGrid:layeringRequiresSplit', ...
+                'opts.layering requires splitSectorPower = true.');
+        end
     end
 
     % ---- PRB / bandwidth weighting streaming aggregator -------------
@@ -1244,8 +1260,24 @@ function out = runR23AasEirpCdfGrid(varargin)
     end
     if prbWeightingEnabled
         prbAgg = struct( ...
-            'perBeamMin', inf, 'perBeamMax', -inf, 'perBeamSum', 0, 'perBeamCount', 0, ...
+            'perBeamMin', inf, 'perBeamMax', -inf, 'perBeamSum_mW', 0, 'perBeamCount', 0, ...
             'prMin', inf, 'prMax', -inf, 'prSum', 0, 'config', []);
+        if ueCountVariable && isfield(opts.prbWeighting, 'weights') && ...
+                ~isempty(opts.prbWeighting.weights)
+            % A draw with another UE count would stop the run midway (RT-706).
+            error('runR23AasEirpCdfGrid:prbWeightsNeedFixedUeCount', ...
+                ['opts.prbWeighting.weights gives one share per UE, so it needs ' ...
+                 'ueCountModel ''fixed''. Use mode ''random'' with a variable count.']);
+        end
+    end
+    % These two options draw from their own random streams. A run with one of
+    % them then has the same UE positions as the baseline with the same seed,
+    % so a difference map shows the option and not other draws (RT-709).
+    if layeringEnabled || prbWeightingEnabled
+        optSeed = opts.seed;
+        if isempty(optSeed), optSeed = randi(2^31 - 1); end
+        layeringRng = seededRngState(double(optSeed) + 1000003);
+        prbRng      = seededRngState(double(optSeed) + 2000029);
     end
 
     % ---- per-subband / narrowband EIRP density streaming aggregator --
@@ -1358,7 +1390,8 @@ function out = runR23AasEirpCdfGrid(varargin)
         % layers, with the per-layer power split (sectorEirp - 10*log10(L))
         % and incoherent linear-mW sum falling out automatically.
         if layeringEnabled
-            beams = imtAasExpandUeLayers(beams, sector, opts.layering);
+            [beams, layeringRng] = drawFromStream(layeringRng, ...
+                @() imtAasExpandUeLayers(beams, sector, opts.layering));
             L = double(beams.totalLayers);
             layAgg.totalLayersMin = min(layAgg.totalLayersMin, L);
             layAgg.totalLayersMax = max(layAgg.totalLayersMax, L);
@@ -1377,14 +1410,11 @@ function out = runR23AasEirpCdfGrid(varargin)
                     layAgg.rankTally(rr(u)) = layAgg.rankTally(rr(u)) + 1;
                 end
             end
-            if logical(opts.splitSectorPower)
-                perLayerDbm = params.sectorEirpDbm - 10 * log10(L);
-            else
-                perLayerDbm = params.sectorEirpDbm;
-            end
-            layAgg.perLayerMin = min(layAgg.perLayerMin, perLayerDbm);
-            layAgg.perLayerMax = max(layAgg.perLayerMax, perLayerDbm);
-            layAgg.perLayerSum = layAgg.perLayerSum + perLayerDbm;
+            % Clip flags are set for the spread layers only (RT-705).
+            layAgg.numSpread   = layAgg.numSpread + L - nnz(rr >= 1);
+            layAgg.numSpreadEl = layAgg.numSpreadEl + nnz(beams.wasElClipped);
+            layAgg.numSpreadAz = layAgg.numSpreadAz + nnz(beams.wasAzClipped);
+            layerDbm = repmat(params.sectorEirpDbm - 10 * log10(L), L, 1);
         end
 
         % ---- optional PRB / bandwidth weighting (SENSITIVITY ONLY) ---
@@ -1403,7 +1433,8 @@ function out = runR23AasEirpCdfGrid(varargin)
             else
                 ueIdx = (1:numel(beams.steerAzDeg)).';
             end
-            pw = imtAasPrbWeights(ueIdx, opts.prbWeighting);
+            [pw, prbRng] = drawFromStream(prbRng, ...
+                @() imtAasPrbWeights(ueIdx, opts.prbWeighting));
             % A beam with a zero PRB share radiates nothing: drop it rather
             % than pass -Inf dBm downstream (RT-26).
             keepBeam = pw.wBeam(:) > 0;
@@ -1411,15 +1442,12 @@ function out = runR23AasEirpCdfGrid(varargin)
                 beams = keepBeamsSubset(beams, keepBeam);
                 pw.wBeam = pw.wBeam(keepBeam);
             end
-            if logical(opts.splitSectorPower)
-                beams.perBeamPeakEirpDbm = params.sectorEirpDbm + 10 * log10(pw.wBeam(:));
-            else
-                beams.perBeamPeakEirpDbm = repmat(params.sectorEirpDbm, numel(pw.wBeam), 1);
-            end
+            beams.perBeamPeakEirpDbm = params.sectorEirpDbm + 10 * log10(pw.wBeam(:));
             pk = beams.perBeamPeakEirpDbm;
+            layerDbm = pk;
             prbAgg.perBeamMin   = min(prbAgg.perBeamMin, min(pk));
             prbAgg.perBeamMax   = max(prbAgg.perBeamMax, max(pk));
-            prbAgg.perBeamSum   = prbAgg.perBeamSum + sum(pk);
+            prbAgg.perBeamSum_mW = prbAgg.perBeamSum_mW + sum(10.^(pk / 10));
             prbAgg.perBeamCount = prbAgg.perBeamCount + numel(pk);
             prbAgg.prMin = min(prbAgg.prMin, pw.participationRatio);
             prbAgg.prMax = max(prbAgg.prMax, pw.participationRatio);
@@ -1427,6 +1455,17 @@ function out = runR23AasEirpCdfGrid(varargin)
             if isempty(prbAgg.config)
                 prbAgg.config = pw.config;
             end
+        end
+
+        % Per-layer power, after any PRB weighting (RT-701).
+        if layeringEnabled
+            nRad = numel(layerDbm);
+            layAgg.radMin = min(layAgg.radMin, nRad);
+            layAgg.radMax = max(layAgg.radMax, nRad);
+            layAgg.radSum = layAgg.radSum + nRad;
+            layAgg.perLayerMin = min(layAgg.perLayerMin, min(layerDbm));
+            layAgg.perLayerMax = max(layAgg.perLayerMax, max(layerDbm));
+            layAgg.perLayerSum_mW = layAgg.perLayerSum_mW + sum(10.^(layerDbm / 10));
         end
 
         % ---- beam-coverage diagnostic (external mode; passive) -------
@@ -2359,8 +2398,16 @@ function out = runR23AasEirpCdfGrid(varargin)
             'counts',     layAgg.rankTally);
         layering.perLayerPeakEirpDbm = struct( ...
             'min',  layAgg.perLayerMin, ...
-            'mean', layAgg.perLayerSum / max(numMc, 1), ...
+            'mean', 10 * log10(layAgg.perLayerSum_mW / max(layAgg.radSum, 1)), ...
             'max',  layAgg.perLayerMax);
+        layering.radiatingLayers = struct( ...
+            'min',  layAgg.radMin, ...
+            'mean', layAgg.radSum / max(numMc, 1), ...
+            'max',  layAgg.radMax);
+        layering.spreadLayersClampedElevationFraction = ...
+            layAgg.numSpreadEl / max(layAgg.numSpread, 1);
+        layering.spreadLayersClampedAzimuthFraction = ...
+            layAgg.numSpreadAz / max(layAgg.numSpread, 1);
         layering.clipCount     = layAgg.clipSum;
         % Draws where the UE count alone exceeded maxTotalLayers: every UE
         % kept rank 1 (no UE is dropped), so L exceeded the cap (RT-17).
@@ -2375,13 +2422,17 @@ function out = runR23AasEirpCdfGrid(varargin)
         layering.notes = ['Rank / MU-MIMO layering scenario (alternative ', ...
             'to the ITU 3-UE / rank-1 baseline). Each UE served with a rank ', ...
             'r_u; sector power split across L = sum(r_u) layers ', ...
-            '(perLayer = sectorEirp - 10*log10(L)); layers summed ', ...
+            '(perLayer = sectorEirp - 10*log10(L), or by PRB share when ', ...
+            'opts.prbWeighting is on); layers summed ', ...
             'incoherently in linear mW. Total power conserved, so the ', ...
             'band-integrated sector peak and self-check are unchanged in ', ...
             'bound; only the spatial distribution of the EIRP changes. The ', ...
             'scalar metadata.perBeamPeakEirpDbm is the FIXED-N pre-loop ', ...
             'value, NOT the realized per-layer power (see ', ...
-            'perLayerPeakEirpDbm). Statistical gNB-behaviour model, NOT a ', ...
+            'perLayerPeakEirpDbm). realizedTotalLayers and ', ...
+            'realizedRankTally count scheduled layers, including a UE ', ...
+            'with a zero PRB share. The cap maxTotalLayers is a study ', ...
+            'assumption. Statistical gNB-behaviour model, NOT a ', ...
             'normative TS 38.214 scheduling algorithm.'];
         layering.specReference = ['3GPP TS 38.214 V19.2.0 Clauses 5.1.1.1, ', ...
             '5.1.6.2, 5.2.2.5.1, 5.2.2.2.x.'];
@@ -2413,7 +2464,7 @@ function out = runR23AasEirpCdfGrid(varargin)
         prbWeighting = struct();
         prbWeighting.perBeamPeakEirpDbm = struct( ...
             'min',  prbAgg.perBeamMin, ...
-            'mean', prbAgg.perBeamSum / max(prbAgg.perBeamCount, 1), ...
+            'mean', 10 * log10(prbAgg.perBeamSum_mW / max(prbAgg.perBeamCount, 1)), ...
             'max',  prbAgg.perBeamMax);
         prbWeighting.participationRatio = struct( ...
             'min',  prbAgg.prMin, ...
@@ -3294,11 +3345,29 @@ function validateUeCountModelParams(opts)
             ['maxUesPerSector must be an integer >= minUesPerSector when ', ...
              'ueCountModel is not ''fixed''.']);
     end
-    if ~(isnumeric(mu) && isscalar(mu) && isfinite(mu) && mu > 0)
+    % exp(-mean) underflows above about 745, and the sampler saturates (RT-708).
+    if ~(isnumeric(mu) && isscalar(mu) && isfinite(mu) && mu > 0 && mu <= 700)
         error('runR23AasEirpCdfGrid:badMeanUesPerSector', ...
-            ['meanUesPerSector must be a finite scalar > 0 when ', ...
+            ['meanUesPerSector must be a finite scalar > 0 and <= 700 when ', ...
              'ueCountModel is not ''fixed''.']);
     end
+end
+
+function s = seededRngState(seed)
+%SEEDEDRNGSTATE Random state for SEED, without changing the global stream.
+    caller = rng;
+    rng(mod(floor(seed), 2^32), 'twister');
+    s = rng;
+    rng(caller);
+end
+
+function [y, state] = drawFromStream(state, f)
+%DRAWFROMSTREAM Run F with its own random state, then go back to the main one.
+    main = rng;
+    rng(state);
+    y = f();
+    state = rng;
+    rng(main);
 end
 
 function k = poissonSampleBaseMatlab(lambda)

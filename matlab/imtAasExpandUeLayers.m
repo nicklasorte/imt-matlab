@@ -27,9 +27,12 @@ function expanded = imtAasExpandUeLayers(beams, sector, layeringCfg)
 %   3GPP grounding (TS 38.214 V19.2.0). This is a STATISTICAL model of gNB
 %   behaviour, NOT a normative 38.214 algorithm (cf. the imt_aas_dft_codebook
 %   "not a literal standardized PMI table lookup" framing):
-%       * Clause 5.1.1.1   -- transmission scheme 1: up to 8 transmission
-%                             layers on antenna ports 1000-1023. Bounds
-%                             maxTotalLayers for the single-panel case.
+%       * Clause 5.1.1.1   -- transmission scheme 1: a UE can assume up to
+%                             8 transmission layers for its PDSCH. This
+%                             bounds the rank of ONE UE. It doesn't bound
+%                             the total over co-scheduled UEs, which use
+%                             other DM-RS ports (Clause 5.1.6.2), so
+%                             maxTotalLayers = 8 is a study assumption.
 %       * Clause 5.1.6.2   -- DM-RS reception / layer-to-DM-RS-port mapping
 %                             that physically bounds simultaneous layers to
 %                             the available ports.
@@ -59,13 +62,13 @@ function expanded = imtAasExpandUeLayers(beams, sector, layeringCfg)
 %       SECTOR       sector struct (azLimitsDeg / elLimitsDeg) used by the
 %                    imtAasApplyBeamLimits clamp for the spread layers.
 %       LAYERINGCFG  struct. Recognised fields (resolved with defaults):
-%         .rank            positive integer scalar -> FIXED rank for every UE
+%         .rank            integer 1..8 -> FIXED rank for every UE
 %                          (default 1, the ITU rank-1 baseline); OR a 1xR
 %                          probability vector -> rank PMF over ranks 1..R
-%                          (nonneg, sums to 1 within tol). A FIXED rank
+%                          (R <= 8, nonneg, sums to 1 within tol). A FIXED rank
 %                          consumes NO RNG; a PMF draws one rank per UE.
-%         .maxTotalLayers  integer >= 1 (default 8, the single-panel port
-%                          bound). L = sum(r_u) is capped here.
+%         .maxTotalLayers  integer >= 1 (default 8, a study assumption).
+%                          L = sum(r_u) over all UEs is capped here.
 %         .layerSpreadDeg  scalar OR [sigmaAz sigmaEl] (deg, default 2).
 %                          Gaussian std-dev of the offset applied to the
 %                          rank>1 layers around the UE direction. 0 => layers
@@ -280,7 +283,7 @@ function expanded = imtAasExpandUeLayers(beams, sector, layeringCfg)
     expanded.config            = config;
     expanded.specReference     = [ ...
         '3GPP TS 38.214 V19.2.0: Clause 5.1.1.1 (transmission scheme 1, ', ...
-        'up to 8 layers on ports 1000-1023), Clause 5.1.6.2 (DM-RS ', ...
+        'up to 8 layers for one UE; the total cap is a study assumption), Clause 5.1.6.2 (DM-RS ', ...
         'port mapping bound), Clause 5.2.2.5.1 (RI / rank reporting), ', ...
         'Clause 5.2.2.2.x (PMI codebook / CSI-RS port bound). Statistical ', ...
         'gNB-behaviour model, NOT a normative 38.214 scheduling algorithm; ', ...
@@ -303,9 +306,9 @@ function [mode, fixedRank, pmf, maxRank] = resolveRank(rank)
 
     if isscalar(rank)
         if ~(isnumeric(rank) && isreal(rank) && isfinite(rank) && ...
-                rank >= 1 && rank == floor(rank))
+                rank >= 1 && rank <= 8 && rank == floor(rank))
             error('imtAasExpandUeLayers:invalidRank', ...
-                ['layering.rank (fixed) must be a positive integer scalar ', ...
+                ['layering.rank (fixed) must be an integer from 1 to 8 ', ...
                  '(got %g). Use a 1xR probability vector for a rank PMF.'], ...
                 valForMsg(rank));
         end
@@ -317,10 +320,10 @@ function [mode, fixedRank, pmf, maxRank] = resolveRank(rank)
 
     if isnumeric(rank) && isreal(rank) && isvector(rank) && numel(rank) >= 2
         pmf = double(rank(:).');
-        if any(~isfinite(pmf)) || any(pmf < 0) || abs(sum(pmf) - 1) > 1e-9
+        if numel(pmf) > 8 || any(~isfinite(pmf)) || any(pmf < 0) || abs(sum(pmf) - 1) > 1e-9
             error('imtAasExpandUeLayers:invalidRankPmf', ...
                 ['layering.rank PMF must be a nonnegative finite vector ', ...
-                 'summing to 1 (got sum %g).'], sum(pmf));
+                 'of at most 8 entries, summing to 1 (got sum %g).'], sum(pmf));
         end
         mode    = 'pmf';
         maxRank = numel(pmf);
