@@ -53,10 +53,11 @@ function out = imtAasCreateDefaultSectorEirpGrid(Nues, deployment, opts)
         error('imtAasCreateDefaultSectorEirpGrid:invalidOpts', ...
             'OPTS must be a struct (or [] for defaults).');
     end
-    imtAasCheckOptionNames(opts, {'azGridDeg', 'elGridDeg', 'seed', ...
-        'azRelDeg', 'r_m', 'ueHeight_m', 'applyLimits', 'clampElevation', ...   % imtAasGenerateBeamSet
-        'sectorEirpDbm', 'splitSectorPower', 'aggregationMode', 'returnPerBeam', ...
-        'normalizeEachBeamToPeak', 'computeGain', 'beamPrep'}, ...              % imtAasSectorEirpGridFromBeams
+    beamNames = {'seed', 'azRelDeg', 'r_m', 'ueHeight_m', 'applyLimits', ...
+        'clampElevation'};                                      % imtAasGenerateBeamSet
+    eirpNames = {'sectorEirpDbm', 'splitSectorPower', 'aggregationMode', 'returnPerBeam', ...
+        'normalizeEachBeamToPeak', 'computeGain', 'beamPrep'};  % imtAasSectorEirpGridFromBeams
+    imtAasCheckOptionNames(opts, [{'azGridDeg', 'elGridDeg'}, beamNames, eirpNames], ...
         'imtAasCreateDefaultSectorEirpGrid');
 
     sector = imtAasSingleSectorParams(deployment, params);
@@ -69,7 +70,7 @@ function out = imtAasCreateDefaultSectorEirpGrid(Nues, deployment, opts)
              'and environment = ''micro'' or ''microSuburban''.'], sector.deployment);
     end
 
-    beamOpts = opts;
+    beamOpts = keepFields(opts, beamNames);
     if ~(isfield(beamOpts, 'seed') && ~isempty(beamOpts.seed))
         beamOpts.seed = 1;
     end
@@ -92,8 +93,13 @@ function out = imtAasCreateDefaultSectorEirpGrid(Nues, deployment, opts)
     end
 
     out = imtAasSectorEirpGridFromBeams(azGridDeg, elGridDeg, ...
-        beams, params, opts);
+        beams, params, keepFields(opts, eirpNames));
 
     out.sector = sector;
     out.ue     = beams.ue;
+end
+
+function s = keepFields(s, names)
+% Only the fields of S that are in NAMES.
+    s = rmfield(s, setdiff(fieldnames(s), names));
 end

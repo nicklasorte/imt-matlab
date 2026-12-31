@@ -16,7 +16,8 @@ function beams = imtAasGenerateBeamSet(N, sector, opts)
 %   Inputs:
 %       N       positive integer scalar (number of beams).
 %       SECTOR  optional sector struct (default imtAasSingleSectorParams()).
-%       OPTS    optional struct. Recognised fields:
+%       OPTS    optional struct. Any other field is an error
+%               (unknownOption). Recognised fields:
 %                 .seed         optional RNG seed (passes through to
 %                               imtAasSampleUePositions).
 %                 .azRelDeg     optional explicit length-N UE azimuths.
@@ -61,6 +62,12 @@ function beams = imtAasGenerateBeamSet(N, sector, opts)
     if nargin < 3 || isempty(opts)
         opts = struct();
     end
+    if ~isstruct(opts)
+        error('imtAasGenerateBeamSet:invalidOpts', ...
+            'OPTS must be a struct (or [] for defaults).');
+    end
+    imtAasCheckOptionNames(opts, {'seed', 'azRelDeg', 'r_m', 'ueHeight_m', ...
+        'applyLimits', 'clampElevation'}, 'imtAasGenerateBeamSet');
 
     if isfield(opts, 'applyLimits') && ~isempty(opts.applyLimits)
         applyLimits = logical(opts.applyLimits);

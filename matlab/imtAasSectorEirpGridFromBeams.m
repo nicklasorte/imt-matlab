@@ -43,7 +43,8 @@ function out = imtAasSectorEirpGridFromBeams(azGridDeg, elGridDeg, beams, params
 %                   the per-beam-vector path).
 %       PARAMS      optional imtAasDefaultParams struct (default
 %                   imtAasDefaultParams()).
-%       OPTS        optional struct. Recognised fields:
+%       OPTS        optional struct. Any other field is an error
+%                   (unknownOption). Recognised fields:
 %                       sectorEirpDbm           default params.sectorEirpDbm
 %                       splitSectorPower        default
 %                                               params.defaultSplitSectorPowerAcrossBeams
@@ -97,6 +98,10 @@ function out = imtAasSectorEirpGridFromBeams(azGridDeg, elGridDeg, beams, params
 %       perBeamGainDbi             Naz x Nel x numBeams [dBi] (only when
 %                                  opts.returnPerBeam == true)
 %
+%                       beamPrep                optional imtAasBeamGridPrep
+%                                               output for the same grid and
+%                                               params (faster, same result)
+%
 %   Important - this function is antenna-face EIRP only:
 %     * NO TDD activity factor
 %     * NO network loading factor
@@ -121,6 +126,9 @@ function out = imtAasSectorEirpGridFromBeams(azGridDeg, elGridDeg, beams, params
         error('imtAasSectorEirpGridFromBeams:invalidOpts', ...
             'OPTS must be a struct (or [] for defaults).');
     end
+    imtAasCheckOptionNames(opts, {'sectorEirpDbm', 'splitSectorPower', 'aggregationMode', ...
+        'returnPerBeam', 'normalizeEachBeamToPeak', 'computeGain', 'beamPrep'}, ...
+        'imtAasSectorEirpGridFromBeams');
 
     % ---- validate beams struct ----------------------------------------
     if ~isstruct(beams)
