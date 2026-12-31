@@ -33,7 +33,7 @@ function info = imtAasActivityFrameConsistency(budget, pLegacy)
         error('imtAasActivityFrameConsistency:badBudget', ...
             'BUDGET must be an imtAasDlFrameTimeBudget output with field .alphaUe.');
     end
-    if ~(isnumeric(pLegacy) && isscalar(pLegacy) && isfinite(pLegacy))
+    if ~(isnumeric(pLegacy) && isreal(pLegacy) && isscalar(pLegacy) && isfinite(pLegacy))
         error('imtAasActivityFrameConsistency:badPLegacy', ...
             'PLEGACY must be a finite numeric scalar.');
     end

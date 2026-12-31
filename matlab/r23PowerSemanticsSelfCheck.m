@@ -56,6 +56,16 @@ function ps = r23PowerSemanticsSelfCheck(observedMax_dBm, ...
 %
 %   See also: runR23AasEirpCdfGrid, r23ScenarioPreset.
 
+    arguments (Input)
+        observedMax_dBm (1,1) {mustBeNumeric, mustBeReal, mustBeNonNan}   % dBm
+        sectorEirpDbm (1,1) {mustBeNumeric, mustBeReal, mustBeFinite}         % dBm
+        perBeamPeakEirpDbm (1,1) {mustBeNumeric, mustBeReal, mustBeFinite}    % dBm
+        splitSectorPower (1,1) {mustBeNumericOrLogical, mustBeMember(splitSectorPower, [0 1])}
+    end
+    arguments (Input, Repeating)
+        varargin
+    end
+
     tolerance_dB     = 1e-6;
     warnShortfall_dB = 3.0;
     numBeams         = 1;

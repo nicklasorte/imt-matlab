@@ -98,6 +98,14 @@ function result = imtAasSubbandEnvelope(azGridDeg, elGridDeg, beams, params, cfg
 %   See also: imtAasSectorEirpGridFromBeams, runR23AasEirpCdfGrid,
 %             imtAasApplyEpreEnvelope, eirp_percentile_maps.
 
+    arguments (Input)
+        azGridDeg = []                        % the first three are checked below
+        elGridDeg = []
+        beams = []
+        params {mustBeStructOrEmpty} = []
+        cfg {mustBeStructOrEmpty} = []
+    end
+
     if nargin < 3 || isempty(beams) || ~isstruct(beams)
         error('imtAasSubbandEnvelope:badBeams', ...
             'BEAMS must be a struct with steerAzDeg / steerElDeg.');

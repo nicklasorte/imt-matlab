@@ -35,6 +35,12 @@ function elementGainDbi = imtAasElementPattern(azDeg, elDeg, params)
 %       elementGainDbi single-element absolute gain [dBi], same shape as
 %                      azDeg / elDeg.
 
+    arguments (Input)
+        azDeg {mustBeNumeric, mustBeReal}       % deg
+        elDeg {mustBeNumeric, mustBeReal}       % deg
+        params {mustBeStructOrEmpty} = []
+    end
+
     if nargin < 3 || isempty(params)
         params = imtAasDefaultParams();
     end

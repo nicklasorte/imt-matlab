@@ -12,6 +12,13 @@ function h = imtAasDrawMap(ax, x, y, values)
 %
 %   See also: plotR23AasEirpCdfGrid, imtAasHeatmapStyle.
 
+    arguments (Input)
+        ax (1,1)                                                        % axes
+        x {mustBeNumeric, mustBeReal, mustBeFinite, mustBeVector}   % deg
+        y {mustBeNumeric, mustBeReal, mustBeFinite, mustBeVector}   % deg
+        values {mustBeNumericOrLogical}
+    end
+
     x = double(x(:).');
     y = double(y(:).');
     if ~isequal(size(values), [numel(y), numel(x)])

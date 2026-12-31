@@ -37,17 +37,17 @@ function cdf = compute_cdf_per_grid_point(eirpGrid, percentiles)
         error('compute_cdf_per_grid_point:badShape', ...
             'eirpGrid must be at most 3-D.');
     end
-    if ~(isnumeric(eirpGrid) && isreal(eirpGrid)) || any(isnan(eirpGrid(:)))
+    if ~(isnumeric(eirpGrid) && isreal(eirpGrid)) || any(isnan(eirpGrid(:))) || any(eirpGrid(:) == Inf)
         % RT-24: one NaN snapshot used to give p100 = NaN and mean = NaN
         % while max silently ignored it.
         error('compute_cdf_per_grid_point:invalidEirp', ...
-            'eirpGrid must be real numeric with no NaN values.');
+            'eirpGrid must be real numeric with no NaN or +Inf values.');
     end
     if nargin < 2 || isempty(percentiles)
         percentiles = [1 5 10 25 50 75 90 95 99];
     end
 
-    if ~(isnumeric(percentiles) && isvector(percentiles) && ...
+    if ~(isnumeric(percentiles) && isreal(percentiles) && isvector(percentiles) && ...
             all(isfinite(percentiles)) && all(percentiles >= 0) && ...
             all(percentiles <= 100))
         error('compute_cdf_per_grid_point:badPercentiles', ...

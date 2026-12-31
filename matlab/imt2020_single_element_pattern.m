@@ -31,6 +31,17 @@ function A_E = imt2020_single_element_pattern(azim, elev, ...
 %       A_EV(theta) = -min( k * ((theta-90)/theta_3db)^2,   SLA_nu)
 %       A_E         = G_Emax - min( -(A_EH + A_EV), A_m )
 
+    arguments (Input)
+        azim                      % deg; checked below
+        elev                      % deg; checked below
+        G_Emax (1,1) {mustBeNumeric, mustBeReal, mustBeFinite}   % dBi
+        A_m                       % dB; checked below
+        SLA_nu                    % dB; checked below
+        phi_3db                   % deg; checked below
+        theta_3db                 % deg; checked below
+        k = []                    % checked below
+    end
+
     if nargin < 8 || isempty(k); k = 12; end
 
     validateattributes(azim, {'numeric'}, {'real','>=',-180,'<=',180});

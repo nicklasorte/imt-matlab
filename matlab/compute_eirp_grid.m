@@ -42,6 +42,14 @@ function out = compute_eirp_grid(bs, uePositions, gridPoints, params, opts)
 %       beams                    clamp_beam_to_r23_coverage output
 %       params, bs               passthroughs
 
+    arguments (Input)
+        bs {mustBeStructOrEmpty} = []
+        uePositions {mustBeStructOrEmpty} = []
+        gridPoints {mustBeStructOrEmpty} = []
+        params {mustBeStructOrEmpty} = []
+        opts {mustBeStructOrEmpty} = []
+    end
+
     if nargin < 1 || isempty(bs)
         bs = get_default_bs();
     end

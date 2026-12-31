@@ -14,6 +14,12 @@ function beamPrep = imtAasBeamGridPrep(azGridDeg, elGridDeg, params)
 %
 %   See also imtAasGainPrep, imtAasGainFromPrep.
 
+    arguments (Input)
+        azGridDeg {mustBeNumeric, mustBeReal, mustBeFinite, mustBeVector}   % deg
+        elGridDeg {mustBeNumeric, mustBeReal, mustBeFinite, mustBeVector}   % deg
+        params {mustBeStructOrEmpty}
+    end
+
     beamPrep = [];
     if ~isempty(imtAasResolveExternalBeamset(params, 'imtAasCompositeGain'))
         return

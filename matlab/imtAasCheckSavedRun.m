@@ -16,6 +16,11 @@ function [same, why] = imtAasCheckSavedRun(file, opts)
 %
 %   See also: runR23AasEirpCdfGrid.
 
+    arguments (Input)
+        file {mustBeTextScalar, mustBeFile}
+        opts (1,1) struct
+    end
+
     names = who('-file', file);
     why = '';
     if ismember('opts', names)

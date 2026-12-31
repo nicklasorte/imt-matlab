@@ -8,6 +8,13 @@ function note = imtBandPowerNote(band, sectorEirp_dBm, bandwidth_MHz, conducted_
 %
 %   See also imtBandDefaultParams, imtBandSetChannelBandwidth.
 
+    arguments (Input)
+        band                                                                  % checked by imtBandName
+        sectorEirp_dBm (1,1) {mustBeNumeric, mustBeReal, mustBeFinite}   % dBm over the channel
+        bandwidth_MHz (1,1) {mustBeNumeric, mustBeReal, mustBeFinite, mustBePositive}   % MHz
+        conducted_dBm (1,1) {mustBeNumeric, mustBeReal, mustBeFinite}   % dBm over the channel
+    end
+
     watts   = 10^((conducted_dBm - 30) / 10);
     density = sectorEirp_dBm - 10 * log10(bandwidth_MHz);
     switch imtBandName(band)

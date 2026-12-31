@@ -42,6 +42,14 @@ function out = imt_r23_aas_eirp_grid(azGrid, elGrid, cfg, azim_i, elev_i)
 %   with BW_Hz = cfg.bandwidthMHz * 1e6. cfg.txPower_dBm is the conducted
 %   power over the whole channel.
 
+    arguments (Input)
+        azGrid {mustBeNumeric, mustBeReal, mustBeFinite, mustBeVectorOrEmpty} = []   % deg
+        elGrid {mustBeNumeric, mustBeReal, mustBeFinite, mustBeVectorOrEmpty} = []   % deg
+        cfg {mustBeStructOrEmpty} = []
+        azim_i {mustBeNumeric, mustBeReal} = []   % deg
+        elev_i {mustBeNumeric, mustBeReal} = []   % deg
+    end
+
     if nargin < 1 || isempty(azGrid); azGrid = -180:1:180; end
     if nargin < 2 || isempty(elGrid); elGrid =  -90:1:90;  end
     if nargin < 3 || isempty(cfg);    cfg    = imt_r23_aas_defaults('macroUrban'); end
@@ -98,4 +106,11 @@ function out = imt_r23_aas_eirp_grid(azGrid, elGrid, cfg, azim_i, elev_i)
     out.cfg                = cfg;
     out.beamAzimDeg        = azim_i;
     out.beamElevDeg        = elev_i;
+end
+
+function mustBeVectorOrEmpty(v)
+% [] means the default grid. A matrix used to be read as one long vector.
+    if ~isempty(v) && ~isvector(v)
+        error('mustBeVectorOrEmpty:size', 'Value must be a vector, or [] for the default grid.');
+    end
 end

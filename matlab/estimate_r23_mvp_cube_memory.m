@@ -129,7 +129,7 @@ end
 
 % ------------------------------------------------------------------------
 function validateScalarPositive(v, name)
-    if ~isnumeric(v) || ~isscalar(v) || ~isfinite(v) || v <= 0
+    if ~isnumeric(v) || ~isreal(v) || ~isscalar(v) || ~isfinite(v) || v <= 0
         error('estimate_r23_mvp_cube_memory:badInput', ...
             '%s must be a positive finite scalar.', name);
     end

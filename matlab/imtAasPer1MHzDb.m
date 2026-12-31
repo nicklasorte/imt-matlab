@@ -13,6 +13,10 @@ function offsetDb = imtAasPer1MHzDb(source)
 %
 %   See also: plotR23AasEirpCdfGrid, plotImtAasEirpGrid.
 
+    if ~isnumeric(source) && ~isstruct(source)
+        error('imtAasPer1MHzDb:invalidSource', ...
+            'SOURCE must be a width in MHz or a struct, not a %s.', class(source));
+    end
     W = 100;
     if isnumeric(source) && ~isempty(source)
         W = source;

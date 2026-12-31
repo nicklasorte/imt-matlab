@@ -50,6 +50,11 @@ function sector = imtAasSingleSectorParams(deployment, params)
 %             imtAasApplyBeamLimits, imtAasGenerateBeamSet,
 %             imtAasDefaultParams.
 
+    arguments (Input)
+        deployment = []                       % checked below
+        params {mustBeStructOrEmpty} = []
+    end
+
     if nargin < 1 || isempty(deployment)
         deployment = 'macroUrban';
     end

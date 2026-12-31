@@ -37,6 +37,13 @@ function h = imtAasPointingHistogram(steerAzDeg, steerElDeg, azEdgesDeg, elEdges
 %   See also: runR23AasEirpCdfGrid, plotR23AasPointingHistogram,
 %             histcounts2.
 
+    arguments (Input)
+        steerAzDeg {mustBeNumeric, mustBeReal}   % deg; NaN counts as out of range
+        steerElDeg {mustBeNumeric, mustBeReal}   % deg; NaN counts as out of range
+        azEdgesDeg {mustBeNumeric, mustBeReal, mustBeNonNan}   % deg
+        elEdgesDeg {mustBeNumeric, mustBeReal, mustBeNonNan}   % deg
+    end
+
     az = double(steerAzDeg(:));
     el = double(steerElDeg(:));
     if numel(az) ~= numel(el)

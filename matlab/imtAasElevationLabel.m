@@ -12,6 +12,11 @@ function label = imtAasElevationLabel(source, name)
 %
 %   See also: runR23AasEirpCdfGrid (opts.outputFrame).
 
+    arguments (Input)
+        source {mustBeStructOrEmpty}
+        name {mustBeTextScalar} = ''
+    end
+
     if nargin < 2 || isempty(name)
         name = 'Elevation';
     end

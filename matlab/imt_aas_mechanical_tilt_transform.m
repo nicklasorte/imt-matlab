@@ -27,6 +27,12 @@ function [azPanelDeg, elPanelDeg] = imt_aas_mechanical_tilt_transform( ...
 %
 %   No toolboxes required.
 
+    arguments (Input)
+        azDeg {mustBeNumeric, mustBeReal, mustBeFinite}   % deg
+        elDeg {mustBeNumeric, mustBeReal, mustBeFinite}   % deg
+        tiltDownDeg                                       % deg; checked below
+    end
+
     validateattributes(tiltDownDeg, {'numeric'}, ...
         {'real','scalar','finite'});
 
