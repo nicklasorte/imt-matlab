@@ -752,11 +752,14 @@ sector EIRP above the power tier's density sets
 `frequencyMHz`, `bsHeight_m`, and `cellRadius_m` aren't runner options; they
 warn `runR23AasEirpCdfGrid:ignoredFlatOption`.
 
-**Channel width.** A power tier is a density. When `channelBandwidth_MHz`
-changes, the sector EIRP follows it at the tier's dBm/MHz: 65 dBm/MHz is
-85 dBm over 100 MHz and 88.01 dBm over 200 MHz. The antenna gain stays the
+**Channel width.** In every band, the power is a density. When
+`channelBandwidth_MHz` changes, the sector EIRP follows it at the same
+dBm/MHz: 65 dBm/MHz is 85 dBm over 100 MHz and 88.01 dBm over 200 MHz. At
+7 GHz, 78.3 dBm over 100 MHz is 81.31 dBm over 200 MHz (ITU-R WP 5D Doc.
+5D/989 Annex 4.4, Table 19, Note 3), and the power of the other 7 GHz geometry
+presets scales the same way. The antenna gain stays the
 same and conducted power changes. An explicit `maxEirpPerSector_dBm` wins.
-In nested params that you edit by hand, an EIRP still at the tier's 100 MHz
+In nested params that you edit by hand, an EIRP still at the default 100 MHz
 value counts as unedited; use `r23ScenarioPreset` with both overrides, or the
 flat `maxEirpPerSector_dBm` option, to hold that total.
 

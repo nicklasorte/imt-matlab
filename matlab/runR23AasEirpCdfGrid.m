@@ -102,9 +102,10 @@ function out = runR23AasEirpCdfGrid(varargin)
 %              (study assumptions), 20 m / 400 m or 25 m / 800 m. In both
 %              bands, a powerTier with a different geometry preset errors,
 %              because that preset brings its own power (a 'custom' preset
-%              without power uses the tier). A tier is a density: when
-%              bs.channelBandwidth_MHz changes, the sector EIRP follows it
-%              unless you set the EIRP. A 2.7 or 4.9 GHz preset needs its
+%              without power uses the tier). In every band, the power is a
+%              density: when bs.channelBandwidth_MHz changes, the sector EIRP
+%              follows it unless you set the EIRP (7 GHz: 78.3 dBm over 100
+%              MHz, 81.31 dBm over 200 MHz). A 2.7 or 4.9 GHz preset needs its
 %              band ('presetRequiresBand').
 %           opts.band = '7ghz' is the R23 default made explicit. An
 %           explicit aasGeometryPreset still wins over the band default;
@@ -1887,6 +1888,26 @@ function out = runR23AasEirpCdfGrid(varargin)
     metadata.aasGeometry                   = geomMeta;
     metadata.aasGeometryPreset             = geom.presetName;
 
+    % The returned params must run the same way again: mark an EIRP that the
+    % caller set, so a later channel width change doesn't rescale it.
+    eirpSetByCaller = any(strcmp(powerSource, ...
+        {'flatOverride', 'geometryOverride', 'nestedOverride'}));
+    if eirpSetByCaller
+        nestedParams.metadata.eirpIsExplicit = true;
+    end
+    % At another channel width, report the power that ran, not the 100 MHz
+    % preset table value.
+    if double(params.bandwidthMHz) ~= 100
+        if eirpSetByCaller && ...
+                ~any(strcmp(resolveInfo.geomOverrideNames, 'conductedPowerDbm'))
+            metadata.txPowerDbmPer100MHz = params.sectorEirpDbm - ...
+                double(geom.calculatedAntennaGainDbi);
+            nestedParams.bs.conductedPower_dBm = metadata.txPowerDbmPer100MHz;
+        end
+        metadata.aasGeometry.sectorEirpDbm          = params.sectorEirpDbm;
+        metadata.aasGeometry.totalConductedPowerDbm = metadata.txPowerDbmPer100MHz;
+    end
+
     % ---- band option metadata (additive; only when a band resolved) --
     if isfield(opts, 'band') && ~isempty(opts.band)
         metadata.band = opts.band;
@@ -1972,11 +1993,6 @@ function out = runR23AasEirpCdfGrid(varargin)
         if (strcmp(powerSource, 'flatOverride') || ...
                 strcmp(powerSource, 'geometryOverride')) && ~conductedGiven
             metadata.txPowerDbmPer100MHz = params.sectorEirpDbm - calcGain;
-        end
-        % The returned params must run the same way again: mark an EIRP that
-        % the caller set, and keep conducted power with it.
-        if any(strcmp(powerSource, {'flatOverride', 'geometryOverride', 'nestedOverride'}))
-            nestedParams.metadata.eirpIsExplicit = true;
         end
         nestedParams.bs.conductedPower_dBm = metadata.txPowerDbmPer100MHz;
         metadata.powerIdentityResidual_dB = metadata.txPowerDbmPer100MHz + ...
@@ -2950,7 +2966,8 @@ function [nestedParams, powerSource] = applyGeometryPresetToNested(nestedParams,
 %        the nested and preset values are identical, so default runs are
 %        unchanged.
 %     3. Otherwise (a non-default preset, e.g. ctia_7ghz_1x6), the preset's
-%        own power applies, as before.
+%        own power applies. Preset tables state it over 100 MHz; in a 7 GHz
+%        run at another channel width, it keeps its dBm/MHz.
 %   POWERSOURCE reports which rule set the sector EIRP.
 
     powerSource = 'bandDefault';
@@ -3010,6 +3027,14 @@ function [nestedParams, powerSource] = applyGeometryPresetToNested(nestedParams,
             powerSource = 'preset';
             if hasGeomEirp, b.maxEirpPerSector_dBm = double(geom.sectorEirpDbm); end
             if hasGeomCond, b.conductedPower_dBm   = double(geom.conductedPowerDbm); end
+            if is7GhzParams(nestedParams) && isfield(b, 'channelBandwidth_MHz') && ...
+                    ~isequal(double(b.channelBandwidth_MHz), 100)
+                at100 = nestedParams;
+                at100.bs = b;
+                at100.metadata.tierEirpBandwidth_MHz = 100;
+                scaled = imtBandSetChannelBandwidth(at100, b.channelBandwidth_MHz);
+                b = scaled.bs;
+            end
         end
         % A conducted-power override changes conducted power only.
         if condOverridden && hasGeomCond
@@ -3024,8 +3049,8 @@ function [b, nestedParams, powerSource] = resolveNestedPower(b, nestedParams, ge
 %
 %   Compares the nested power with the default of the same band, environment,
 %   tier, and channel width (red team RT-302):
-%     - A 2.7 or 4.9 GHz tier is a density. When only the channel width was
-%       changed, the EIRP follows it (RT-303).
+%     - The default power is a density. When only the channel width was
+%       changed, the EIRP follows it (RT-303; 7 GHz since 2026-12-31).
 %     - Any other difference is a caller edit ('nestedOverride'). Conducted
 %       power follows an edited EIRP unless it was edited too.
     powerSource = 'bandDefault';
@@ -3050,12 +3075,12 @@ function [b, nestedParams, powerSource] = resolveNestedPower(b, nestedParams, ge
     end
     isTierBand = isfield(ref.metadata, 'band') && ...
         any(strcmp(ref.metadata.band, {'2p7ghz', '4p9ghz'}));
-    if isTierBand && isfield(b, 'channelBandwidth_MHz')
+    if isfield(b, 'channelBandwidth_MHz')
         % REF at the width that the EIRP was built for, and at the run's width.
         builtFor = double(getFieldOr(md, 'tierEirpBandwidth_MHz', 100));
         refBuilt = ref;
         if ~same(builtFor, 100), refBuilt = imtBandSetChannelBandwidth(ref, builtFor); end
-        if ~same(b.channelBandwidth_MHz, 100)
+        if ~isequal(double(b.channelBandwidth_MHz), 100)
             ref = imtBandSetChannelBandwidth(ref, b.channelBandwidth_MHz);
         end
         condUnchanged = hasCond && (same(b.conductedPower_dBm, ref.bs.conductedPower_dBm) || ...
@@ -3085,6 +3110,14 @@ function [b, nestedParams, powerSource] = resolveNestedPower(b, nestedParams, ge
         b.conductedPower_dBm = double(b.maxEirpPerSector_dBm) - ...
             double(geom.calculatedAntennaGainDbi);
     end
+end
+
+function tf = is7GhzParams(nestedParams)
+%IS7GHZPARAMS True for nested params of the 7 GHz band (or with no band).
+    tf = ~isfield(nestedParams, 'metadata') || ...
+        ~isfield(nestedParams.metadata, 'band') || ...
+        isempty(nestedParams.metadata.band) || ...
+        strcmp(imtBandName(nestedParams.metadata.band), '7ghz');
 end
 
 function checkNestedGeometry(nestedParams, geom)

@@ -474,10 +474,12 @@ errors (`presetRequiresBand`).
   `isequal` to the 2.7 GHz rural tier, and `'plus3db'` is +3 dB in every
   cell (`test_band4p9`). Tiers don't cross bands; in both bands, a tier with
   another geometry preset errors (`tierPresetConflict`).
-- **A tier is a density.** `imtBandSetChannelBandwidth` keeps dBm/MHz when the
-  channel width changes (owner decision, 2026-12-30): the gain is fixed, and
-  the sector EIRP and conducted power follow. An explicit EIRP wins. 7 GHz has
-  no tier, so its 78.3 dBm doesn't scale.
+- **Power is a density in every band.** `imtBandSetChannelBandwidth` keeps
+  dBm/MHz when the channel width changes (owner decisions, 2026-12-30 for 2.7
+  and 4.9 GHz, 2026-12-31 for 7 GHz): the gain is fixed, and the sector EIRP
+  and conducted power follow. An explicit EIRP wins. At 7 GHz, 78.3 dBm over
+  100 MHz is 81.31 dBm over 200 MHz, and the other 7 GHz geometry presets
+  scale the same way (`test_7ghz_channel_width`).
 - **Labels follow the run.** `resolveNestedPower` compares the nested power with
   the default of the same band, environment, tier, and width. Build any text
   that states a power from the resolved values (`imtBandPowerNote`,
