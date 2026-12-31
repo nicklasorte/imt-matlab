@@ -876,7 +876,7 @@ Don't commit or push.
 
 ## Decisions for the owner
 
-1. **Which model runs part 14?** Recommendation: a different model family from the
+1. **Which model runs part 14?** Decided 2026-12-31: the owner does an outside check by hand. The cell-by-cell comparison still needs a separate model and the reference runs. Original recommendation: a different model family from the
    one that wrote the code.
 1. **Fix after each wave, or after all 14 parts?** Recommendation: after each
    wave, so that later parts review corrected code.
@@ -894,8 +894,8 @@ Don't commit or push.
 | 7 | `reviews/red-team/2026-12-30-part-07.md` | 0 / 1 / 8 | `879d946` |
 | 8 | `reviews/red-team/2026-12-30-part-08.md` | 0 / 5 / 8 | `879d946` |
 | 9 | `reviews/red-team/2026-12-30-part-09.md` | 0 / 4 / 9 | `879d946` |
-| 10 | `reviews/red-team/2026-12-31-part-10.md` | 0 / 4 / 8 | Fixed, except RT-1012 (needs approval) |
-| 11 | `reviews/red-team/2026-12-31-part-11.md` | 0 / 1 / 8 | Fixed, except the tolerance and refreeze in RT-1106 |
+| 10 | `reviews/red-team/2026-12-31-part-10.md` | 0 / 4 / 8 | Fixed |
+| 11 | `reviews/red-team/2026-12-31-part-11.md` | 0 / 1 / 8 | Fixed |
 | 12 | `reviews/red-team/2026-12-31-part-12.md` | 0 / 6 / 7 | Fixed, except RT-1203 (needs a full run) |
-| 13 | `reviews/red-team/2026-12-31-part-13.md` | 0 / 4 / 5 | Code and docs fixed. Paper edits drafted; sensitivity runs on hold |
-| 14 | Not started | | |
+| 13 | `reviews/red-team/2026-12-31-part-13.md` | 0 / 4 / 5 | Fixed, except the sensitivity table (runs on hold) |
+| 14 | Not started. The owner is the reviewer: `docs/CHECKLIST_part_14_outside_check.md` | | |

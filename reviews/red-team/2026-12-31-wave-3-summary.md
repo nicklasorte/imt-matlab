@@ -80,16 +80,16 @@ Added 2026-12-31, after the fixes on `fix/wave-3`. Each fix has a test in `test_
 | RT-1001, RT-1002 | Fixed. A nonzero sector azimuth turns the panel, and azimuths wrap. |
 | RT-1003, RT-1004 | Fixed. UEs stay inside `bs.sector_width_deg`. `get_default_bs('suburban')` is at 20 m, and keeping the other environment's height warns. |
 | RT-1005 to RT-1011 | Fixed. The sampler and demo reject unknown fields. The memory estimate grows with the number of UEs; MATLAB used about 57 kB for each stored snapshot. |
-| RT-1012 | Open. Deleting or merging the unused functions needs the owner's approval. |
+| RT-1012 | Fixed, with the owner's approval. `compute_element_pattern`, `compute_subarray_factor`, and `compute_array_factor` are deleted, and their hand-worked checks now test the engine. `compute_eirp_grid` calls the shared engine, with identical results. `compute_bs_gain_toward_grid` stays as a public helper. |
 | RT-1101 | Fixed. Each golden has a file with every cell, on its own grid and on a wide grid. No frozen value changed. |
 | RT-1102 to RT-1105, RT-1107 to RT-1109 | Fixed. A test that didn't pass can't be reported as a skip. The four stale report files are deleted, and two dated ones are in `reports/archive`. |
-| RT-1106 | Fixed for the recorded commit. The tolerance of 1e-6 dB on the maximum EIRP and a refreeze are open for the owner. |
+| RT-1106 | Fixed. With the owner's approval, the tolerance on the maximum EIRP is 1e-4 dB. The frozen values didn't change, so the old sidecar files stay until the next refreeze. |
 | RT-1201, RT-1202, RT-1204 to RT-1207, RT-1210 to RT-1213 | Fixed. By owner decision, every EIRP plot is in dBm per 1 MHz, in the values as well as the label. Results and CSV files stay in dBm per channel. |
 | RT-1203 | Open. The 20 idea graphics have new labels, but their data are still from before the RT-13 fix. The graphics paper says so at the top. The export is a full-size 2.7 GHz run, which is on hold. |
 | RT-1208, RT-1209, RT-1308 | Fixed in the script and the PNG files. Figure 2 of the paper gets both lobe labels at its next run. |
-| RT-1301, RT-1303, RT-1305 to RT-1307 | Paper edits are drafted for the owner's review. |
+| RT-1301, RT-1303, RT-1305 to RT-1307 | Fixed in the paper, in both files. The owner accepted the edits on 2026-12-31. |
 | RT-1302 | Fixed in the entry script: block 39 uses seed 34, so the paper's statement holds. |
-| RT-1304 | Partly drafted: scan loss, UE floors, and ideal nulls. The sensitivity table needs runs that are on hold. |
+| RT-1304 | Partly fixed: the paper now covers scan loss, UE floors, and ideal nulls. The sensitivity table needs runs that are on hold. |
 | RT-1309 | Fixed. |
 
 ### Review of the fixes
