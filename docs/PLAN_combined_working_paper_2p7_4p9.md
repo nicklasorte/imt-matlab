@@ -2,7 +2,9 @@
 
 **Status:** DRAFT // PRE-DECISIONAL. Plan only. No paper text, figure, or
 script in this plan exists yet. Written on 2027-01-01 against commit
-`af8833f`. Review: `reviews/red-team/2027-01-01-plan-combined-working-paper.md`.
+`af8833f`. Revised the same day after the red team review
+(`reviews/red-team/2027-01-01-plan-combined-working-paper.md`, 16 findings,
+all fixed in this revision).
 
 **Goal:** Write one new working paper, from the start, for the 2700-2800 MHz
 band and the 4400-4940 MHz band. The paper shows the reader each step that
@@ -27,20 +29,21 @@ The model has one set of antenna equations. The two bands use the same
 4 x 8 panel, the same heights, the same cell radii, and the same default
 power density (65 dBm/MHz). The antenna model uses wavelengths, so the
 carrier frequency is metadata only. For the same seed, the two default runs
-give the same EIRP in each grid cell. A test in the repo proves this
-(`matlab/test_band4p9.m`, B6), and the two saved 10,000-snapshot runs of
-2027-01-01 agree in each cell.
+give the same EIRP in each grid cell. A test in the repo checks this on a
+small urban run (`matlab/test_band4p9.m`, B6: 40 snapshots). Pass condition 3
+checks it on the runs of the paper.
 
 Thus the paper shows one walkthrough and one result set at 65 dBm/MHz. It
 then gives the differences between the bands in one table: frequency,
-wavelength, panel size in meters, power options, and ITU source tables. The
-paper must say clearly that the 4.4-4.94 GHz result is not a second,
-independent result.
+wavelength, panel size in meters, power options, ITU source tables, and the
+difference between the study power and the ITU power density. The paper must
+say clearly that the 4.4-4.94 GHz result is not a second, independent result.
 
 The paper follows one real snapshot through the code. Each step shows the
 function, the equation, the value for that snapshot, and a figure. A script
 writes each value to a file, and the build puts the values into the text.
-No result number is typed by hand.
+No number in the paper is typed by hand, unless it is on a short list that
+the repo keeps (pass condition 2).
 
 ## Out of scope
 
@@ -49,7 +52,8 @@ No result number is typed by hand.
 - A decision on the power values. The paper states them as study
   assumptions.
 - Changes to the antenna math. This plan adds scripts and documents only.
-- The ITU-density power options (`itu10mhz`, `itu20mhz`).
+- Runs at the ITU power density (`itu10mhz`, `itu20mhz`). The paper does
+  state the difference between the study power and the ITU density.
 
 ## Paper outline
 
@@ -59,15 +63,15 @@ procedures and descriptions.
 | No. | Section | Type | Content |
 | --- | --- | --- | --- |
 | 0 | Front matter | Descriptive | Marking, title, revision, units note (all EIRP in dBm/MHz) |
-| 1 | Summary | Descriptive | Six sentences or fewer: what the heatmap is, the two bands, the main numbers, the main limits |
+| 1 | Summary | Descriptive | What the heatmap is, the two bands, the main numbers, and the main limits. It says that 65 dBm/MHz is a study assumption (the rural-county analogy) that the paper applies to urban and suburban cells |
 | 2 | Purpose and scope | Descriptive | What the model gives, what it does not give, who uses the output |
-| 3 | Inputs for the two bands | Descriptive | One side-by-side table: band, center frequency, wavelength, panel size, antenna rows, deployment rows, power options. Each row names its source |
-| 4 | Run the model | Procedural | Numbered steps to run each band, and a table of the output fields |
-| 5 | Follow one snapshot through the code | Mixed | Nine steps (see "Walkthrough") |
+| 3 | Inputs for the two bands | Descriptive | One side-by-side table: band, center frequency, wavelength, panel size, antenna rows, deployment rows, power options. Each row names its source. One row gives the study power minus the ITU density: 2.7 to 5.7 dB at 2.7 GHz, and 8.7 to 12.7 dB at 4.4-4.94 GHz (11.7 to 15.7 dB for the 68 dBm/MHz option). One note says which ITU table covers 4 800-4 940 MHz |
+| 4 | Run the model | Procedural | Numbered steps to run each band, and a table of the output fields with the unit of each field. The code stores EIRP for the 100 MHz channel. The paper subtracts 20 dB |
+| 5 | Follow one snapshot through the code | Mixed | 12 steps (see "Walkthrough") |
 | 6 | Results at 65 dBm/MHz | Descriptive | Percentile heatmaps, CDF at reference cells, results above the horizon, sampling error |
 | 7 | Effect of the options | Descriptive | Power options (an exact dB offset), suburban case, narrowband view, gain heatmap |
-| 8 | Use the heatmap in a sharing analysis | Procedural | Frame, time and loading options, narrowband option, export format |
-| 9 | Assumptions and limits | Descriptive | One table: assumption, direction of the effect, size of the effect, source |
+| 8 | Use the heatmap in a sharing analysis | Procedural | See "Section 8 content" |
+| 9 | Assumptions and limits | Descriptive | One table: assumption, direction of the effect, size of the effect, source. A size comes from a paired run, or the table says "not measured" |
 | 10 | Checks | Descriptive | Tests, identities, what no independent check covers, how to reproduce |
 | A | Parameter tables | Reference | Each parameter with its ITU table and row |
 | B | Code map | Reference | Function for each step, with file and line, and the call graph |
@@ -88,28 +92,81 @@ Each step has the same five parts in the same order:
 | Step | What the code does | Function (line at `af8833f`) |
 | --- | --- | --- |
 | 1 | Load the parameters for the band | `imtBandDefaultParams`, `aasGeometryPreset` |
-| 2 | Put three UEs in the sector, uniform in area | `imtAasSampleUePositions.m:110, 127-128` |
-| 3 | Calculate the azimuth and elevation to each UE | `imtAasUeToBeamAngles.m:60-62` |
-| 4 | Apply the steering limits | `imtAasApplyBeamLimits.m:94-95` |
-| 5 | Calculate the gain pattern of each beam | `imtAasCompositeGain.m`, `imtAasArrayFactor.m:180, 196` |
-| 6 | Change each gain pattern to EIRP | `imtAasEirpGrid.m:91`, `imtAasSectorEirpGridFromBeams.m:262` |
-| 7 | Add the three beams in linear power | `imtAasSectorEirpGridFromBeams.m` |
-| 8 | Add the snapshot to the histogram of each cell | `update_eirp_histograms.m:52, 61` |
-| 9 | Read the percentiles from the histograms | `eirp_percentile_maps.m:52, 88` |
+| 2 | Calculate, one time for each run, the parts of the pattern that do not change with the beam | `imtAasBeamGridPrep` (`runR23AasEirpCdfGrid.m:1276`), `imtAasGainPrep` |
+| 3 | Put three UEs in the sector, uniform in area | `imtAasSampleUePositions.m:110, 127-128` |
+| 4 | Calculate the azimuth and elevation to each UE | `imtAasUeToBeamAngles.m:60-62` |
+| 5 | Apply the steering limits | `imtAasApplyBeamLimits.m:94-95` |
+| 6 | Turn each grid direction from the global frame into the panel frame | `imtAasGainPrep.m:75-77`, `imt_aas_mechanical_tilt_transform` |
+| 7 | Calculate the gain pattern of each beam | `imtAasGainFromPrep` (`imtAasEirpGrid.m:77`) |
+| 8 | Find the peak of each beam and set that peak to the per-beam EIRP | `imtAasEirpGrid.m:91-93, 100`, `imtAasSectorEirpGridFromBeams.m:262` |
+| 9 | Add the three beams in linear power | `imtAasSectorEirpGridFromBeams.m:300` |
+| 10 | Add the snapshot to the histogram of each cell | `update_eirp_histograms.m:52, 61` |
+| 11 | Read the percentiles from the histograms | `eirp_percentile_maps.m:52, 64-70` |
+| 12 | Change dBm for the 100 MHz channel to dBm/MHz | `imtAasPer1MHzDb` |
 
-The runner calls these steps at `runR23AasEirpCdfGrid.m:1441`, `1556`,
-`1559`, and `1798`. The paper must use line numbers from the commit of the
-final runs, not the line numbers in this table.
+The runner calls these steps at `runR23AasEirpCdfGrid.m:1276`, `1441`,
+`1556`, `1559`, and `1798`. The paper must use line numbers from the commit
+of the final runs, not the line numbers in this table.
 
-**Traced snapshot.** The trace uses snapshot 1 of seed 34, with the same
-random draws as the saved run. The trace script must prove this: the
-snapshot that it builds must fall in the same histogram bin as the run, in
-each reference cell, when the run has one draw (`numMc = 1`).
+Step 7 must say which code runs. The runner uses the fast path
+(`imtAasGainPrep` and `imtAasGainFromPrep`). `imtAasArrayFactor.m:180, 196`
+is the direct sum. It is an independent reference, and `test_gain_prep`
+compares the two. The paper gives the equation from the reference and the
+link to the code that runs.
 
-**Reference cells.** The trace and the results use three cells in the global
-frame: the horizon at boresight (azimuth 0°, elevation 0°), a cell below the
-horizon in the main coverage (azimuth 0°, elevation −6°), and a cell above
-the horizon (azimuth 0°, elevation +10°).
+Step 8 must state the assumption: each beam has the full per-beam EIRP at
+its peak for all steering angles. This ignores scan loss.
+
+**Traced snapshot.** The trace uses snapshot 1 of seed 34. The runner sets
+the generator with `rng(34, 'twister')` and then draws the azimuths before
+the ranges, with no draw before them. The trace script must do the same.
+It must not use the `seed` option of `imtAasGenerateBeamSet`, because that
+option does not name the generator. In MATLAB, snapshot 1 gives these UEs
+(checked 2027-01-01):
+
+| UE | Azimuth | Ground range | Elevation to the UE | Steering elevation |
+| --- | --- | --- | --- | --- |
+| 1 | −55.4° | 318.9 m | −3.3° | −3.3° |
+| 2 | 33.6° | 58.6 m | −17.5° | −10.0° (at the limit) |
+| 3 | −48.9° | 387.1 m | −2.7° | −2.7° |
+
+The snapshot is a good example for step 5, because one beam is at the
+limit. It has no beam near azimuth 0°.
+
+**Reference cells.** The trace and the results use four cells in the global
+frame:
+
+- The horizon at boresight: azimuth 0°, elevation 0°.
+- Below the horizon at boresight: azimuth 0°, elevation −6°.
+- Above the horizon at boresight: azimuth 0°, elevation +10°.
+- Near the peak of the beam to UE 2: azimuth 34°, elevation −10°.
+
+In snapshot 1, the first three cells see only sidelobes (30.5, 44.9, and
+23.0 dBm/MHz in a one-snapshot run). The fourth cell sees a main beam
+(60.1 dBm/MHz). The paper must say this.
+
+### Section 8 content
+
+Section 8 tells the reader how to use the heatmap. It must cover:
+
+- **Unit.** The result files, CSV exports, and number files hold EIRP for
+  the 100 MHz channel. The paper holds dBm/MHz. The difference is 20 dB.
+- **Receiver bandwidth.** The main map is an average across the channel.
+  Each UE has one third of the channel. For a receiver bandwidth of 33 MHz
+  or less, use the sub-band map. Its peak is 65 dBm/MHz. The peak of one
+  beam in the main map is 60.23 dBm/MHz, which is 4.77 dB lower.
+- **Frame.** The result maps use the global frame (elevation from the horizon).
+- **Percentiles.** A percentile is a fraction of snapshots, not a percent
+  of time. Each snapshot has no duration.
+- **Cells are not independent.** Each percentile is for one cell alone. All
+  cells do not reach their 95th percentile in the same snapshot. An
+  aggregate analysis must sample full snapshots.
+- **One sector, not one site.** The map is for one sector. The ITU tables
+  give three sectors for each site. The section shows how to turn and add
+  the map, and gives the effect near ±60°.
+- **Time and load.** The two options for the TDD factor and the load factor.
+- **Not in the model.** Polarization, emissions outside the channel, and
+  UE floors above the ground.
 
 ### Figures
 
@@ -119,43 +176,70 @@ numbers from the number files. The repo has examples for most figures in
 
 | Figure | Point of the figure | Section | Idea |
 | --- | --- | --- | --- |
-| 1 | The nine steps of one snapshot, and the loop | 5 | 1 |
-| 2 | Three UEs in the sector, seen from above and from the side | 5, steps 2-4 | 2, 3 |
-| 3 | The horizontal and vertical cuts of one beam | 5, step 5 | 5 |
-| 4 | One beam as gain and as EIRP | 5, steps 5-6 | 7 |
-| 5 | Three beams added in one snapshot | 5, step 7 | 17 |
-| 6 | One cell collects one value for each snapshot, and the values make a CDF | 5, steps 8-9 | 9 |
+| 1 | The 12 steps of one snapshot, and the loop | 5 | 1 |
+| 2 | Three UEs in the sector, seen from above and from the side | 5, steps 3-5 | 2, 3 |
+| 3 | The horizontal and vertical cuts of one beam | 5, step 7 | 5 |
+| 4 | One beam as gain and as EIRP | 5, steps 7-8 | 7 |
+| 5 | Three beams added in one snapshot | 5, step 9 | 17 |
+| 6 | One cell collects one value for each snapshot, and the values make a CDF | 5, steps 10-11 | 9 |
 | 7 | The 50th, 95th, and 99th percentile heatmaps | 6 | 11 |
 | 8 | EIRP against elevation at azimuth 0°, with a percentile band | 6 | 12, 19 |
-| 9 | The map is stable at 10,000 snapshots | 6 | 8 |
-| 10 | Urban and suburban results | 7 | 16 |
+| 9 | Two runs with different seeds give almost the same map | 6 | 8 |
+| 10 | Urban and suburban results, with the steering angles of each | 7 | 16 |
+| 11 | The sub-band map and the main map | 7, 8 | 10 |
 
 All figures use the NTIA palette and fonts of the current paper figures. All
 EIRP axes are in dBm per 1 MHz. Each image has alt text.
 
 ## Runs
 
-All runs use 10,000 snapshots, seed 34, 0.1 dB bins, and a 2° by 1° grid on
-the full sphere. One run takes 6 to 11 minutes on one core of the Mac
-(measured 2027-01-01).
+All main runs use seed 34 (run R5 uses seed 35), 0.1 dB bins, a 2° by 1°
+grid on the full sphere, and the global frame. A 10,000-snapshot run takes 6
+to 11 minutes on one core of the Mac (measured 2027-01-01, panel frame, no
+sub-band output). The sub-band output adds time.
 
-| Run | Band | Case | Frame | Status | Why |
+| Run | Band | Case | Snapshots | Options | Supplies |
 | --- | --- | --- | --- | --- | --- |
-| A | 2.7 GHz | Urban, 65 dBm/MHz | Panel | Saved 2027-01-01 | Main result |
-| B | 4.4-4.94 GHz | Urban, 65 dBm/MHz | Panel | Saved 2027-01-01 | Proves the identity with run A |
-| C | 2.7 GHz | Urban, 65 dBm/MHz | Global | Not run | Main result in the frame that a sharing analysis uses |
-| D | 2.7 GHz | Suburban, 65 dBm/MHz | Global | Not run | Deployment effect |
-| E | 2.7 GHz | Urban, 62.15 dBm/MHz | Global | Not run | Confirms the −2.85 dB offset |
-| F | 4.4-4.94 GHz | Urban, 68 dBm/MHz | Global | Not run | Confirms the +3 dB offset |
-| G | 2.7 GHz | Urban, 1 MHz sub-band output | Global | Not run | Narrowband view |
-| H | 4.4-4.94 GHz | Suburban, 65 dBm/MHz | Global | Not run | Proves the identity with run D |
+| R1 | 2.7 GHz | Urban, 65 dBm/MHz | 10,000 | EIRP and gain, 1 MHz sub-band, steering histogram | Sections 5 to 8, Figures 6 to 9 and 11 |
+| R2 | 4.4-4.94 GHz | Urban, 65 dBm/MHz | 10,000 | Same as R1 | Band identity for the main case |
+| R3 | 2.7 GHz | Suburban, 65 dBm/MHz | 10,000 | Steering histogram | Section 7, Figure 10 |
+| R4 | 4.4-4.94 GHz | Suburban, 65 dBm/MHz | 200 | None | Band identity for the suburban case, with a 200-snapshot run of R3 |
+| R5 | 2.7 GHz | Urban, 65 dBm/MHz, seed 35 | 10,000 | None | Sampling error, Figure 9 |
+| R6 | 2.7 GHz | Urban, 62.15 dBm/MHz | 200 | None | Power offset, with a 200-snapshot run of R1 |
+| R7 | 4.4-4.94 GHz | Urban, 68 dBm/MHz | 200 | None | Power offset, with a 200-snapshot run of R2 |
+| S1-S4 | 2.7 GHz | Urban pairs | 1,000 each | See below | Sizes for section 9 |
 
-The six new runs take about one hour. Do not start them before the owner
-approves them.
+The sub-band output does not change the main statistics, so R1 supplies the
+main map and the sub-band map.
+
+The pairs for section 9 use the same seed, so each pair has the same UEs:
+
+- **S1:** One, three, and six UEs in each sector.
+- **S2:** Scan loss. The runner has no option for it
+  (`normalizeEachBeamToPeak` must be true). The figure script calculates the
+  scan loss of each beam in R1 from the pattern, and the table gives the
+  mean and the maximum.
+- **S3:** One sector against three sectors. The script turns the R1
+  snapshots by ±120° and adds them. No new run.
+- **S4:** The correlation setting `rho`, only if the runner can set it with
+  no code change. If not, the table says "not measured".
+
+The table in section 9 says "not measured" for an assumption with no code
+path, for example UE floors above the ground.
+
+The two panel-frame runs of 2027-01-01 (urban, each band) stay as a record.
+The paper does not use them.
+
+The four long runs and the short runs take about one hour. Do not start
+them before the owner approves them.
 
 The result files are about 56 MB each, so they do not go in the repo. The
-repo keeps the run settings, the number files, the figures, and a SHA-256
-checksum of each result file.
+repo keeps the run settings, the number files, and the figures. It also
+keeps a SHA-256 value of the content of each run: the counts, the bin
+edges, the grids, and the settings, written as bytes in a fixed order. A
+checksum of the `.mat` file is of no use, because two saves of the same
+data give different files (checked 2027-01-01). Appendix E states the
+MATLAB release and the computer type for which equal counts are expected.
 
 ## Existing material that the plan uses
 
@@ -174,12 +258,16 @@ checksum of each result file.
 
 | File | Job |
 | --- | --- |
-| `examples/makeCombinedPaperFigures.m` | Loads the saved runs, asserts their settings, makes Figures 1 to 10, and writes `paper_numbers.json` |
-| `examples/traceOneSnapshot.m` | Builds the traced snapshot and writes `trace_numbers.json` with the values of all nine steps |
+| `examples/makeCombinedPaperFigures.m` | Loads the saved runs, asserts their settings, makes Figures 1 to 11, and writes `paper_numbers.json` |
+| `examples/traceOneSnapshot.m` | Builds the traced snapshot with the reference gain path (`imtAasCompositeGain`), and writes `trace_numbers.json` with the values of all 12 steps |
 | `docs/paper_src/combined_paper.template.md` | The paper text, with a `{{key}}` token for each result number |
-| `tools/build_paper.py` | Fills the tokens from the two number files, fails on a missing or unused key, and builds the `.docx` file with pandoc |
+| `docs/paper_src/allowed_numbers.txt` | The short list of numbers that the template can hold as text (for example section numbers and ITU document numbers) |
+| `docs/paper_src/reference.docx` | The Word styles, and the DRAFT//PRE-DECISIONAL header and footer |
+| `docs/paper_src/style_review.md` | The checklist that a person signs for the style rules that no script can check |
+| `tools/build_paper.py` | Fills the tokens from the two number files, fails on a missing key, lists each unused key, and builds the `.docx` file with `pandoc --reference-doc` |
+| `tools/check_docx.py` | Checks the Word file: it opens as a valid package, each image has alt text, and the header and footer hold the marking |
 | `tools/check_paper_style.py` | Runs the style checks in "Style" |
-| `matlab/test_combined_paper.m` | Runs the trace on a small grid and checks the step identities in "Pass conditions" |
+| `matlab/test_combined_paper.m` | Runs the trace on a small grid and checks the step identities in "Pass conditions". Registered in `run_all_tests.m` |
 
 ## Style
 
@@ -203,65 +291,127 @@ for the text (for example, no contractions).
 - Conventions of the field stay as they are: dBm/MHz, EIRP, ITU document
   numbers, band names, and quoted rule text.
 
-`tools/check_paper_style.py` checks what a script can check: sentence
-length by section type, semicolons, contractions, "has/have/had" before a
-past participle, "-ing" words that are not in Appendix D, and each
-term that Appendix D forbids. A person must check the rest: noun clusters,
-one topic in each sentence, and approved words. No tool can certify STE100.
+Rulings where the rules disagree or do not fit the subject:
+
+| Subject | Ruling |
+| --- | --- |
+| Contractions | None (STE100) |
+| Passive voice | Not permitted in procedures. In descriptions, use it only when the agent is not known (STE100) |
+| Words that end in -ing | Permitted in two lists only: technical names in Appendix D (for example steering, loading, sampling, spacing, beamforming, sharing analysis), and general words in `tools/style_allow.txt` (for example during, warning, marking) |
+| Numbers | Numerals with a unit or in a table. Words for zero through nine in other text ("three UEs") |
+| Space before a unit | A space before a unit symbol (65 dBm/MHz, 400 m). No space before ° or % |
+| Equations, code, and quoted ITU text | Not changed, and not counted by the style check |
+| Claim | The paper says that it follows the STE100 rules. It does not say that it conforms to STE100 |
+
+`tools/check_paper_style.py` reads the template. It checks body paragraphs
+and list items. It does not check tables, code, equations, quoted text, or
+image alt text. It counts a number with its unit, a code name, and an
+equation as one word each. It checks: sentence length by section type (20
+or 25 words, and 30 words for a figure caption), semicolons, contractions,
+"has", "have", or "had" before a past participle, "-ing" words that are in
+neither list, and each term that Appendix D forbids. It prints each
+sentence that it flags, and a person can mark a false flag in
+`tools/style_allow.txt` with a reason.
+
+A person checks the rest with `docs/paper_src/style_review.md`: active
+voice in procedures, verb tense, noun clusters, one topic in each sentence,
+one instruction in each step, and words that are possibly not approved. No
+tool can certify STE100.
 
 ## Pass conditions
 
 A script or a yes-or-no test can check each condition.
 
-1. **Build:** `tools/build_paper.py` exits with 0. Each token has a value,
-   and each key in the number files appears in the paper or in a list of
-   unused keys that the script accepts.
-2. **No typed results:** In sections 5 to 7, each number with a dB, dBi,
-   dBm, degree, or percent unit comes from a token. The build reports each
-   number that does not.
-3. **Band identity:** Runs A and B have equal `stats.counts`, and runs D and
-   H have equal `stats.counts`. If not, stop, because the paper structure
+1. **Build:** `tools/build_paper.py` exits with 0. Each token has a value.
+   The script prints each key that the paper does not use.
+2. **No typed numbers:** In the template, before the build fills the tokens,
+   each numeral in the body text is in `allowed_numbers.txt`. The rule is
+   for the full paper, and it includes inputs. Each other number comes from
+   a number file.
+3. **Band identity:** R1 and R2 are equal in `stats.counts`, `min_dBm`,
+   `max_dBm`, and `sum_lin_mW` (`isequal`). The 200-snapshot runs of R3 and
+   R4 are equal in the same way. If not, stop, because the paper structure
    depends on this.
-4. **Offsets:** Run E equals run C minus 2.85 dB, and run F equals run C
-   plus 3 dB, in the minimum, maximum, and mean of each cell within 1e-9 dB,
-   and in each percentile within one 0.1 dB bin.
-5. **Trace closes:** In `test_combined_paper`, for the traced snapshot:
-   - The three per-beam peak values equal 65 − 10·log10(3) dBm/MHz (60.23, derived) within 1e-9 dB.
-   - The sum of the three beams in each reference cell equals the value that the runner puts in the histogram, within 1e-9 dB.
-   - A run with `numMc = 1` and seed 34 puts its one count in the same bin as the trace, in each reference cell.
-6. **Power limit:** No cell in any run is above the sector peak EIRP, and
-   the power self-check of each run is "pass".
-7. **Counts:** Each cell of each run holds 10,000 counts, with none below or
-   above the bin range.
-8. **Sampling error stated:** The paper gives the largest difference between
-   mirror cells (azimuth +a and −a) for the 50th and 95th percentiles, from
-   the number file. The paper does not quote a percentile above 99.9 or
-   below 0.1.
-9. **No 7 GHz:** The built paper does not contain "7 GHz", "7125", "8400", or
-   "CTIA". The only "R23" strings are code names, and one note explains them.
+4. **Offsets:** For the 200-snapshot pairs, the minimum, maximum, and mean
+   of each cell move by the offset within 1e-6 dB. The offset for R6 is
+   `10*log10(1640e3) − 65` = −2.8516 dB, from the run metadata. The paper
+   prints "−2.85 dB (rounded)". The offset for R7 is +3 dB.
+5. **Trace agrees with the run:** In `test_combined_paper`, for snapshot 1 of
+   seed 34 and the four reference cells:
+   - The trace UEs equal the table in "Walkthrough" within 0.05° and 0.05 m.
+   - The trace builds the gain with the reference path. Its snapshot EIRP
+     equals `stats.max_dBm` of a one-snapshot run, which uses the fast path,
+     within 1e-6 dB in each reference cell.
+   - In the cell at azimuth 34°, elevation −10°, the EIRP of the beam to UE 2
+     is between 59.2 and 60.23 dBm/MHz (the peak value, and not more than
+     1 dB below it because the grid can miss the peak).
+6. **Power limit:** No cell in any run is above the sector peak EIRP by more
+   than 1e-6 dB, and the power self-check of each run is "pass".
+7. **Counts:** Each cell of each run holds one count for each snapshot, with
+   none below or above the bin range.
+8. **Sampling error stated:** The paper gives two measures from the number
+   file, for the 50th and 95th percentiles, in the steering region (azimuth
+   ±60°, elevation −10° to 0°) and for the cells above the horizon to +30°:
+   the largest difference between mirror cells in R1, and the largest
+   difference between R1 and R5. The paper does not quote a percentile above
+   99.9 or below 0.1.
+9. **No 7 GHz:** These patterns have no match in the built paper:
+   `(?<![\d.])7(\.\d+)?\s?GHz`, `7ghz`, `7[ .]?125`, `8[ .]?400`, `78\.3`,
+   `32\.2`, `8 [x×] 16`, `r23_1x3`, and `CTIA`. "R23" is only in code names
+   and in ITU document numbers, and one note explains the code names.
 10. **Sources:** Each row in sections 3 and A names an ITU table and row, a
-    rule, or "study assumption". A person checked each ITU value against the
-    document, and Appendix A gives the date of the check.
-11. **Style:** `tools/check_paper_style.py` exits with 0.
-12. **Word file:** The `.docx` file passes the validator, has the same text
-    as the `.md` file (pandoc plain-text comparison), has alt text on each
-    image, and has the DRAFT//PRE-DECISIONAL marking in the header and footer.
-13. **Tests:** `run_all_tests` has no failure, and the test count is 95.
-14. **Privacy scan:** The scan of the commits has no hit.
+    rule, or "study assumption". A person checks each ITU value against the
+    document for each band, and Appendix A gives the date. Appendix A lists
+    only the fields that the EIRP calculation uses.
+11. **Power difference stated:** Section 3 gives the study power minus the
+    ITU density for each band and each option, from the number file.
+12. **Style:** `tools/check_paper_style.py` exits with 0, and
+    `style_review.md` has a name and a date for the built text.
+13. **Word file:** `tools/check_docx.py` exits with 0. The pandoc plain text
+    of the `.docx` file equals the pandoc plain text of the `.md` file after
+    the script removes figure captions from the two texts and compares the
+    captions separately.
+14. **Tests:** `run_all_tests` has no failure. The count is one more than
+    before this work (94 at `af8833f`, thus 95). The two pycraf tests skip on
+    the Mac, and section 10 says so.
+15. **Earlier findings:** Each row of "Earlier findings" names a section or
+    a condition, and a person confirms each row in the built paper.
+16. **Privacy scan:** The scan of `public-repo-release` (the outgoing
+    commits, with `grep -a`) has no hit.
+
+## Earlier findings
+
+The review of the current paper (`reviews/red-team/2026-12-31-part-13.md`)
+had seven findings on the paper. The new paper handles each one here:
+
+| Finding | Subject | Where the new paper handles it |
+| --- | --- | --- |
+| RT-1301 | Study power against the ITU density | Section 3 row, condition 11 |
+| RT-1302 | Same seed for paired cases | "Runs" (one seed for all pairs), condition 4 |
+| RT-1303 | Sampling error | Condition 8, Figure 9, run R5 |
+| RT-1304 | Size and direction of each assumption | Section 9, runs S1 to S4 |
+| RT-1305 | The stronger grating lobe | Figure 3 shows the two lobes |
+| RT-1306 | Rev-number collision in the entry script | Not applicable. The scripts of the paper set all options and do not use rev numbers |
+| RT-1307 | Conducted power and total radiated power | Section 9 row |
 
 ## Risks
 
 1. **The reader thinks that two bands mean two results.** The 4.4-4.94 GHz
    numbers are the 2.7 GHz numbers. The summary, section 3, and section 6
    must each say so.
-2. **The deployment inputs are not from the same place for each band.** Some
-   fields come from the defaults of the code and not from the ITU table of
-   the band (for example the 35 m minimum distance, the TDD factor, and the
-   load factor). Condition 10 makes a person check each one for each band.
+2. **Some default fields do not agree with the ITU table of the band.** The
+   fields that the EIRP calculation uses agree (for example the 35 m minimum
+   distance, the TDD factor, and the load factor). Two fields that it does
+   not use do not agree: the UE antenna gain (the code has −4 dBi, and Table
+   5-2 gives −3 dBi for 1-3 GHz) and the fraction of base stations below the
+   rooftop. Appendix A must not print these two fields from the run settings.
 3. **The power values look like limits.** They are study assumptions. The
    two bands also name their options differently: "rural" and "nonrural" at
    2.7 GHz, "baseline" and "plus3db" at 4.4-4.94 GHz. Section 3 must define
    the four options once and use the dBm/MHz value as the name in the text.
+   The summary must say that the main case applies a rural-county value to
+   urban and suburban cells, and section 3 must give the difference from
+   the ITU density.
 4. **The traced snapshot is not typical.** One snapshot can have an unusual
    layout. The paper must show it as an example and must take all results
    from the 10,000 snapshots.
@@ -278,20 +428,22 @@ A script or a yes-or-no test can check each condition.
 | --- | --- | --- | --- |
 | 1 | Name of the second band in the text | "4.4-4.94 GHz (4400-4940 MHz)", and `'4p9ghz'` only as the code name | Titles, tables, file name |
 | 2 | One result set with offsets, or a full figure set for each band | One result set. The figures would be the same, and two sets hide that fact | Length, and how clear the identity is |
-| 3 | Frame of the result figures | Global frame (elevation from the horizon). Keep the panel frame for the gain pattern steps only | Runs C to H, all result figures |
+| 3 | Frame of the result figures | Global frame (elevation from the horizon). Step 6 of the walkthrough explains the panel frame | All runs, all result figures |
 | 4 | STE100 mode | All sentence and grammar rules. Flag words that are possibly not approved, but do not block the build on them | How strict the style check is |
-| 5 | Run the six new 10,000-snapshot runs | Yes, on one core, about one hour | Sections 6 and 7 |
+| 5 | Run the runs in "Runs" | Yes, on one core, about one hour | Sections 6, 7, and 9 |
 | 6 | The current 2.7 GHz paper | Keep the file, and add one line at the top that points to the new paper | Repo docs |
 | 7 | Where the result files stay | A folder on the Mac that the owner names, with checksums in the repo | Appendix E |
-| 8 | Reference cells | The three cells in "Walkthrough" | Figures 6 and 8, the trace |
+| 8 | Reference cells | The four cells in "Walkthrough" | Figures 6 and 8, the trace |
+| 9 | When the paper text goes to the public repo | The repo is public, so a push is a release. Keep the draft on a local branch until the owner reads it. Push the plan, the scripts, and the tests as usual | Order of work, step 7 |
 
 ## Order of work
 
 1. The owner answers the decisions.
-2. Run C to H, and save the checksums.
-3. Write `traceOneSnapshot.m` and `test_combined_paper.m`. Write the test first.
+2. Write `test_combined_paper.m` and then `traceOneSnapshot.m`. Run the test
+   before the script exists, to show that it fails.
+3. Run R1 to R7 and S1 to S4. Save the content checksums.
 4. Write `makeCombinedPaperFigures.m`. Make the figures and the number file.
 5. Write the template, one section at a time, with the style check on each section.
 6. Build the paper. Run all pass conditions.
-7. Red team the paper. Fix the findings.
-8. The owner reviews the paper before it leaves the repo owner's hands.
+7. Red team the paper on the local branch. Fix the findings.
+8. The owner reads the paper and approves the push.
