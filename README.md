@@ -781,7 +781,7 @@ cross-check is deferred). See `docs/PLAN_2p7GHz_band_option.md`,
 ### Baseline macro-cell heatmap in dBm/MHz
 
 `examples/runBand2p7MacroBaseline.m` runs the 2.7 GHz macro baseline (the
-rev 34 settings: 2,000 snapshots, 2 x 1 deg full-sphere grid, panel frame)
+rev 34 settings: 10,000 snapshots, 2 x 1 deg full-sphere grid, panel frame)
 at one of the two Part 27-analogy tiers and writes every EIRP output in
 dBm/MHz. It accepts only `'rural'` (65 dBm/MHz) and `'nonrural'`
 (62.15 dBm/MHz), and it asserts the sector peak and the power self-check on

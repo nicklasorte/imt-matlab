@@ -3,7 +3,7 @@ function summary = runBand2p7MacroBaseline(varargin)
 %
 %   SUMMARY = runBand2p7MacroBaseline() runs the 2.7 GHz macro baseline:
 %   the ITU 1 710-4 990 MHz 4 x 8 AAS (26.22 dBi), three UEs per sector,
-%   2,000 Monte Carlo snapshots, a 2 x 1 degree full-sphere grid in the
+%   10,000 Monte Carlo snapshots, a 2 x 1 degree full-sphere grid in the
 %   panel frame, and the 65 dBm/MHz rural tier assumed by analogy to
 %   47 CFR 27.50. It writes every EIRP output in dBm/MHz.
 %
@@ -16,7 +16,7 @@ function summary = runBand2p7MacroBaseline(varargin)
 %   Name-value options:
 %       'powerTier'    'rural' (default) | 'nonrural'
 %       'environment'  'urban' (default, 20 m, 400 m) | 'suburban' (25 m, 800 m)
-%       'numMc'        Monte Carlo snapshots (default 2000)
+%       'numMc'        Monte Carlo snapshots (default 10000)
 %       'seed'         RNG seed (default 34, the entry script's rev 34)
 %       'azGridDeg'    azimuth grid (default -180:2:180)
 %       'elGridDeg'    elevation grid (default -90:1:90)
@@ -48,7 +48,7 @@ function summary = runBand2p7MacroBaseline(varargin)
     ip.FunctionName = 'runBand2p7MacroBaseline';
     ip.addParameter('powerTier', 'rural', @(x) ischar(x) || isStringScalar(x));
     ip.addParameter('environment', 'urban', @(x) ischar(x) || isStringScalar(x));
-    ip.addParameter('numMc', 2000, @(x) isscalar(x) && x >= 1 && x == round(x));
+    ip.addParameter('numMc', 10000, @(x) isscalar(x) && x >= 1 && x == round(x));
     ip.addParameter('seed', 34, @(x) isscalar(x) && x >= 0);
     ip.addParameter('azGridDeg', -180:2:180, @(x) isnumeric(x) && isvector(x));
     ip.addParameter('elGridDeg', -90:1:90, @(x) isnumeric(x) && isvector(x));

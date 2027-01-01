@@ -7,7 +7,7 @@ function figs = makeBand2p7WorkingPaperFigures(opts)
 %   Builds the figures in docs/2p7GHz_IMT_AAS_Heatmap_Working_Paper_Rev1.md
 %   from the rev 34 configuration of init_run_imt_matlab_rev4.m (2.7 GHz
 %   urban baseline: band '2p7ghz', 65 dBm/MHz rural-tier power,
-%   2,000 snapshots, 2 x 1 deg full-sphere grid, panel frame, EIRP and gain
+%   10,000 snapshots, 2 x 1 deg full-sphere grid, panel frame, EIRP and gain
 %   domains), and writes the numbers the paper quotes to
 %   figure_numbers.json, so no number in the paper's results is typed by
 %   hand.
@@ -21,7 +21,7 @@ function figs = makeBand2p7WorkingPaperFigures(opts)
 %       Figure 5  50th-percentile gain-envelope heatmap (panel frame)
 %
 %   OPTS (all optional; any other field is an error, unknownOption):
-%       .numMc    Monte Carlo snapshots. Default 2000 (rev 34). Use a small
+%       .numMc    Monte Carlo snapshots. Default 10000 (rev 34). Use a small
 %                 value for a smoke run; the JSON records the value used.
 %       .outDir   Output folder. Default docs/figures/2p7ghz in the repo.
 %       .result   A runR23AasEirpCdfGrid result to reuse instead of running.
@@ -46,7 +46,7 @@ function figs = makeBand2p7WorkingPaperFigures(opts)
         'makeBand2p7WorkingPaperFigures');
 
     repoRoot = fileparts(fileparts(mfilename('fullpath')));
-    numMc  = getOpt(opts, 'numMc', 2000);
+    numMc  = getOpt(opts, 'numMc', 10000);
     seed   = getOpt(opts, 'seed', 34);
     outDir = getOpt(opts, 'outDir', fullfile(repoRoot, 'docs', 'figures', '2p7ghz'));
     if ~isfolder(outDir)
@@ -260,6 +260,21 @@ function figs = makeBand2p7WorkingPaperFigures(opts)
     nums.fig3.p50MaxElDeg     = elGrid(iel);
     nums.fig3.frame           = 'panel';
 
+    % Sampling error: the model is symmetric in azimuth, so a difference
+    % between mirrored cells is noise. Steering range only (+/-60, -10 to 0 deg).
+    iAz = find(abs(azGrid) <= 60); iEl = find(elGrid >= -10 & elGrid <= 0);
+    assertTrue(isequal(azGrid, -flip(azGrid)), 'azimuth grid isn''t symmetric');
+    nums.symmetry.region = 'azimuth 0 to 60 deg against 0 to -60 deg, elevation -10 to 0 deg, panel frame';
+    for p = [50 95]
+        m = pm.values(iAz, iEl, abs(pm.percentiles - p) < 1e-9);
+        d = m - flip(m, 1); d = d(azGrid(iAz) > 0, :);
+        s = sprintf('p%d', p);
+        nums.symmetry.(s).maxAbsDiff_dB = max(abs(d(:)));
+        nums.symmetry.(s).rmsDiff_dB    = sqrt(mean(d(:) .^ 2));
+        nums.symmetry.(s).p95AbsDiff_dB = prctileNearest(abs(d(:)), 95);
+    end
+    nums.symmetry.p50At44MinusAtNeg44_dB = p50(azGrid == 44, elGrid == 0) - p50(azGrid == -44, elGrid == 0);
+
     f3 = newFig(sty, [6.5 5.0]);
     tl = tiledlayout(f3, 2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
     % EIRP panels in dBm/MHz (dBm per channel minus 10*log10(BW)).
@@ -384,6 +399,12 @@ function v = getOpt(s, name, dflt)
     else
         v = dflt;
     end
+end
+
+function v = prctileNearest(x, p)
+% Nearest-rank percentile (base MATLAB only).
+    x = sort(x(:));
+    v = x(ceil(p / 100 * numel(x)));
 end
 
 function assertTrue(cond, msg, varargin)
