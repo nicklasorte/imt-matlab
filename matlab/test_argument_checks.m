@@ -3,7 +3,7 @@ function results = test_argument_checks()
 %   Each input below used to return a value, or a result for another input. The
 %   identifiers come from MATLAB R2025b.
     addpath(fileparts(mfilename('fullpath')));
-    results = runCheckBlocks(mfilename, {@numbers, @grids, @structsAndText, @settingNames, @power, @stillValid});
+    results = runCheckBlocks(mfilename, {@numbers, @grids, @structsAndText, @settingNames, @moreSettingNames, @power, @stillValid});
 end
 
 function r = expect(r, label, id, varargin)
@@ -117,6 +117,43 @@ function r = settingNames(r)
         '  and the wrapper passes both functions their settings');
     off = cellfun(@(f) thrownId(@() f(struct('enable', true))), fcn(1:3), 'UniformOutput', false);
     r = recordCheck(r, all(strcmp(off, '')), '  and so is .enable, which the runner passes on');
+end
+
+function r = moreSettingNames(r)
+% The same check in nine more functions. Each row: function, call, two misspelled
+% settings, and the names that the code reads.
+    b = struct('steerAzDeg', 0, 'steerElDeg', -5); s = imtAasSingleSectorParams(); bs = get_default_bs();
+    ue = sample_ue_positions_in_sector(bs, [], 1, 1); g = struct('azGridDeg', 0, 'elGridDeg', -5);
+    raw = struct('rawSteerAzDeg', 0, 'rawSteerElDeg', -20);
+    st = struct('max_dBm', 70, 'mean_dBm', 60, 'azGrid', 0, 'elGrid', -5);
+    off = imtAasEpreOffsets(); res = struct('metadata', struct());
+    mc = struct('azGridDeg', 0, 'elGridDeg', -5, 'numSnapshots', 1); cdf = struct('percentiles', 95, 'percentileEirpDbm', 70);
+    c = {'imtAasSubbandEnvelope', @(o) imtAasSubbandEnvelope(0, -5, b, [], o), {'subbandMhz', 'bandwidth'}, 'cfg', 5; ...
+        'compute_eirp_grid', @(o) compute_eirp_grid(bs, ue, g, [], o), {'splitSectorpower', 'split'}, 'opts', 1; ...
+        'imtAasSsbOption', @(o) imtAasSsbOption(0, -5, [], [], st, o), {'coarseconf', 'elTiers'}, 'ssbOpts', 7; ...
+        'imtAasSampleUePositions', @(o) imtAasSampleUePositions(1, s, o), {'Seed', 'range_m'}, 'opts', 4; ...
+        'imtAasApplyBeamLimits', @(o) imtAasApplyBeamLimits(raw, s, o), {'clampelevation', 'clampEl'}, 'limitOpts', 1; ...
+        'imtAasApplyEpreEnvelope', @(o) imtAasApplyEpreEnvelope(st, off, o), {'Percentiles', 'sweepEnvelope'}, 'applyOpts', 3; ...
+        'imtAasLoadExternalBeamset', @(o) imtAasLoadExternalBeamset('no_such.mat', o), {'usecache', 'checksum'}, 'opts', 8; ...
+        'imtAasAssumptionsTable', @(o) imtAasAssumptionsTable(res, o), {'Print', 'csv'}, 'opts', 3; ...
+        'plot_or_export_results', @(o) plot_or_export_results(mc, cdf, o), {'saveplot', 'csv'}, 'opts', 6};
+    for k = 1:size(c, 1)
+        r = expect(r, [c{k, 1} ': a misspelled setting is an error'], [c{k, 1} ':unknownOption'], ...
+            @() c{k, 2}(struct(c{k, 3}{1}, 1)), @() c{k, 2}(struct(c{k, 3}{2}, 1)));
+        code = regexprep(string(fileread(which(c{k, 1}))), '(?m)^\s*%.*$', '');
+        names = regexp(code, "(?:getf|getOpt|getLogicalOpt|isfield)\(" + c{k, 4} + ", *'(\w+)'", 'tokens');
+        all_ = imtFieldNames(unique([names{:}])); n = numel(fieldnames(all_));
+        if isfield(all_, 'print'), all_.print = false; end
+        id = thrownId(@() c{k, 2}(all_));
+        if k == 7, want = 'imtAasLoadExternalBeamset:fileNotFound'; else, want = ''; end   % past the name check
+        r = recordCheck(r, n == c{k, 5} && strcmp(id, want), ...
+            sprintf('  and its %d settings are accepted (found %d, "%s")', c{k, 5}, n, id));
+        want = [c{k, 1} ':invalidOpts'];
+        if k <= 2, want = 'mustBeStructOrEmpty:type'; end
+        r = expect(r, '  and a settings input that isn''t a struct is an error', want, @() c{k, 2}('abc'), @() c{k, 2}(7));
+    end
+    r = recordCheck(r, strcmp(thrownId(@() imtAasSsbOption(0, -5, [], [], st, struct('enable', true))), ''), ...
+        'imtAasSsbOption accepts .enable, which the runner passes on');
 end
 
 function s = imtFieldNames(names)
