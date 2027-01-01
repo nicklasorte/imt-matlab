@@ -59,7 +59,7 @@ function r = badCells(r)
         'A misspelled input, the input it leaves out, and a repeated input are in one message');
     f = fullfile(d, 'err.xlsx'); copyfile(base, f);
     row = find(names == "az_step_deg");                            % an optional input, so a blank would be the default
-    writecell({'=NA()'}, f, 'Sheet', 'Run', 'Range', sprintf('B%d', row), 'AutoFitWidth', false);
+    writecell({'x'}, f, 'Sheet', 'Run', 'Range', sprintf('B%d', row));
     makeErrorCell(f, sprintf('B%d', row));
     [~, msg] = thrown(@() imtStudyReadWorkbook(f));
     r = recordCheck(r, contains(msg, sprintf('Run!B%d', row)) && contains(msg, 'Excel error'), 'An Excel error isn''t read as a blank');
@@ -69,9 +69,10 @@ function makeErrorCell(f, ref)
 % Turn a text cell into an Excel #N/A cell, which writecell can't write.
     t = tempname; unzip(f, t); c = onCleanup(@() rmdir(t, 's')); %#ok<NASGU>
     p = fullfile(t, 'xl', 'worksheets', 'sheet1.xml'); x = fileread(p);
-    [x1, n] = deal(regexprep(x, ['<c r="' ref '"[^>]*>.*?</c>'], ['<c r="' ref '" t="e"><v>#N/A</v></c>'], 'once'), 1); %#ok<ASGLU>
+    x1 = regexprep(x, ['<c r="' ref '"[^>]*>.*?</c>'], ['<c r="' ref '" t="e"><v>#N/A</v></c>'], 'once');
     assert(~strcmp(x, x1)); fid = fopen(p, 'w'); fwrite(fid, unicode2native(x1, 'UTF-8')); fclose(fid);
-    zip([f '.zip'], '*', t); movefile([f '.zip'], f);
+    k = dir(t); k = {k(~ismember({k.name}, {'.', '..'})).name};
+    zip([f '.zip'], k, t); movefile([f '.zip'], f);
 end
 
 function r = smallRun(r)
