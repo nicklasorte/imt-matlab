@@ -778,6 +778,12 @@ cross-check is deferred). See `docs/PLAN_2p7GHz_band_option.md`,
 `test_runR23AasEirpCdfGrid_band2p7`, and
 `test_runR23AasEirpCdfGrid_band2p7_overrides`.
 
+### Recreate the 10,000-draw study
+
+To run the 2.7 GHz and 4.4-4.94 GHz heatmaps with one script and two Excel
+workbooks, see [`recreate_study`](recreate_study/README.md). The script downloads
+this code, runs the tests, and compares your results with the study.
+
 ### Baseline macro-cell heatmap in dBm/MHz
 
 `examples/runBand2p7MacroBaseline.m` runs the 2.7 GHz macro baseline (the

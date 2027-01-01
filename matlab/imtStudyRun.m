@@ -46,8 +46,8 @@ function out = imtStudyRun(opts)
     if ~isempty(in.narrowband_mhz), o.subband = struct('subbandMHz', in.narrowband_mhz); end
 
     % ---- the job: a one-draw run on a small grid resolves every value -----
-    small = o; small.numMc = 1; %#ok<NASGU> used in evalc
-    small.azGridDeg = [-60 0 60]; small.elGridDeg = [-10 0]; small.percentiles = 50;
+    small = o; small.numMc = 1; small.azGridDeg = [-60 0 60];
+    small.elGridDeg = [-10 0]; small.percentiles = 50; %#ok<STRNU> used in evalc
     [~, r1] = evalc('runR23AasEirpCdfGrid(small)'); md = r1.metadata; off = imtAasPer1MHzDb(r1);
     job = {'center_frequency_mhz', md.frequencyMHz; 'channel_mhz', md.bandwidthMHz; 'sector_eirp_dbm_mhz', md.sectorEirpDbm - off; ...
         'beam_eirp_dbm_mhz', md.perBeamPeakEirpDbm - off; 'peak_gain_dbi', md.aasGeometry.calculatedAntennaGainDbi; ...
