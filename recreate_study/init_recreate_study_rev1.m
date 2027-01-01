@@ -36,7 +36,7 @@ runs_to_do=1:2;              %%%%%%%%1 for 2.7 GHz only, 2 for 4.4-4.94 GHz only
 check_only=false;            %%%%%%%%true: check the workbooks, print the jobs, and stop. No tests and no runs
 run_tests=true;              %%%%%%%%true: run the tests of the code first, and stop if one fails. They run one time for each code version
 compute_threads=1;           %%%%%%%%Processor cores for the calculation. The study used 1
-code_version='d523eafed6941f1ff0d1ac1af4c3d2f2aa60b948';   %%%%%%%%The imt-matlab commit that this was tested with. 'main' is the newest code
+code_version='4a8717f4ab694e1c8e001813e31e5b4a257b796d';   %%%%%%%%The imt-matlab commit that this was tested with. 'main' is the newest code
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%Download the code
