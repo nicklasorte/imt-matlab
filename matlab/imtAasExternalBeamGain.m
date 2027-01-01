@@ -63,7 +63,7 @@ function [compositeGainDbi, sel] = imtAasExternalBeamGain(azGridDeg, ...
 %       STEERAZDEG, STEERELDEG  real finite scalars [deg], panel frame.
 %       BEAMSET               struct from imtAasLoadExternalBeamset with
 %                             .type = 'patterns'.
-%       OPTS                  optional struct:
+%       OPTS                  optional struct. Any other field is an error:
 %                               mode  'exhaustive' (default) | 'nearestPeak'
 %
 %   OUTPUTS:
@@ -81,6 +81,8 @@ function [compositeGainDbi, sel] = imtAasExternalBeamGain(azGridDeg, ...
 %       imtAasExternalBeamGain:unsupportedType
 %       imtAasExternalBeamGain:invalidSteer
 %       imtAasExternalBeamGain:invalidMode
+%       imtAasExternalBeamGain:invalidOpts
+%       imtAasExternalBeamGain:unknownOption
 %
 %   See also imtAasLoadExternalBeamset, imtAasCompositeGain,
 %   imt_aas_codebook_select.
@@ -93,6 +95,11 @@ function [compositeGainDbi, sel] = imtAasExternalBeamGain(azGridDeg, ...
     if nargin < 6 || isempty(opts)
         opts = struct();
     end
+    if ~isstruct(opts)
+        error('imtAasExternalBeamGain:invalidOpts', ...
+            'OPTS must be a struct (or [] for defaults).');
+    end
+    imtAasCheckOptionNames(opts, {'mode'}, 'imtAasExternalBeamGain');
 
     validateBeamset(beamset);
     mode = resolveMode(opts);
@@ -194,7 +201,7 @@ end
 
 function mode = resolveMode(opts)
     mode = 'exhaustive';
-    if isstruct(opts) && isfield(opts, 'mode') && ~isempty(opts.mode)
+    if isfield(opts, 'mode') && ~isempty(opts.mode)
         mode = opts.mode;
     end
     if isstring(mode) && isscalar(mode)

@@ -35,7 +35,8 @@ function sel = imt_aas_codebook_select(steerAzDeg, steerElDeg, params, opts)
 %       PARAMS      imtAasDefaultParams()-shaped struct (default if [] /
 %                   omitted). Reads numColumns, numRows,
 %                   hSpacingWavelengths, vSubarraySpacingWavelengths.
-%       OPTS        optional struct:
+%       OPTS        optional struct. Any other field is an error
+%                   (unknownOption):
 %                       mode         'nearest' (default) or 'exhaustive'.
 %                                    'exhaustive' evaluates the exact
 %                                    Dirichlet product over all MH x MV
@@ -90,6 +91,8 @@ function sel = imt_aas_codebook_select(steerAzDeg, steerElDeg, params, opts)
         error('imt_aas_codebook_select:invalidOpts', ...
             'OPTS must be a struct (or [] for defaults).');
     end
+    gridNames = {'oversampleH', 'oversampleV'};              % imt_aas_dft_codebook
+    imtAasCheckOptionNames(opts, [{'mode'}, gridNames], 'imt_aas_codebook_select');
 
     validateSteerAngle(steerAzDeg, -180, 180, 'steerAzDeg');
     validateSteerAngle(steerElDeg,  -90,  90, 'steerElDeg');
@@ -112,7 +115,7 @@ function sel = imt_aas_codebook_select(steerAzDeg, steerElDeg, params, opts)
             mode);
     end
 
-    cb = imt_aas_dft_codebook(params, opts);
+    cb = imt_aas_dft_codebook(params, rmfield(opts, setdiff(fieldnames(opts), gridNames)));
     N_H = cb.NH;
     N_V = cb.NV;
     MH  = cb.MH;

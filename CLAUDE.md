@@ -546,7 +546,7 @@ so that `[]` still means the default. Use `mustBe*` validators, not a class
 declaration, because a class converts the value. Leave an argument unchecked in
 the block when the body already checks it, so that its error identifier stays.
 Use `mustBeStructOrEmpty` for a settings struct, and `imtAasCheckOptionNames` for its
-field names. The runner and 15 functions use it; when you add a setting to one of
+field names. The runner and 21 functions use it; when you add a setting to one of
 them, add it to its list, and to the list of any caller that passes it on.
 
 ## Angle conventions (matched to pycraf and M.2101)

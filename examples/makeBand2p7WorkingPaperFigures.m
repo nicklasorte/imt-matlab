@@ -20,7 +20,7 @@ function figs = makeBand2p7WorkingPaperFigures(opts)
 %       Figure 4  Gain-envelope CDF at two grid cells (panel frame)
 %       Figure 5  50th-percentile gain-envelope heatmap (panel frame)
 %
-%   OPTS (all optional):
+%   OPTS (all optional; any other field is an error, unknownOption):
 %       .numMc    Monte Carlo snapshots. Default 2000 (rev 34). Use a small
 %                 value for a smoke run; the JSON records the value used.
 %       .outDir   Output folder. Default docs/figures/2p7ghz in the repo.
@@ -42,6 +42,8 @@ function figs = makeBand2p7WorkingPaperFigures(opts)
     arguments
         opts struct = struct()
     end
+    imtAasCheckOptionNames(opts, {'numMc', 'outDir', 'result', 'seed'}, ...
+        'makeBand2p7WorkingPaperFigures');
 
     repoRoot = fileparts(fileparts(mfilename('fullpath')));
     numMc  = getOpt(opts, 'numMc', 2000);

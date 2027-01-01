@@ -25,7 +25,7 @@ function plot_eirp_heatmap_steps(opts)
 %
 %   All EIRP values are in dBm per 1 MHz.
 %
-%   OPTS (all optional):
+%   OPTS (all optional; any other field is an error, unknownOption):
 %       .result       out struct from a previous runR23AasEirpCdfGrid run.
 %                     When supplied, panel (4) and the observation grid are
 %                     taken from it and the 10k baseline is NOT re-run. The
@@ -63,6 +63,8 @@ function plot_eirp_heatmap_steps(opts)
         error('plot_eirp_heatmap_steps:invalidOpts', ...
             'OPTS must be a struct (or omitted).');
     end
+    imtAasCheckOptionNames(opts, {'result', 'percentile', 'outFile', 'demoRadiusM', 'demoAzDeg', ...
+        'bsHeightM', 'ueHeightM', 'elClampDeg', 'eirpClim'}, 'plot_eirp_heatmap_steps');
 
     pctWanted  = getOpt(opts, 'percentile', 50);
     outFile    = getOpt(opts, 'outFile', fullfile(pwd, 'eirp_heatmap_steps.png'));

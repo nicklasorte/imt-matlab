@@ -15,7 +15,8 @@ function out = estimate_r23_mvp_cube_memory(numAz, numEl, numSnapshots, opts)
 %       numAz         number of azimuth grid points
 %       numEl         number of elevation grid points
 %       numSnapshots  number of Monte Carlo snapshots stored
-%       opts          optional struct:
+%       opts          optional struct. Any other field is an error
+%                     (unknownOption):
 %           .numUes                     UEs per snapshot (default 3).
 %           .perSnapshotMetadataBytes   bytes for one entry of
 %                                       perSnapshotBeams + perSnapshotUes.
@@ -60,6 +61,12 @@ function out = estimate_r23_mvp_cube_memory(numAz, numEl, numSnapshots, opts)
     if nargin < 4 || isempty(opts)
         opts = struct();
     end
+    if ~isstruct(opts)
+        error('estimate_r23_mvp_cube_memory:invalidOpts', ...
+            'OPTS must be a struct (or [] for defaults).');
+    end
+    imtAasCheckOptionNames(opts, {'numUes', 'perSnapshotMetadataBytes', 'largeThresholdMiB', ...
+        'verbose'}, 'estimate_r23_mvp_cube_memory');
 
     validateScalarPositive(numAz,        'numAz');
     validateScalarPositive(numEl,        'numEl');

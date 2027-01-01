@@ -56,7 +56,8 @@ function cb = imt_aas_dft_codebook(params, opts)
 %   Inputs:
 %       PARAMS  imtAasDefaultParams()-shaped struct (default if [] /
 %               omitted). Reads numColumns (N_H) and numRows (N_V).
-%       OPTS    optional struct:
+%       OPTS    optional struct. Any other field is an error
+%               (unknownOption):
 %                   oversampleH    O_H, positive integer (default 4; 1
 %                                  when N_H = 1)
 %                   oversampleV    O_V, positive integer (default 4; 1
@@ -101,6 +102,8 @@ function cb = imt_aas_dft_codebook(params, opts)
         error('imt_aas_dft_codebook:invalidOpts', ...
             'OPTS must be a struct (or [] for defaults).');
     end
+    imtAasCheckOptionNames(opts, {'oversampleH', 'oversampleV', 'returnWeights'}, ...
+        'imt_aas_dft_codebook');
 
     N_H = params.numColumns;
     N_V = params.numRows;
