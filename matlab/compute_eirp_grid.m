@@ -24,7 +24,8 @@ function out = compute_eirp_grid(bs, uePositions, gridPoints, params, opts)
 %       UEPOSITIONS  struct from sample_ue_positions_in_sector.
 %       GRIDPOINTS   struct with .azGridDeg / .elGridDeg vectors [deg].
 %       PARAMS       optional struct from get_r23_aas_params.
-%       OPTS         optional struct:
+%       OPTS         optional struct. Any other field is an error
+%                    (unknownOption):
 %                       .splitSectorPower  default true (R23 power split)
 %
 %   Output struct fields:
@@ -67,6 +68,7 @@ function out = compute_eirp_grid(bs, uePositions, gridPoints, params, opts)
     if nargin < 5 || isempty(opts)
         opts = struct();
     end
+    imtAasCheckOptionNames(opts, {'splitSectorPower'}, 'compute_eirp_grid');
     if isfield(opts, 'splitSectorPower') && ~isempty(opts.splitSectorPower)
         splitSectorPower = logical(opts.splitSectorPower);
     else

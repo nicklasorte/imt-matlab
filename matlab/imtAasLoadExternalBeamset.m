@@ -94,6 +94,7 @@ function beamset = imtAasLoadExternalBeamset(filePath, opts)
 %       imtAasLoadExternalBeamset:invalidPath
 %       imtAasLoadExternalBeamset:fileNotFound
 %       imtAasLoadExternalBeamset:invalidOpts
+%       imtAasLoadExternalBeamset:unknownOption
 %       imtAasLoadExternalBeamset:loadFailed
 %       imtAasLoadExternalBeamset:unknownLayout
 %       imtAasLoadExternalBeamset:invalidDimensions
@@ -119,6 +120,9 @@ function beamset = imtAasLoadExternalBeamset(filePath, opts)
         error('imtAasLoadExternalBeamset:invalidOpts', ...
             'opts must be a scalar struct (or [] / omitted).');
     end
+    imtAasCheckOptionNames(opts, {'allowTiltMetadata', 'cachePath', 'computeChecksum', ...
+        'geometry', 'requireGeometryMatch', 'useCache', 'validateEnvelope', 'verbose'}, ...
+        'imtAasLoadExternalBeamset');
 
     validateEnv  = getLogicalOpt(opts, 'validateEnvelope', true);
     doChecksum   = getLogicalOpt(opts, 'computeChecksum',  true);

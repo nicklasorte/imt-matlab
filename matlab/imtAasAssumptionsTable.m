@@ -37,7 +37,7 @@ function T = imtAasAssumptionsTable(result, opts)
 %   apply it. The time-weighted (SSB) group only appears when
 %   RESULT.metadata.includesSsbSweep is true.
 %
-%   OPTS (struct, all optional):
+%   OPTS (struct, all optional; any other field is an error, unknownOption):
 %       .print        logical, default true. Pretty-print the grouped table
 %                     to the console with a header line stating the model and
 %                     commit SHA.
@@ -67,9 +67,14 @@ function T = imtAasAssumptionsTable(result, opts)
         error('imtAasAssumptionsTable:invalidResult', ...
             'RESULT must be the struct returned by runR23AasEirpCdfGrid.');
     end
-    if nargin < 2 || isempty(opts) || ~isstruct(opts)
+    if nargin < 2 || isempty(opts)
         opts = struct();
     end
+    if ~isstruct(opts)
+        error('imtAasAssumptionsTable:invalidOpts', ...
+            'OPTS must be a struct (or [] for defaults).');
+    end
+    imtAasCheckOptionNames(opts, {'print', 'markdownPath', 'csvPath'}, 'imtAasAssumptionsTable');
     doPrint      = getf(opts, 'print',        true);
     markdownPath = getf(opts, 'markdownPath', '');
     csvPath      = getf(opts, 'csvPath',      '');

@@ -63,7 +63,8 @@ function result = imtAasSubbandEnvelope(azGridDeg, elGridDeg, beams, params, cfg
 %                             EPRE is forced).
 %       PARAMS                imtAasDefaultParams-shaped struct (default
 %                             imtAasDefaultParams()).
-%       CFG                   optional struct:
+%       CFG                   optional struct. Any other field is an error
+%                             (unknownOption):
 %                               .subbandMHz   victim reference bandwidth
 %                                             [MHz], 0 < x <= bandwidthMHz
 %                                             (default 1).
@@ -75,6 +76,9 @@ function result = imtAasSubbandEnvelope(azGridDeg, elGridDeg, beams, params, cfg
 %                                             EIRP grid normalizes to [dBi]
 %                                             (default params.peakGainDbi);
 %                                             reference / config only.
+%                               .beamPrep     optional imtAasBeamGridPrep
+%                                             output for the same grid and
+%                                             params (faster, same result).
 %
 %   Output RESULT struct:
 %       .perSubbandDensityEnvelope_dBmPerMHz  Naz x Nel [dBm / MHz]
@@ -113,9 +117,11 @@ function result = imtAasSubbandEnvelope(azGridDeg, elGridDeg, beams, params, cfg
     if nargin < 4 || isempty(params)
         params = imtAasDefaultParams();
     end
-    if nargin < 5 || isempty(cfg) || ~isstruct(cfg)
+    if nargin < 5 || isempty(cfg)
         cfg = struct();
     end
+    imtAasCheckOptionNames(cfg, {'subbandMHz', 'bandwidthMHz', 'sectorEirpDbm', ...
+        'peakCompositeGainDbi', 'beamPrep'}, 'imtAasSubbandEnvelope');
 
     % ---- resolve config ---------------------------------------------
     bandwidthMHz = getf(cfg, 'bandwidthMHz', double(params.bandwidthMHz));

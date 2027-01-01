@@ -13,7 +13,8 @@ function ue = imtAasSampleUePositions(N, sector, opts)
 %   Inputs:
 %       N       positive integer scalar (number of UEs).
 %       SECTOR  optional sector struct (default imtAasSingleSectorParams()).
-%       OPTS    optional struct with fields:
+%       OPTS    optional struct. Any other field is an error
+%               (unknownOption):
 %                 .seed         optional RNG seed (any rng() seed).
 %                               If provided, the global RNG state is saved
 %                               before seeding and restored on return so
@@ -54,6 +55,12 @@ function ue = imtAasSampleUePositions(N, sector, opts)
     if nargin < 3 || isempty(opts)
         opts = struct();
     end
+    if ~isstruct(opts)
+        error('imtAasSampleUePositions:invalidOpts', ...
+            'OPTS must be a struct (or [] for defaults).');
+    end
+    imtAasCheckOptionNames(opts, {'seed', 'azRelDeg', 'r_m', 'ueHeight_m'}, ...
+        'imtAasSampleUePositions');
 
     azLim  = sector.azLimitsDeg;
     rMin   = sector.minUeDistance_m;

@@ -13,7 +13,8 @@ function beam = imtAasApplyBeamLimits(beam, sector, limitOpts)
 %       BEAM      struct produced by imtAasUeToBeamAngles (must have
 %                 rawSteerAzDeg / rawSteerElDeg fields).
 %       SECTOR    optional sector struct; if omitted, BEAM.sector is used.
-%       LIMITOPTS optional struct. Recognised fields:
+%       LIMITOPTS optional struct. Any other field is an error
+%                 (unknownOption). Recognised fields:
 %                   .clampElevation  logical (default true). When true the
 %                                    elevation steering is clamped to the
 %                                    nominal SECTOR.elLimitsDeg vertical-
@@ -57,6 +58,11 @@ function beam = imtAasApplyBeamLimits(beam, sector, limitOpts)
     if nargin < 3 || isempty(limitOpts)
         limitOpts = struct();
     end
+    if ~isstruct(limitOpts)
+        error('imtAasApplyBeamLimits:invalidOpts', ...
+            'LIMITOPTS must be a struct (or [] for defaults).');
+    end
+    imtAasCheckOptionNames(limitOpts, {'clampElevation'}, 'imtAasApplyBeamLimits');
     if isfield(limitOpts, 'clampElevation') && ~isempty(limitOpts.clampElevation)
         clampElevation = logical(limitOpts.clampElevation);
     else

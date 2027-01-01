@@ -27,6 +27,8 @@ function result = imtAasSsbOption(azGridDeg, elGridDeg, params, sector, stats, s
 %                   legacy numSSB and the frame ssb.L fields, and
 %                   PARAMS.bandwidthMHz into channelBandwidth_MHz.
 %
+%   .enable is accepted and ignored. Any other field is an error (unknownOption).
+%
 %   For tier t the azimuth centres are spread uniformly across the sweep:
 %       azCentres = azRange(1) + ((1:k) - 0.5) * (diff(azRange) / k)
 %   with k = coarseConf(t) and elevation elTiersDeg(t), concatenated over
@@ -52,9 +54,15 @@ function result = imtAasSsbOption(azGridDeg, elGridDeg, params, sector, stats, s
 %   See also: imtAasSectorEirpGridFromBeams, imtAasTimeWeightedGrid,
 %             imtAasDlFrameTimeBudget, runR23AasEirpCdfGrid.
 
-    if nargin < 6 || isempty(ssbOpts) || ~isstruct(ssbOpts)
+    if nargin < 6 || isempty(ssbOpts)
         ssbOpts = struct();
     end
+    if ~isstruct(ssbOpts)
+        error('imtAasSsbOption:invalidOpts', ...
+            'SSBOPTS must be a struct (or [] for defaults).');
+    end
+    imtAasCheckOptionNames(ssbOpts, {'enable', 'azPointsDeg', 'azRangeDeg', 'coarseConf', ...
+        'elPointsDeg', 'elTiersDeg', 'splitSectorPower', 'timeBudget'}, 'imtAasSsbOption');
     if nargin < 4 || isempty(sector)
         sector = imtAasSingleSectorParams();
     end

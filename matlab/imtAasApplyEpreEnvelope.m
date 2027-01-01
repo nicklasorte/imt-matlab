@@ -41,7 +41,8 @@ function result = imtAasApplyEpreEnvelope(stats, offsets, applyOpts)
 %   sweepEnvelope + csirsOffsetDb; otherwise only the scalar offset is
 %   surfaced and the CSI-RS-class envelope is [].
 %
-%   APPLYOPTS fields (all optional):
+%   APPLYOPTS fields (all optional; any other field is an error,
+%   unknownOption):
 %     .percentiles         percentile vector for the per-RE-envelope
 %                          percentile maps. When present (and non-empty),
 %                          eirp_percentile_maps is re-run on a COPY of STATS
@@ -53,6 +54,7 @@ function result = imtAasApplyEpreEnvelope(stats, offsets, applyOpts)
 %     .sweepEnvelope_dBm   Naz x Nel sweep-class EIRP envelope [dBm] (e.g.
 %                          out.ssb.envelope_dBm). When present, the CSI-RS-
 %                          class envelope csirsClassEnvelope_dBm is computed.
+%     .sectorEirpDbm       sector peak EIRP [dBm], used only in .notes.
 %
 %   Output RESULT struct:
 %     .dmrsBoostDb              [dB] passthrough
@@ -72,9 +74,15 @@ function result = imtAasApplyEpreEnvelope(stats, offsets, applyOpts)
         error('imtAasApplyEpreEnvelope:badOffsets', ...
             'OFFSETS must be the struct returned by imtAasEpreOffsets.');
     end
-    if nargin < 3 || isempty(applyOpts) || ~isstruct(applyOpts)
+    if nargin < 3 || isempty(applyOpts)
         applyOpts = struct();
     end
+    if ~isstruct(applyOpts)
+        error('imtAasApplyEpreEnvelope:invalidOpts', ...
+            'APPLYOPTS must be a struct (or [] for defaults).');
+    end
+    imtAasCheckOptionNames(applyOpts, {'percentiles', 'sweepEnvelope_dBm', 'sectorEirpDbm'}, ...
+        'imtAasApplyEpreEnvelope');
     if ~isstruct(stats) || ~isfield(stats, 'max_dBm')
         error('imtAasApplyEpreEnvelope:badStats', ...
             'STATS must be the streaming aggregator (with field max_dBm).');

@@ -11,7 +11,8 @@ function out = plot_or_export_results(mcOut, cdfOut, opts)
 %   Inputs:
 %       MCOUT   struct from run_monte_carlo_snapshots.
 %       CDFOUT  struct from compute_cdf_per_grid_point.
-%       OPTS    optional struct:
+%       OPTS    optional struct. Any other field is an error
+%               (unknownOption):
 %                 .savePlot        default false
 %                 .plotPath        default './single_sector_eirp_p95.png'
 %                 .saveCsv         default false
@@ -39,6 +40,12 @@ function out = plot_or_export_results(mcOut, cdfOut, opts)
     if nargin < 3 || isempty(opts)
         opts = struct();
     end
+    if ~isstruct(opts)
+        error('plot_or_export_results:invalidOpts', ...
+            'OPTS must be a struct (or [] for defaults).');
+    end
+    imtAasCheckOptionNames(opts, {'savePlot', 'plotPath', 'saveCsv', 'csvPath', 'show', ...
+        'plotPercentile'}, 'plot_or_export_results');
 
     opts.savePlot       = getOpt(opts, 'savePlot',       false);
     opts.plotPath       = getOpt(opts, 'plotPath',       fullfile(pwd, ...
