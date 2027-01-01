@@ -126,11 +126,13 @@ if self_check && ~check_only
         mkdir(self_folder)
     end
     self_ok=true;
+    old_threads=maxNumCompThreads(compute_threads);
     for run_idx=runs_to_do
         self_result=imtStudyRun('workbook',fullfile(folder1,strrep(excel_files{run_idx},'study_','self_check_')), ...
             'rev_number',rev_numbers(run_idx),'folder',self_folder,'code_version',code_version);
         self_ok=self_ok && ~isempty(self_result.compare) && all(self_result.compare.ok);
     end
+    maxNumCompThreads(old_threads);
     disp(strcat('Total Minutes:',num2str(minutes(datetime('now')-top_start_clock))))
     if self_ok
         disp('Matches the study')
