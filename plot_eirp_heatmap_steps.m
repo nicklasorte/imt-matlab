@@ -34,7 +34,8 @@ function plot_eirp_heatmap_steps(opts)
 %       .percentile   percentile for panel (4). Default 50. Must be a
 %                     member of result.percentileMaps.percentiles.
 %       .outFile      output PNG path. Default 'eirp_heatmap_steps.png'
-%                     in the current folder. '' -> no export.
+%                     in the current folder. '' writes no image; [] means
+%                     the default.
 %       .demoRadiusM  1x3 UE ground ranges for the demo snapshot [m].
 %                     Default [60 150 380] (urban macro), or 0.15, 0.375,
 %                     and 0.95 of the cell radius of the result.
@@ -68,6 +69,10 @@ function plot_eirp_heatmap_steps(opts)
 
     pctWanted  = getOpt(opts, 'percentile', 50);
     outFile    = getOpt(opts, 'outFile', fullfile(pwd, 'eirp_heatmap_steps.png'));
+    if isfield(opts, 'outFile') && (ischar(opts.outFile) || isstring(opts.outFile)) ...
+            && all(strlength(opts.outFile) == 0)
+        outFile = '';                                % no export; [] is the default file
+    end
     azDemo     = getOpt(opts, 'demoAzDeg',  [-35 8 44]);
     elClamp    = getOpt(opts, 'elClampDeg', [-10 0]);
 
