@@ -517,6 +517,18 @@ untracked local scripts; `imt_fix_entry_scripts` converts CRLF and lists
 the path lines. `.gitattributes` forces LF on checkout.
 `test_entry_script_setup` covers all of this. Do not loosen RT-11/RT-45.
 
+## Study workbooks and `recreate_study/`
+
+`imtStudyInputs` lists every workbook input, and the reader, the maker, and the
+README sheet all use it. `imtStudyRun` reads one workbook, runs it, and writes
+`runs/Rev<N>/`. It never replaces a finished Rev folder.
+
+`recreate_study/init_recreate_study_rev1.m` downloads the repo at the commit in
+`code_version`. That commit must be on `main`, and its own suite must pass,
+because the script runs it. To move the pin: commit the code, set `code_version`
+to that commit, run `make_recreate_study_files`, and commit again. Merge with a
+fast-forward or a merge commit. A squash or rebase removes the pinned commit.
+
 ## Input validation (fail closed)
 
 `runR23AasEirpCdfGrid` errors on an unknown flat option name
