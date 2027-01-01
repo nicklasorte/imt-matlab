@@ -46,7 +46,8 @@ function out = imtStudyRun(opts)
     if ~isempty(in.narrowband_mhz), o.subband = struct('subbandMHz', in.narrowband_mhz); end
 
     % ---- the job: a one-draw run on a small grid resolves every value -----
-    small = o; small.numMc = 1; small.azGridDeg = [-60 0 60]; small.elGridDeg = [-10 0]; small.percentiles = 50;
+    small = o; small.numMc = 1; %#ok<NASGU> used in evalc
+    small.azGridDeg = [-60 0 60]; small.elGridDeg = [-10 0]; small.percentiles = 50;
     [~, r1] = evalc('runR23AasEirpCdfGrid(small)'); md = r1.metadata; off = imtAasPer1MHzDb(r1);
     job = {'center_frequency_mhz', md.frequencyMHz; 'channel_mhz', md.bandwidthMHz; 'sector_eirp_dbm_mhz', md.sectorEirpDbm - off; ...
         'beam_eirp_dbm_mhz', md.perBeamPeakEirpDbm - off; 'peak_gain_dbi', md.aasGeometry.calculatedAntennaGainDbi; ...
@@ -77,7 +78,11 @@ function out = imtStudyRun(opts)
         s = load(out.files.result, 'result'); result = s.result; out.reused = true;
     else
         if ~isfolder(d), mkdir(d); end
+        % 0.01 and 99.99 are kept to match the study. The warning about them
+        % isn't useful here: neither goes in the CSV file or the summary.
+        w = warning('off', 'eirp_percentile_maps:tailPercentile'); restore = onCleanup(@() warning(w));
         result = runR23AasEirpCdfGrid(o);
+        clear restore
         if ~strcmp(opts.code_version, ''), result.metadata.repoCommitSha = char(opts.code_version); end
         checkRun(result, in);
     end
@@ -105,7 +110,7 @@ function out = imtStudyRun(opts)
     fprintf('Results: %s\n', d);
 end
 
-function saveRun(file, result, opts) %#ok<INUSD> saved by name
+function saveRun(file, result, opts)
     save(file, 'result', 'opts', '-v7.3');
 end
 

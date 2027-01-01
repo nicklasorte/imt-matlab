@@ -113,7 +113,7 @@ end
 
 function refs = errorCells(file, sheet)
 % Cells with an Excel error. readcell returns them as blanks.
-    d = tempname; unzip(file, d); c = onCleanup(@() rmdir(d, 's')); %#ok<NASGU>
+    d = tempname; unzip(file, d); c = onCleanup(@() rmdir(d, 's'));
     book = fileread(fullfile(d, 'xl', 'workbook.xml')); rels = fileread(fullfile(d, 'xl', '_rels', 'workbook.xml.rels'));
     tag = regexp(book, ['<(?:\w+:)?sheet\s[^>]*name="' char(sheet) '"[^>]*>'], 'match', 'once');
     id  = regexp(tag, 'r:id="([^"]*)"', 'tokens', 'once');

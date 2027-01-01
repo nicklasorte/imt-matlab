@@ -67,7 +67,7 @@ end
 
 function makeErrorCell(f, ref)
 % Turn a text cell into an Excel #N/A cell, which writecell can't write.
-    t = tempname; unzip(f, t); c = onCleanup(@() rmdir(t, 's')); %#ok<NASGU>
+    t = tempname; unzip(f, t); c = onCleanup(@() rmdir(t, 's'));
     p = fullfile(t, 'xl', 'worksheets', 'sheet1.xml'); x = fileread(p);
     x1 = regexprep(x, ['<c r="' ref '"[^>]*>.*?</c>'], ['<c r="' ref '" t="e"><v>#N/A</v></c>'], 'once');
     assert(~strcmp(x, x1)); fid = fopen(p, 'w'); fwrite(fid, unicode2native(x1, 'UTF-8')); fclose(fid);
@@ -112,7 +112,7 @@ function r = sendFolder(r)
     [a, wa] = imtStudyReadWorkbook(fullfile(s, 'study_2p7ghz.xlsx')); [b, wb] = imtStudyReadWorkbook(fullfile(s, 'study_4p4ghz.xlsx'));
     r = recordCheck(r, a.num_draws == 10000 && b.num_draws == 10000 && strcmp(a.band, '2.7ghz') && strcmp(b.band, '4.4-4.94ghz') && ...
         a.seed == 34 && b.seed == 34 && height(wa) > 3 && height(wb) > 3, 'The two study workbooks are valid, with 10,000 draws');
-    t = tempname; n = unzip(fullfile(s, 'recreate_study.zip'), t); c = onCleanup(@() rmdir(t, 's')); %#ok<NASGU>
+    t = tempname; n = unzip(fullfile(s, 'recreate_study.zip'), t); c = onCleanup(@() rmdir(t, 's'));
     same = cellfun(@(f) isequal(bytes(f), bytes(fullfile(s, erase(f, [t filesep])))), n);
     r = recordCheck(r, numel(n) == 3 && all(same), 'The zip file holds the current script and workbooks');
     code = fileread(fullfile(s, 'init_recreate_study_rev1.m'));
@@ -130,5 +130,5 @@ end
 
 function [id, msg] = thrown(f)
     id = ''; msg = '';
-    try, f(); catch err, id = err.identifier; msg = err.message; end
+    try f(); catch err, id = err.identifier; msg = err.message; end
 end
