@@ -1,0 +1,14 @@
+Package version 1, 2027-01-01
+DRAFT//PRE-DECISIONAL
+
+Code: github.com/nicklasorte/imt-matlab at commit 35813993c1e857ba5cd47c7f8e732a2733e8d255
+Study results: commit af8833f, 10,000 draws, seed 34
+Self-check: both bands, 500 draws, seed 34, expected values from commit af8833f
+
+SHA-256 of each file:
+144e364cc8f0c3cb8ae83fb27444b2f2933818518624c712fde88cb7ac2e7891  README.txt
+678b2aea5d5f2ce997ab0efdc198d0bdcf569465ae3bc9c19ede685508614f06  init_recreate_study_rev1.m
+b03084d5cf75927d618a095c9d5309ccaed8c1eca65465f03e5c19aaffe07a1c  study_2p7ghz.xlsx
+a28a782f448b0854343b6fb9ea849b8e8497c8423f121042cf9d3575567ea905  study_4p4ghz.xlsx
+3d906db0270ffc22d054d3fd17937133fe6bec7a4cb4f174fc104bc226627c69  self_check_2p7ghz.xlsx
+2c82aec30ff55cb5000f7705ec16f345157f4139a7dc1b46f11d48771f0a285d  self_check_4p4ghz.xlsx

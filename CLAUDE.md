@@ -526,7 +526,9 @@ README sheet all use it. `imtStudyRun` reads one workbook, runs it, and writes
 `recreate_study/init_recreate_study_rev1.m` downloads the repo at the commit in
 `code_version`. That commit must be on `main`, and its own suite must pass,
 because the script runs it. To move the pin: commit the code, set `code_version`
-to that commit, run `make_recreate_study_files`, and commit again. Merge with a
+to that commit, run `make_recreate_study_files` with the next package version,
+and commit again. Then run the package from an empty folder (`check_only`,
+`self_check`, and the full study) before anyone sends it. Merge with a
 fast-forward or a merge commit. A squash or rebase removes the pinned commit.
 
 ## Input validation (fail closed)

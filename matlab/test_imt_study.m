@@ -114,7 +114,20 @@ function r = sendFolder(r)
         a.seed == 34 && b.seed == 34 && height(wa) > 3 && height(wb) > 3, 'The two study workbooks are valid, with 10,000 draws');
     t = tempname; n = unzip(fullfile(s, 'recreate_study.zip'), t); c = onCleanup(@() rmdir(t, 's'));
     same = cellfun(@(f) isequal(bytes(f), bytes(fullfile(s, erase(f, [t filesep])))), n);
-    r = recordCheck(r, numel(n) == 4 && all(same), 'The zip file holds the current directions, script, and workbooks');
+    r = recordCheck(r, numel(n) == 7 && all(same), 'The zip file holds the seven current files');
+    u = tempname; mkdir(u); c2 = onCleanup(@() rmdir(u, 's')); old = path; c3 = onCleanup(@() path(old)); addpath(s);
+    copyfile(fullfile(s, 'README.txt'), u); copyfile(fullfile(s, 'init_recreate_study_rev1.m'), u);
+    make_recreate_study_files(1, u);
+    w = {'study_2p7ghz.xlsx', 'study_4p4ghz.xlsx', 'self_check_2p7ghz.xlsx', 'self_check_4p4ghz.xlsx'}; same = false(1, 4);
+    for k = 1:4
+        x = @(d, sheet) string(readcell(fullfile(d, w{k}), 'Sheet', sheet));
+        same(k) = all(cellfun(@(q) isequaln(x(s, q), x(u, q)), {'Run', 'Expected', 'README'}));
+    end
+    r = recordCheck(r, all(same), 'The workbooks are what the maker writes');
+    h = @(d) extract(string(fileread(fullfile(d, 'PACKAGE_VERSION.txt'))), regexpPattern('[0-9a-f]{64}  (README|init)\S*'));
+    r = recordCheck(r, numel(h(s)) == 2 && isequal(h(s), h(u)), 'The version file has the hashes of the current script and directions');
+    a = imtStudyReadWorkbook(fullfile(s, w{3})); b = imtStudyReadWorkbook(fullfile(s, w{4}));
+    r = recordCheck(r, a.num_draws == 500 && b.num_draws == 500 && a.seed == 34 && b.seed == 34, 'The self-check workbooks use 500 draws and the same seed');
     code = fileread(fullfile(s, 'init_recreate_study_rev1.m'));
     v = regexp(code, 'code_version=''([0-9a-f]{40})''', 'tokens', 'once');
     r = recordCheck(r, ~isempty(v), 'The script names one full commit');

@@ -7,24 +7,28 @@ One MATLAB script and two Excel workbooks that make the base-station EIRP heatma
 
 ## Files to send
 
-Someone who runs the study needs these three files:
+Send [`recreate_study.zip`](https://github.com/nicklasorte/imt-matlab/raw/main/recreate_study/recreate_study.zip). It holds these files:
 
 | File | Link |
 | --- | --- |
 | MATLAB script | [`init_recreate_study_rev1.m`](https://github.com/nicklasorte/imt-matlab/blob/main/recreate_study/init_recreate_study_rev1.m) |
 | 2.7 GHz inputs | [`study_2p7ghz.xlsx`](https://github.com/nicklasorte/imt-matlab/blob/main/recreate_study/study_2p7ghz.xlsx) |
 | 4.4-4.94 GHz inputs | [`study_4p4ghz.xlsx`](https://github.com/nicklasorte/imt-matlab/blob/main/recreate_study/study_4p4ghz.xlsx) |
-
-To get all three at once with short directions, use [`recreate_study.zip`](https://github.com/nicklasorte/imt-matlab/raw/main/recreate_study/recreate_study.zip).
+| Self-check inputs and expected results | [`self_check_2p7ghz.xlsx`](https://github.com/nicklasorte/imt-matlab/blob/main/recreate_study/self_check_2p7ghz.xlsx), [`self_check_4p4ghz.xlsx`](https://github.com/nicklasorte/imt-matlab/blob/main/recreate_study/self_check_4p4ghz.xlsx) |
+| Directions | [`README.txt`](https://github.com/nicklasorte/imt-matlab/blob/main/recreate_study/README.txt) |
+| Version, code commit, and SHA-256 of each file | [`PACKAGE_VERSION.txt`](https://github.com/nicklasorte/imt-matlab/blob/main/recreate_study/PACKAGE_VERSION.txt) |
 
 It needs MATLAB R2025b, internet access to github.com, about 4 GB of free memory, and 1 GB of free disk space. It needs
 no toolbox, no GitHub account, and no Git.
 
 ## Run it
 
-1. Put `init_recreate_study_rev1.m` and the two workbooks in one folder.
+1. Unzip `recreate_study.zip` into a new folder with a short path, such as `C:\study`. Don't use a network drive.
 1. To check the workbooks first, set `check_only=true` and press **Run**. It takes about a minute after the download.
-1. Set `check_only=false` and press **Run**.
+1. Set `check_only=false` and `self_check=true`, and press **Run**. In about two minutes, it prints `Matches the study` or
+   `Doesn't match the study`. If it doesn't match, stop, and send the Command Window text and `PACKAGE_VERSION.txt` to the
+   person who gave you the package.
+1. Set `self_check=false` and press **Run**. This is the full study.
 
 The script downloads the code, runs its tests (about 15 minutes), and then runs the two workbooks (5 to 15 minutes each
 on one core). If a test fails, it stops before the runs. If you stop it, press **Run** again: it keeps the finished parts.
@@ -70,4 +74,5 @@ For both bands, the highest EIRP in any draw is 64.94 dBm/MHz, and the highest 5
 1. Delete the **Expected** sheet, because your results are then different from the study.
 1. In the script, give the run a new number in `rev_numbers`. A finished results folder is never replaced.
 
-`make_recreate_study_files.m` makes the two workbooks and the zip file. Run it after a change to the script.
+`make_recreate_study_files.m` makes the workbooks, the version file, and the zip file. Run it with the next version number
+after a change to any file in the package.
