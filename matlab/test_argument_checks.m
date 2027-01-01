@@ -3,7 +3,7 @@ function results = test_argument_checks()
 %   Each input below used to return a value, or a result for another input. The
 %   identifiers come from MATLAB R2025b.
     addpath(fileparts(mfilename('fullpath')));
-    results = runCheckBlocks(mfilename, {@numbers, @grids, @structsAndText, @settingNames, @moreSettingNames, @power, @stillValid});
+    results = runCheckBlocks(mfilename, {@numbers, @grids, @structsAndText, @settingNames, @moreSettingNames, @lastSettingNames, @power, @stillValid});
 end
 
 function r = expect(r, label, id, varargin)
@@ -154,6 +154,52 @@ function r = moreSettingNames(r)
     end
     r = recordCheck(r, strcmp(thrownId(@() imtAasSsbOption(0, -5, [], [], st, struct('enable', true))), ''), ...
         'imtAasSsbOption accepts .enable, which the runner passes on');
+end
+
+function r = lastSettingNames(r)
+% The same check in the last six functions that read a settings struct.
+    unk = @(f) [f ':unknownOption']; inv = @(f) [f ':invalidOpts'];
+    f = 'estimate_r23_mvp_cube_memory'; g = @(o) estimate_r23_mvp_cube_memory(2, 2, 2, o);
+    r = expect(r, [f ': a misspelled setting is an error'], unk(f), @() g(struct('numUEs', 9)), @() g(struct('threshold', 9)));
+    r = expect(r, '  and so is a settings input that isn''t a struct', inv(f), @() g('abc'), @() g(7));
+    m = g(struct('numUes', 1, 'perSnapshotMetadataBytes', 100, 'largeThresholdMiB', 1, 'verbose', false));
+    r = recordCheck(r, m.estimatedTotalBytes == 2*2*2*8 + 2*100, '  and its 4 settings work');   % 264 bytes
+
+    f = 'imt_aas_dft_codebook'; g = @(o) imt_aas_dft_codebook([], o);
+    r = expect(r, [f ': a misspelled setting is an error'], unk(f), @() g(struct('oversample', 2)), @() g(struct('mode', 'nearest')));
+    cb = g(struct('oversampleH', 2, 'oversampleV', 1, 'returnWeights', true));
+    r = recordCheck(r, cb.MH == 32 && cb.MV == 8 && isfield(cb, 'weights'), '  and its 3 settings work');   % 2*16 and 1*8
+
+    f = 'imt_aas_codebook_select'; g = @(o) imt_aas_codebook_select(10, -5, [], o);
+    r = expect(r, [f ': a misspelled setting is an error'], unk(f), @() g(struct('Mode', 'nearest')), @() g(struct('returnWeights', true)));
+    s = g(struct('mode', 'exhaustive', 'oversampleH', 2, 'oversampleV', 1));
+    r = recordCheck(r, strcmp(s.mode, 'exhaustive') && s.MH == 32 && s.MV == 8, '  and its 3 settings work');
+
+    f = 'imtAasExternalBeamGain'; az = -180:90:180; el = [-90 0 90]; G = repmat(reshape([10 20], 1, 1, 2), 5, 3);
+    bs = struct('type', 'patterns', 'azDeg', az, 'elDeg', el, 'gainDbi', G, 'gainFloorDbi', -300, 'numBeams', 2, ...
+        'peakGainDbi', [10; 20], 'peakAzDeg', [0; 90], 'peakElDeg', [0; 0]);
+    g = @(o) imtAasExternalBeamGain(0, 0, 0, 0, bs, o);
+    r = expect(r, [f ': a misspelled setting is an error'], unk(f), @() g(struct('Mode', 'nearestPeak')), @() g(struct('rule', 1)));
+    r = expect(r, '  and so is a settings input that isn''t a struct', inv(f), @() g('nearestPeak'), @() g(7));
+    r = recordCheck(r, g(struct('mode', 'nearestPeak')) == 10 && g([]) == 20, '  and its setting works');   % nearest beam, then strongest
+
+    % These two would start a full run, so each call also has a saved result
+    % that stops the function right after the name check.
+    here = fileparts(mfilename('fullpath')); old = addpath(fileparts(here), fullfile(fileparts(here), 'examples'));
+    c = onCleanup(@() path(old)); %#ok<NASGU>
+    bad = struct('sector', struct('none', 1), 'metadata', struct('band', 'none', 'frequencyMHz', 0));
+    f = 'plot_eirp_heatmap_steps'; g = @plot_eirp_heatmap_steps;
+    r = expect(r, [f ': a misspelled setting is an error'], unk(f), ...
+        @() g(struct('result', bad, 'Percentile', 95)), @() g(struct('result', bad, 'clim', [0 1])));
+    all_ = imtFieldNames({'percentile', 'outFile', 'demoAzDeg', 'elClampDeg', 'bsHeightM', 'ueHeightM', 'demoRadiusM', 'eirpClim'});
+    all_.result = bad;
+    r = expect(r, '  and its 9 settings are accepted', 'MATLAB:nonExistentField', @() g(all_));
+    f = 'makeBand2p7WorkingPaperFigures'; g = @makeBand2p7WorkingPaperFigures;
+    r = expect(r, [f ': a misspelled setting is an error'], unk(f), ...
+        @() g(struct('result', bad, 'nummc', 5)), @() g(struct('result', bad, 'Seed', 5)));
+    msg = '';
+    try, g(struct('result', bad, 'numMc', 5, 'seed', 5, 'outDir', tempdir)); catch err, msg = err.message; end
+    r = recordCheck(r, contains(msg, 'run is not the 2.7 GHz band'), '  and its 4 settings are accepted');
 end
 
 function s = imtFieldNames(names)
