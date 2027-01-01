@@ -10,7 +10,7 @@ function results = test_redteam_w3_part12()
     end
     old = get(groot, 'defaultFigureVisible'); set(groot, 'defaultFigureVisible', 'off');
     c = onCleanup(@() set(groot, 'defaultFigureVisible', old)); %#ok<NASGU>
-    results = runCheckBlocks(mfilename, {@units, @hotCells, @frameLabels, @steps, ...
+    results = runCheckBlocks(mfilename, {@units, @hotCells, @frameLabels, @steps, @stepsExport, ...
         @savedRun, @keys, @staticText});
     close all force
 end
@@ -175,6 +175,22 @@ function r = steps(r)
     f = imtAasFigure('Name', 'x'); a = axes(f);
     ok = ok && isequal(f.Color, [1 1 1]) && max(a.XColor) < 0.5;       % dark text on white
     r = recordCheck(r, ok, 'RT-1204: the steps figure runs, with the power, band, and frame of the result');
+end
+
+function r = stepsExport(r)
+% '' turns the image off. It used to write the default file instead.
+    addpath(fileparts(fileparts(mfilename('fullpath'))));
+    o = runR23AasEirpCdfGrid('numMc', 2, 'azGridDeg', -180:2:180, 'elGridDeg', -90:90, 'percentiles', 50);
+    d = tempname; mkdir(d); old = cd(d); c = onCleanup(@() cd(old)); %#ok<NASGU>
+    n = @() {dir(fullfile(d, '*.png')).name};
+    evalc('plot_eirp_heatmap_steps(struct(''result'', o, ''outFile'', ''''))');
+    evalc('plot_eirp_heatmap_steps(struct(''result'', o, ''outFile'', ""))');
+    r = recordCheck(r, isempty(n()), 'plot_eirp_heatmap_steps: outFile '''' writes no image');
+    evalc('plot_eirp_heatmap_steps(struct(''result'', o, ''outFile'', ''mine.png''))');
+    r = recordCheck(r, isequal(n(), {'mine.png'}), '  a path writes that file');
+    evalc('plot_eirp_heatmap_steps(struct(''result'', o, ''outFile'', []))');
+    r = recordCheck(r, isequal(n(), {'eirp_heatmap_steps.png', 'mine.png'}), '  and [] writes the default file');
+    close all force
 end
 
 function r = savedRun(r)
