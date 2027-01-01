@@ -114,7 +114,7 @@ function r = sendFolder(r)
         a.seed == 34 && b.seed == 34 && height(wa) > 3 && height(wb) > 3, 'The two study workbooks are valid, with 10,000 draws');
     t = tempname; n = unzip(fullfile(s, 'recreate_study.zip'), t); c = onCleanup(@() rmdir(t, 's'));
     same = cellfun(@(f) isequal(bytes(f), bytes(fullfile(s, erase(f, [t filesep])))), n);
-    r = recordCheck(r, numel(n) == 3 && all(same), 'The zip file holds the current script and workbooks');
+    r = recordCheck(r, numel(n) == 4 && all(same), 'The zip file holds the current directions, script, and workbooks');
     code = fileread(fullfile(s, 'init_recreate_study_rev1.m'));
     v = regexp(code, 'code_version=''([0-9a-f]{40})''', 'tokens', 'once');
     r = recordCheck(r, ~isempty(v), 'The script names one full commit');

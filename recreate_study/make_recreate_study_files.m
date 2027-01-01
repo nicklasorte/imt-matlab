@@ -3,8 +3,8 @@ function files = make_recreate_study_files()
 %
 %   FILES = make_recreate_study_files()
 %
-%   Run this after a change to init_recreate_study_rev1.m, imtStudyInputs, or
-%   a study value. It replaces study_2p7ghz.xlsx, study_4p4ghz.xlsx, and
+%   Run this after a change to README.txt, init_recreate_study_rev1.m,
+%   imtStudyInputs, or a study value. It replaces study_2p7ghz.xlsx, study_4p4ghz.xlsx, and
 %   recreate_study.zip in this folder.
 %
 %   The expected results are from the 10,000-draw runs of 2027-01-01 (code at
@@ -27,6 +27,7 @@ function files = make_recreate_study_files()
         if isfile(files{k}), delete(files{k}); end
         imtStudyMakeWorkbook(files{k}, v, e);
     end
-    zip(fullfile(here, 'recreate_study.zip'), {'init_recreate_study_rev1.m', 'study_2p7ghz.xlsx', 'study_4p4ghz.xlsx'}, here);
+    zip(fullfile(here, 'recreate_study.zip'), ...
+        {'README.txt', 'init_recreate_study_rev1.m', 'study_2p7ghz.xlsx', 'study_4p4ghz.xlsx'}, here);
     files{end+1} = fullfile(here, 'recreate_study.zip');
 end

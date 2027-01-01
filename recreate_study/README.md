@@ -15,9 +15,10 @@ Someone who runs the study needs these three files:
 | 2.7 GHz inputs | [`study_2p7ghz.xlsx`](https://github.com/nicklasorte/imt-matlab/blob/main/recreate_study/study_2p7ghz.xlsx) |
 | 4.4-4.94 GHz inputs | [`study_4p4ghz.xlsx`](https://github.com/nicklasorte/imt-matlab/blob/main/recreate_study/study_4p4ghz.xlsx) |
 
-To get all three at once, use [`recreate_study.zip`](https://github.com/nicklasorte/imt-matlab/raw/main/recreate_study/recreate_study.zip).
+To get all three at once with short directions, use [`recreate_study.zip`](https://github.com/nicklasorte/imt-matlab/raw/main/recreate_study/recreate_study.zip).
 
-It needs MATLAB R2025b and about 4 GB of free memory. It needs no toolbox, no GitHub account, and no Git.
+It needs MATLAB R2025b, internet access to github.com, about 4 GB of free memory, and 1 GB of free disk space. It needs
+no toolbox, no GitHub account, and no Git.
 
 ## Run it
 
@@ -48,12 +49,20 @@ Each results folder holds these files:
 At the end of each run, the script compares your results with the study and prints a table. The `ok` column is 1 for
 each result that matches. Two tests in the log say **SKIP**: they need Python, and the study doesn't use them.
 
+For both bands, the highest EIRP in any draw is 64.94 dBm/MHz, and the highest 50th percentile is 53.05 dBm/MHz.
+
 - **The two bands give the same results.** They share the antenna panel, the heights, the cell radius, and the power,
   and the model works in wavelengths. The 4.4-4.94 GHz result isn't a second, independent result.
 - **65 dBm/MHz is a study assumption,** not a rule limit for either band and not an ITU value.
 - **Elevation is in the panel frame.** Elevation 0° is the panel boresight, which points 6° below the horizon. For
   elevation from the horizon, set `output_frame` to `global`.
 - **The heatmap is for one sector.** It has no path loss and no receiver.
+
+## If it stops
+
+- Press **Run** again. It keeps the finished parts.
+- If the download fails, check that your network lets MATLAB reach github.com.
+- If a test fails, nothing is run. The details are in `test_log.txt`.
 
 ## Change an input
 
