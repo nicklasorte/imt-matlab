@@ -1,8 +1,8 @@
 %INIT_RECREATE_STUDY_REV1 Recreate the EIRP heatmaps for 2.7 GHz and 4.4-4.94 GHz: 10,000 draws for each band.
 %   1. Unzip recreate_study.zip into a new folder with a short path, such as C:\study.
 %   2. Set check_only to true below and press Run. It checks the workbooks.
-%   3. Set check_only to false and self_check to true, and press Run. In about
-%      two minutes, it prints "Matches the study" or "Doesn't match the study".
+%   3. Set check_only to false and self_check to true, and press Run. In a few
+%      minutes, it prints "Matches the study" or "Doesn't match the study".
 %   4. Set self_check to false, and press Run.
 %
 %   It downloads the code, runs its tests, and then runs the two workbooks:

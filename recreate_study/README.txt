@@ -8,7 +8,8 @@ WHAT YOU NEED
 - MATLAB R2025b. No toolbox, no Git, and no GitHub account.
 - Internet access to github.com, to download the code.
 - About 4 GB of free memory and 1 GB of free disk space.
-- About 15 minutes for the tests, and 5 to 15 minutes for each run.
+- About 15 minutes for the tests, and 5 to 15 minutes for each run. A busy
+  computer takes longer.
 
 STEPS
 1. Unzip this file into a new folder with a short path, such as C:\study. Don't
@@ -17,7 +18,7 @@ STEPS
 3. To check the workbooks first, set check_only=true and press Run. The script
    downloads the code and prints one table for each workbook. Each table shows
    sector_eirp_dbm_mhz 65, num_draws 10000, and seed 34. The last line is Done.
-4. Set check_only=false and self_check=true, and press Run. It takes about two
+4. Set check_only=false and self_check=true, and press Run. It takes a few
    minutes. It prints "Matches the study" or "Doesn't match the study". If it
    doesn't match, stop. Send the text in the Command Window and the file
    PACKAGE_VERSION.txt to the person who gave you the package.

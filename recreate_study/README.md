@@ -25,7 +25,7 @@ no toolbox, no GitHub account, and no Git.
 
 1. Unzip `recreate_study.zip` into a new folder with a short path, such as `C:\study`. Don't use a network drive.
 1. To check the workbooks first, set `check_only=true` and press **Run**. It takes about a minute after the download.
-1. Set `check_only=false` and `self_check=true`, and press **Run**. In about two minutes, it prints `Matches the study` or
+1. Set `check_only=false` and `self_check=true`, and press **Run**. In a few minutes, it prints `Matches the study` or
    `Doesn't match the study`. If it doesn't match, stop, and send the Command Window text and `PACKAGE_VERSION.txt` to the
    person who gave you the package.
 1. Set `self_check=false` and press **Run**. This is the full study.
