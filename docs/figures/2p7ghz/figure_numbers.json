@@ -1,32 +1,35 @@
 {
   "generator": "examples/makeBand2p7WorkingPaperFigures.m",
-  "repoCommitSha": "e0ef6f37cb522cb29e4b2fb8c7b96152e86599fb",
-  "createdAtIso": "2026-12-02T02:40:52Z",
+  "repoCommitSha": "af8833fd9d8c5c607aef01941b13b77df9a9d715",
+  "createdAtIso": "2027-01-01T12:07:41Z",
   "matlabVersion": "25.2.0.3150157 (R2025b) Update 4 (R2025b)",
   "configuration": "rev 34: band 2p7ghz, urban, panel frame, 2 x 1 deg grid, 0.1 dB bins",
-  "numMc": 2000,
+  "numMc": 10000,
   "seed": 34,
   "sectorEirpDbm": 85,
   "powerTier": "rural",
   "perBeamPeakEirpDbm": 80.228787452803374,
   "calculatedAntennaGainDbi": 26.222712330395687,
-  "observedMaxGridEirpDbm": 84.867833568130507,
+  "observedMaxGridEirpDbm": 84.937114857494549,
   "selfCheckStatus": "pass",
   "bandwidthMHz": 100,
   "sectorEirp_dBmPerMHz": 65,
   "perBeamPeakEirp_dBmPerMHz": 60.228787452803374,
-  "observedMaxGridEirp_dBmPerMHz": 64.867833568130507,
+  "observedMaxGridEirp_dBmPerMHz": 64.937114857494549,
   "cut": {
     "steerAzDeg": 0,
     "steerElDeg": -2,
     "frame": "global",
     "peakGainDbi": 25.321443357882877,
     "horizontalHpbwDeg": 12.689955731419172,
-    "verticalHpbwDeg": 5.996858444220222,
+    "verticalHpbwDeg": 5.9968584442202211,
     "verticalPeakElDeg": -2.4499999999999886,
     "gratingLobeElDeg": 28.099999999999994,
     "gratingLobeOffsetDeg": 30.549999999999983,
-    "gratingLobeRelDb": -14.096303630428759
+    "gratingLobeRelDb": -14.096303630428753,
+    "lowerGratingLobeElDeg": -27.949999999999996,
+    "lowerGratingLobeOffsetDeg": -25.500000000000007,
+    "lowerGratingLobeRelDb": -8.7417513559400462
   },
   "fig3": {
     "demoUeRangesM": [
@@ -44,13 +47,27 @@
       -7.0309732991517571,
       -2.7871991532521618
     ],
-    "demoSnapshotPeakEirpDbm": 80.2831959015444,
-    "p50MaxEirpDbm": 73.25,
-    "demoSnapshotPeakEirp_dBmPerMHz": 60.2831959015444,
-    "p50MaxEirp_dBmPerMHz": 53.25,
-    "p50MaxAzDeg": 44,
-    "p50MaxElDeg": 0,
+    "demoSnapshotPeakEirpDbm": 80.283195901544417,
+    "p50MaxEirpDbm": 73.05,
+    "demoSnapshotPeakEirp_dBmPerMHz": 60.283195901544417,
+    "p50MaxEirp_dBmPerMHz": 53.05,
+    "p50MaxAzDeg": -42,
+    "p50MaxElDeg": -1,
     "frame": "panel"
+  },
+  "symmetry": {
+    "region": "azimuth 0 to 60 deg against 0 to -60 deg, elevation -10 to 0 deg, panel frame",
+    "p50": {
+      "maxAbsDiff_dB": 0.5,
+      "rmsDiff_dB": 0.17854631858088754,
+      "p95AbsDiff_dB": 0.39999999999999147
+    },
+    "p95": {
+      "maxAbsDiff_dB": 0.70000000000000284,
+      "rmsDiff_dB": 0.16949121725703853,
+      "p95AbsDiff_dB": 0.39999999999999147
+    },
+    "p50At44MinusAtNeg44_dB": 0.099999999999994316
   },
   "fig4": {
     "frame": "panel",
@@ -59,7 +76,7 @@
         "azDeg": 0,
         "elDeg": 0,
         "medianGainDbi": 12.399999999999999,
-        "p95GainDbi": 24.9
+        "p95GainDbi": 25
       },
       {
         "azDeg": 0,
@@ -70,7 +87,7 @@
     ]
   },
   "fig5": {
-    "p50MaxGainDbi": 15.649999999999999,
+    "p50MaxGainDbi": 15.549999999999999,
     "p50MaxAzDeg": 44,
     "p50MaxElDeg": -1,
     "frame": "panel"

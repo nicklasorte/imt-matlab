@@ -2,7 +2,7 @@ DRAFT//PRE-DECISIONAL
 
 # 2.7 GHz IMT AAS EIRP heatmap working paper
 
-Revision 1 (draft), November 30, 2026. Updated the same day: power basis corrected after the red team review, Figures 1 through 5 added, every EIRP restated in dBm/MHz, and the analysis limited to the two power tiers assumed by analogy to 47 CFR Part 27.
+Revision 1 (draft), November 30, 2026. Updated January 1, 2027: the baseline run uses 10,000 snapshots instead of 2,000. Updated November 30, 2026: power basis corrected after the red team review, Figures 1 through 5 added, every EIRP restated in dBm/MHz, and the analysis limited to the two power tiers assumed by analogy to 47 CFR Part 27.
 
 **Units:** This paper states every EIRP in dBm/MHz. The model computes EIRP per 100 MHz channel; the paper subtracts 10·log10(100) = 20 dB, an exact offset. Conducted power is also stated per MHz.
 
@@ -143,11 +143,11 @@ The result is the aggregate EIRP for one Monte Carlo snapshot of the simultaneou
 
 ### 6. EIRP distribution and percentile heatmap
 
-The model repeats steps 1 through 5 for the configured number of Monte Carlo iterations (2,000 in the 2.7 GHz runs).[^runs] At each grid cell, it accumulates the empirical distribution of aggregate EIRP across independent snapshots and reports percentile maps, the mean, the minimum, and the maximum. The array is ideal, with no amplitude or phase errors between elements, so the nulls and low sidelobes are deeper than in a real panel.
+The model repeats steps 1 through 5 for the configured number of Monte Carlo iterations (10,000 in the 2.7 GHz runs).[^runs] At each grid cell, it accumulates the empirical distribution of aggregate EIRP across independent snapshots and reports percentile maps, the mean, the minimum, and the maximum. The array is ideal, with no amplitude or phase errors between elements, so the nulls and low sidelobes are deeper than in a real panel.
 
 Figure 3 shows the four steps for the rev 34 configuration. The heatmaps use the panel frame, so elevation is measured from the panel boresight, which points 6° below the horizon.
 
-![Figure 3: Three beams per snapshot and 2,000 snapshots turn one beam's pattern into the 50th-percentile EIRP heatmap. Urban macro, 65 dBm/MHz rural tier, N = 3, panel frame. Panels 1 to 3 show one demonstration snapshot with UEs at 60, 150, and 380 m; x marks the beam peaks. Source: NTIA analysis with imt-matlab (2026).](figures/2p7ghz/fig3_eirp_heatmap_steps.png){width=6.5in fig-alt="Four heatmaps of azimuth against elevation in a two by two grid: the gain of one beam, the same beam as EIRP peaking at 60.23 dBm/MHz, the power sum of three beams in one snapshot, and the 50th-percentile EIRP over 2,000 snapshots, concentrated along the panel boresight row."}
+![Figure 3: Three beams per snapshot and 10,000 snapshots turn one beam's pattern into the 50th-percentile EIRP heatmap. Urban macro, 65 dBm/MHz rural tier, N = 3, panel frame. Panels 1 to 3 show one demonstration snapshot with UEs at 60, 150, and 380 m; x marks the beam peaks. Source: NTIA analysis with imt-matlab (2027).](figures/2p7ghz/fig3_eirp_heatmap_steps.png){width=6.5in fig-alt="Four heatmaps of azimuth against elevation in a two by two grid: the gain of one beam, the same beam as EIRP peaking at 60.23 dBm/MHz, the power sum of three beams in one snapshot, and the 50th-percentile EIRP over 10,000 snapshots, concentrated along the panel boresight row."}
 
 ## Monte Carlo snapshot reference
 
@@ -203,15 +203,15 @@ The baseline 2.7 GHz heatmap, like the 7 GHz heatmap, models antenna-face EIRP f
 
 Figures 4 and 5 come from the rev 34 run with `outputDomain='both'`, in the panel frame.
 
-![Figure 4: At the panel boresight the median gain envelope is 12.4 dBi; 30° above it the median is −4.9 dBi. CDF of the gain envelope (maximum over the three beams) at two grid cells over 2,000 snapshots, panel frame. Source: NTIA analysis with imt-matlab (2026).](figures/2p7ghz/fig4_gain_cdf.png){width=6.5in fig-alt="Two cumulative distribution curves of gain envelope in dBi: one for the panel boresight cell, highlighted, and one for the cell 30 degrees above it, lower."}
+![Figure 4: At the panel boresight the median gain envelope is 12.4 dBi; 30° above it the median is −4.9 dBi. CDF of the gain envelope (maximum over the three beams) at two grid cells over 10,000 snapshots, panel frame. Source: NTIA analysis with imt-matlab (2027).](figures/2p7ghz/fig4_gain_cdf.png){width=6.5in fig-alt="Two cumulative distribution curves of gain envelope in dBi: one for the panel boresight cell, highlighted, and one for the cell 30 degrees above it, lower."}
 
-![Figure 5: The 50th-percentile gain envelope peaks at 15.65 dBi. 50th-percentile gain envelope over 2,000 snapshots, panel frame. Source: NTIA analysis with imt-matlab (2026).](figures/2p7ghz/fig5_gain_p50_heatmap.png){width=6.5in fig-alt="Heatmap of 50th-percentile gain in dBi over azimuth and elevation, panel frame, with the highest values along the boresight row within plus or minus 60 degrees of azimuth."}
+![Figure 5: The 50th-percentile gain envelope peaks at 15.55 dBi. 50th-percentile gain envelope over 10,000 snapshots, panel frame. Source: NTIA analysis with imt-matlab (2027).](figures/2p7ghz/fig5_gain_p50_heatmap.png){width=6.5in fig-alt="Heatmap of 50th-percentile gain in dBi over azimuth and elevation, panel frame, with the highest values along the boresight row within plus or minus 60 degrees of azimuth."}
 
 The gain heatmap reports the peak gain envelope across the three beams in each cell, not a power sum, so far-off-axis cells sit at the pattern floor with nearly degenerate distributions.
 
 ## Runs
 
-This paper uses four 2.7 GHz configurations, all at the two power tiers assumed by analogy to Part 27. All four use a 2° azimuth by 1° elevation grid over the full sphere, 0.1 dB histogram bins, 2,000 Monte Carlo iterations, and the panel output frame.[^runs] The rev 34 configuration was run by `examples/makeBand2p7WorkingPaperFigures.m` to produce Figures 3 through 5. `examples/runBand2p7MacroBaseline.m` runs the same baseline at either tier and writes every EIRP output in dBm/MHz. Runs 35, 36, and 39 haven't been executed. The entry script also defines ITU-power runs (37, 38, and 40), which this paper doesn't use; its active configuration is still the 7 GHz rev 33 case.[^ctia-7ghz]
+This paper uses four 2.7 GHz configurations, all at the two power tiers assumed by analogy to Part 27. All four use a 2° azimuth by 1° elevation grid over the full sphere, 0.1 dB histogram bins, 10,000 Monte Carlo iterations, and the panel output frame.[^runs] The rev 34 configuration was run by `examples/makeBand2p7WorkingPaperFigures.m` to produce Figures 3 through 5. `examples/runBand2p7MacroBaseline.m` runs the same baseline at either tier and writes every EIRP output in dBm/MHz. Runs 35, 36, and 39 haven't been executed. The entry script also defines ITU-power runs (37, 38, and 40), which this paper doesn't use; its active configuration is still the 7 GHz rev 33 case.[^ctia-7ghz]
 
 | Rev | Configuration | Purpose |
 | --- | --- | --- |
@@ -224,12 +224,12 @@ This paper uses four 2.7 GHz configurations, all at the two power tiers assumed 
 
 ## Results
 
-The results below describe one configuration, rev 34: urban macro, 65 dBm/MHz rural tier, 2,000 snapshots, panel frame, 2° × 1° grid. Every number in the bullets comes from `docs/figures/2p7ghz/figure_numbers.json`, written by the figure script; EIRP values are the file's per-100 MHz values less 20 dB. The last bullet describes one deterministic beam in the global frame, not the 2,000-snapshot distribution.
+The results below describe one configuration, rev 34: urban macro, 65 dBm/MHz rural tier, 10,000 snapshots, panel frame, 2° × 1° grid. Every number in the bullets comes from `docs/figures/2p7ghz/figure_numbers.json`, written by the figure script; EIRP values are the file's per-100 MHz values less 20 dB. The last bullet describes one deterministic beam in the global frame, not the 10,000-snapshot distribution.
 
-- The maximum EIRP at any grid cell over the 2,000 snapshots is 64.87 dBm/MHz, below the 65 dBm/MHz sector peak. The power self-check status is "pass".
-- The 50th-percentile EIRP map peaks at about 53 dBm/MHz, near azimuth ±44° and elevation 0° (panel frame). The model is symmetric in azimuth, but a run with the same draws on a 3° × 2° grid reads 1.7 dB higher at +45° than at −45°. That difference is sampling error at 2,000 snapshots, so differences of less than about 2 dB between single cells aren't meaningful.
-- The 50th-percentile gain envelope peaks at 15.65 dBi, below the calculated peak gain of 26.22 dBi.
-- At the panel boresight cell, the gain envelope's median is 12.4 dBi and its 95th percentile is 24.9 dBi. At azimuth 0°, elevation +30° (panel frame), the median is −4.9 dBi and the 95th percentile is 7.8 dBi.
+- The maximum EIRP at any grid cell over the 10,000 snapshots is 64.94 dBm/MHz, below the 65 dBm/MHz sector peak. The power self-check status is "pass".
+- The 50th-percentile EIRP map peaks at about 53 dBm/MHz, at azimuth ±42° and elevation −1° (panel frame). The model is symmetric in azimuth, so a difference between mirrored cells is sampling error. Within ±60° azimuth and −10° to 0° elevation, mirrored cells differ by at most 0.5 dB at the 50th percentile and 0.7 dB at the 95th, so smaller differences between single cells aren't meaningful.
+- The 50th-percentile gain envelope peaks at 15.55 dBi, below the calculated peak gain of 26.22 dBi.
+- At the panel boresight cell, the gain envelope's median is 12.4 dBi and its 95th percentile is 25.0 dBi. At azimuth 0°, elevation +30° (panel frame), the median is −4.9 dBi and the 95th percentile is 7.8 dBi.
 - One beam's measured 3 dB widths are 12.7° by 6.0° (global frame), consistent with Table 1.
 
 The non-rural tier (run 39) uses the same seed and differs only in sector power, and EIRP scales directly with sector power. Its EIRP results should therefore equal the rural-tier results less 2.85 dB, to within the 0.1 dB histogram bin width (derived, not yet run). Its gain results are identical. The suburban and narrowband runs (35 and 36) are pending.
@@ -324,11 +324,11 @@ Every row except 1.9 and 1.13 matches Table 9 of Annex 4.4 to Document 5D/716, u
 
 ### Baseline
 
-- Repository: `nicklasorte/imt-matlab`, branch `main`. Model code cited at commit `2a52aad90e2939a3211b7e191658d879ab9d5827` (the red team fixes). Figures: `examples/makeBand2p7WorkingPaperFigures.m`, output in `docs/figures/2p7ghz/` with `figure_numbers.json`. The figures were regenerated on December 1, 2026 at commit `e0ef6f3`, which `figure_numbers.json` records. That commit holds the red team fixes of December 1 (`reviews/red-team/2026-12-01-full-repo.md`), including the grid-independent peak normalization (RT-13), which lowered the observed maximum EIRP from 64.91 to 64.87 dBm/MHz and left every other reported number unchanged.
+- Repository: `nicklasorte/imt-matlab`, branch `main`. Model code cited at commit `2a52aad90e2939a3211b7e191658d879ab9d5827` (the red team fixes). Figures: `examples/makeBand2p7WorkingPaperFigures.m`, output in `docs/figures/2p7ghz/` with `figure_numbers.json`. The figures were regenerated on January 1, 2027 from a 10,000-snapshot run at commit `af8833f`, which `figure_numbers.json` records. The earlier figures used 2,000 snapshots and a commit with the red team fixes of December 1 (`reviews/red-team/2026-12-01-full-repo.md`), including the grid-independent peak normalization (RT-13), which lowered the observed maximum EIRP from 64.91 to 64.87 dBm/MHz and left every other reported number unchanged. Moving to 10,000 snapshots raised the observed maximum to 64.94 dBm/MHz, moved the 50th-percentile gain peak from 15.65 to 15.55 dBi, and moved the boresight 95th percentile from 24.9 to 25.0 dBi.
 - ITU source: Annex 4.4 to Document 5D/716-E (WP 5D Chairman's Report; source Document 5D/TEMP/422(Rev.2)), Tables 5-1, 5-2, and 9.
 - Entry point: `init_run_imt_matlab_rev4.m`. Active configuration: rev 33 (7 GHz). The 2.7 GHz configurations (rev 34-40) are commented out; the figure script runs the rev 34 configuration directly.
 - External boundary: `persistent_var_exist_with_corruption` (cache check) and `plasma` (colormap), both from `Basic_Functions`, which isn't part of this trace.
-- Test status: `run_all_tests` in MATLAB R2025b Update 4 on December 2, 2026, after the second round of red team fixes: 80 tests, 78 passed, 0 failed, 2 skipped (the live pycraf tests; the Mac's Python can't build pycraf).[^readiness] The two skipped tests didn't run and aren't evidence for this paper. `test_imt2020_pycraf_frozen_reference`, which compares the M.2101 patterns with frozen pycraf 2.1.0 output and never skips, passed.
+- Test status: `run_all_tests` in MATLAB R2025b Update 4 on January 1, 2027: 94 tests, 92 passed, 0 failed, 2 skipped (the live pycraf tests; the Mac's Python can't build pycraf).[^readiness] The two skipped tests didn't run and aren't evidence for this paper. `test_imt2020_pycraf_frozen_reference`, which compares the M.2101 patterns with frozen pycraf 2.1.0 output and never skips, passed.
 
 ### Evidence map
 
@@ -402,11 +402,11 @@ graph TD
 [^eirp-grid]: <https://github.com/nicklasorte/imt-matlab/blob/e0ef6f37cb522cb29e4b2fb8c7b96152e86599fb/matlab/imtAasEirpGrid.m#L66-L82>. Before commit `e0ef6f3` the peak was taken over the observation grid, which overstated off-peak EIRP by about 0.1 dB on fine grids and more on coarse ones (red team RT-13, `reviews/red-team/2026-12-01-full-repo.md`).
 [^per-beam]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/imtAasSectorEirpGridFromBeams.m#L254-L256>
 [^linear-sum]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/imtAasSectorEirpGridFromBeams.m#L278-L280>
-[^runs]: <https://github.com/nicklasorte/imt-matlab/blob/ae200ad63a20496460d99d91f1f38ee4033a2c9b/init_run_imt_matlab_rev4.m#L450-L547>
+[^runs]: <https://github.com/nicklasorte/imt-matlab/blob/c5c2ba88e7e59a8266b229da8775bd7d77025550/init_run_imt_matlab_rev4.m#L448-L532>
 [^r23-coverage]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/r23DefaultParams.m#L164-L165>
 [^tdd]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/r23DefaultParams.m#L142-L143>
 [^subband]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/runR23AasEirpCdfGrid.m#L376-L400>
 [^test-band]: <https://github.com/nicklasorte/imt-matlab/blob/2a52aad90e2939a3211b7e191658d879ab9d5827/matlab/test_runR23AasEirpCdfGrid_band2p7.m#L105-L116>
 [^golden]: <https://github.com/nicklasorte/imt-matlab/blob/e0ef6f37cb522cb29e4b2fb8c7b96152e86599fb/artifacts/golden/band2p7_urban_small_grid_v1/selfcheck.json#L1-L12> (refrozen after the RT-13 fix).
-[^readiness]: `reports/r23_mvp_readiness_report.md` (lines 7-12), regenerated December 2, 2026.
+[^readiness]: `reports/r23_mvp_readiness_report.md` (lines 7-12), regenerated January 1, 2027.
 [^itu716]: ITU-R WP 5D, Annex 4.4 to Document 5D/716-E (June 29, 2021), *Characteristics of terrestrial component of IMT for sharing and compatibility studies in preparation for WRC-23*: Table 5-1 (deployment, 1-3 GHz), Table 5-2 (UE), and Table 9 (beamforming antenna characteristics, 1 710-4 990 MHz).
