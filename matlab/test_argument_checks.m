@@ -125,7 +125,7 @@ function r = moreSettingNames(r)
     b = struct('steerAzDeg', 0, 'steerElDeg', -5); s = imtAasSingleSectorParams(); bs = get_default_bs();
     ue = sample_ue_positions_in_sector(bs, [], 1, 1); g = struct('azGridDeg', 0, 'elGridDeg', -5);
     raw = struct('rawSteerAzDeg', 0, 'rawSteerElDeg', -20);
-    st = struct('max_dBm', 70, 'mean_dBm', 60, 'azGrid', 0, 'elGrid', -5);
+    st = struct('max_dBm', 70, 'mean_lin_mW', 1, 'numUesPerSector', 1, 'azGrid', 0, 'elGrid', -5);
     off = imtAasEpreOffsets(); res = struct('metadata', struct());
     mc = struct('azGridDeg', 0, 'elGridDeg', -5, 'numSnapshots', 1); cdf = struct('percentiles', 95, 'percentileEirpDbm', 70);
     c = {'imtAasSubbandEnvelope', @(o) imtAasSubbandEnvelope(0, -5, b, [], o), {'subbandMhz', 'bandwidth'}, 'cfg', 5; ...
@@ -140,7 +140,7 @@ function r = moreSettingNames(r)
     for k = 1:size(c, 1)
         r = expect(r, [c{k, 1} ': a misspelled setting is an error'], [c{k, 1} ':unknownOption'], ...
             @() c{k, 2}(struct(c{k, 3}{1}, 1)), @() c{k, 2}(struct(c{k, 3}{2}, 1)));
-        code = regexprep(string(fileread(which(c{k, 1}))), '(?m)^\s*%.*$', '');
+        code = regexprep(string(fileread(which(c{k, 1}))), '(?m)^\s*%[^\n]*$', '');
         names = regexp(code, "(?:getf|getOpt|getLogicalOpt|isfield)\(" + c{k, 4} + ", *'(\w+)'", 'tokens');
         all_ = imtFieldNames(unique([names{:}])); n = numel(fieldnames(all_));
         if isfield(all_, 'print'), all_.print = false; end
