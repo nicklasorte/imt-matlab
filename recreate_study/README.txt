@@ -26,7 +26,7 @@ each direction, and the full result in result.mat.
 
 CHECK YOUR RESULTS
 The script compares your results with the study and prints a table. The ok
-column is 1 for each result that matches. For both bands:
+column is true for each result that matches. For both bands:
   Highest EIRP in any draw            64.94 dBm/MHz
   Highest 50th percentile EIRP        53.05 dBm/MHz
   Highest 95th percentile EIRP        61.55 dBm/MHz

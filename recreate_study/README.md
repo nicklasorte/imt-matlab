@@ -46,7 +46,7 @@ Each results folder holds these files:
 
 ## Check your results
 
-At the end of each run, the script compares your results with the study and prints a table. The `ok` column is 1 for
+At the end of each run, the script compares your results with the study and prints a table. The `ok` column is `true` for
 each result that matches. Two tests in the log say **SKIP**: they need Python, and the study doesn't use them.
 
 For both bands, the highest EIRP in any draw is 64.94 dBm/MHz, and the highest 50th percentile is 53.05 dBm/MHz.
