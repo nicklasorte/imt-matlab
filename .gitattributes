@@ -9,6 +9,7 @@
 *.pdf binary
 *.docx binary
 *.xlsx binary
+*.zip binary
 *.pptx binary
 *.fig binary
 *.mlx binary
