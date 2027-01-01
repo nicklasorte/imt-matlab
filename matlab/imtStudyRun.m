@@ -98,7 +98,7 @@ function out = imtStudyRun(opts)
         now_.finished = char(datetime('now', 'Format', 'yyyy-MM-dd HH:mm:ss')); now_.matlab = version; now_.computer = computer;
         fid = fopen(out.files.record, 'w'); fwrite(fid, jsonencode(now_, 'PrettyPrint', true)); fclose(fid);
     end
-    disp(rows2vars(out.summary))
+    disp(table(string(out.summary.Properties.VariableNames).', string(table2cell(out.summary)).', 'VariableNames', {'result', 'value'}))
     if ~isempty(out.compare)
         disp(out.compare)
         if all(out.compare.ok)
@@ -163,10 +163,12 @@ function drawMaps(file, m, r, in)
     tl = tiledlayout(f, 1, 2, 'TileSpacing', 'compact', 'Padding', 'compact'); top = r.metadata.sectorEirpDbm - imtAasPer1MHzDb(r);
     title(tl, sprintf('%s GHz %s, %.2f dBm/1 MHz sector EIRP, %d draws. DRAFT//PRE-DECISIONAL', ...
         erase(in.band, 'ghz'), in.environment, top, in.num_draws), 'FontSize', 11);
+    zero = extractAfter(imtAasElevationLabel(r), '(');   % too long for the axis, so it goes under the title
+    subtitle(tl, ['Elevation ' extractBefore(zero, strlength(zero))], 'FontSize', 10);
     for p = [50 95]
         ax = nexttile(tl); imtAasDrawMap(ax, m.az, m.el, m.v(:, :, m.p == p).'); clim(ax, [top-60 top]); colormap(ax, parula);
         cb = colorbar(ax); cb.Label.String = 'EIRP [dBm / 1 MHz]'; title(ax, sprintf('%dth percentile', p));
-        xlabel(ax, 'Azimuth (deg)'); ylabel(ax, imtAasElevationLabel(r));
+        xlabel(ax, 'Azimuth [deg]'); ylabel(ax, 'Elevation [deg]');
     end
     exportgraphics(f, file, 'Resolution', 200);
 end
